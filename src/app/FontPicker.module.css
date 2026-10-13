@@ -1,0 +1,93 @@
+.trigger {
+  gap: 6px;
+  justify-content: flex-start;
+  width: 100%;
+}
+
+.value,
+.placeholder {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.placeholder {
+  color: var(--muted-foreground);
+}
+
+.badge {
+  color: var(--muted-foreground);
+  display: inline-flex;
+}
+
+.popup {
+  gap: 8px;
+  width: 280px;
+}
+
+.list {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.header,
+.note,
+.option,
+.action {
+  align-items: center;
+  border-radius: 6px;
+  display: flex;
+  height: 30px;
+  left: 0;
+  overflow: hidden;
+  padding: 0 8px;
+  position: absolute;
+  right: 0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.header {
+  color: var(--muted-foreground);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.note {
+  color: var(--muted-foreground);
+  font-size: 12px;
+}
+
+.option,
+.action {
+  cursor: default;
+}
+
+.action {
+  color: var(--foreground);
+  font-weight: 500;
+}
+
+.option[data-active],
+.action[data-active] {
+  background: color-mix(in oklab, var(--foreground) 10%, transparent);
+}
+
+.option[aria-selected="true"] {
+  font-weight: 600;
+}
+
+.preview {
+  border-top: 1px solid color-mix(in oklab, var(--foreground) 12%, transparent);
+  font-size: 18px;
+  line-height: 24px;
+  overflow: hidden;
+  padding-top: 8px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

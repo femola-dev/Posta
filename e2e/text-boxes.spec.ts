@@ -1,0 +1,189 @@
+import { existsSync } from "node:fs";
+
+import { expect, test, type Page } from "@playwright/test";
+
+import {
+  commitField,
+  downloadImage,
+  fixtures,
+  movement,
+  nextSettledCanvasHash,
+  openPosta,
+  setGuides,
+  setItemNumber,
+  settledCanvasHash,
+  textBoxes,
+  typeIntoEditingBox,
+  typography,
+  uploadFont,
+  uploadSlide,
+  waitForCanvasContent,
+} from "./posta-test-helpers";
+
+const ttfFont = existsSync(fixtures.fontTtf) ? fixtures.fontTtf : null;
+
+async function slideWithText(page: Page, text: string) {
+  await openPosta(page);
+  await setGuides(page, false);
+  await uploadSlide(page, 1, fixtures.photo);
+  await waitForCanvasContent(page);
+  await uploadFont(page, fixtures.fontVariable);
+  // A finished font upload lands on the slide as a text box being edited.
+  await expect(textBoxes(page)).toHaveCount(1);
+  await typeIntoEditingBox(page, text);
+}
+
+test("uploading a font drops an editable text box onto the slide", async ({ page }) => {
+  await openPosta(page);
+  await setGuides(page, false);
+  await uploadSlide(page, 1, fixtures.photo);
+  await waitForCanvasContent(page);
+  const empty = await settledCanvasHash(page);
+  await expect(typography(page)).toContainText("Pick a font to add text");
+
+  await uploadFont(page, fixtures.fontVariable);
+  await expect(textBoxes(page)).toHaveCount(1);
+  await typeIntoEditingBox(page, "Golden hour");
+  const withText = await nextSettledCanvasHash(page, empty);
+  expect(withText).not.toBe(empty);
+
+  // The box is selected: Typography shows its font, Movement its position.
+  await expect(typography(page).getByRole("combobox", { name: "Font" })).toContainText("inter");
+  await expect(movement(page)).toContainText("Text · Golden hour");
+
+  // Undo removes the typing, then the box itself.
+  await page.keyboard.press("ControlOrMeta+Z");
+  await page.keyboard.press("ControlOrMeta+Z");
+  await expect(textBoxes(page)).toHaveCount(0);
+});
+
+test("text boxes drag on the canvas and snap with Movement", async ({ page }) => {
+  await slideWithText(page, "Drag me");
+  const x = movement(page).getByRole("textbox", { exact: true, name: "X" });
+  const y = movement(page).getByRole("textbox", { exact: true, name: "Y" });
+  const startX = Number(await x.inputValue());
+  const startY = Number(await y.inputValue());
+
+  const box = (await textBoxes(page).first().boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width / 2 + 40, box.y + box.height / 2 + 60, { steps: 6 });
+  await page.mouse.up();
+  await expect.poll(async () => Number(await x.inputValue())).toBeGreaterThan(startX);
+  await expect.poll(async () => Number(await y.inputValue())).toBeGreaterThan(startY);
+
+  // One undo step reverts the whole drag.
+  await page.keyboard.press("ControlOrMeta+Z");
+  await expect(x).toHaveValue(String(startX));
+
+  await commitField(page, movement(page), "Width", "400");
+  await movement(page).getByRole("button", { name: "Bottom Right" }).click();
+  await expect(x).toHaveValue(String(1080 - 72 - 400));
+  await expect(movement(page).getByRole("button", { name: "Bottom Right" })).toHaveAttribute("aria-pressed", "true");
+
+  // Arrow keys nudge the selected box.
+  await textBoxes(page).first().click();
+  await page.keyboard.press("Shift+ArrowLeft");
+  await expect(x).toHaveValue(String(1080 - 72 - 400 - 10));
+  await expect(movement(page).getByRole("button", { name: "Bottom Right" })).toHaveAttribute("aria-pressed", "false");
+});
+
+test("typography edits restyle the selected text box", async ({ page }) => {
+  await slideWithText(page, "Style me please");
+  const panel = typography(page);
+  let hash = await settledCanvasHash(page);
+
+  await commitField(page, panel, "Font size", "120");
+  hash = await nextSettledCanvasHash(page, hash);
+  await panel.getByRole("button", { name: "Font size presets" }).click();
+  await page.getByRole("menuitem", { exact: true, name: "48" }).click();
+  await expect(panel.getByRole("textbox", { name: "Font size" })).toHaveValue("48");
+  hash = await nextSettledCanvasHash(page, hash);
+
+  await panel.getByRole("combobox", { name: "Weight" }).click();
+  await page.getByRole("option", { exact: true, name: "Black" }).click();
+  hash = await nextSettledCanvasHash(page, hash);
+
+  await commitField(page, panel, "Line height", "200%");
+  await expect(panel.getByRole("textbox", { name: "Line height" })).toHaveValue("200%");
+  await commitField(page, panel, "Letter spacing", "10");
+  await expect(panel.getByRole("textbox", { name: "Letter spacing" })).toHaveValue("10%");
+  hash = await nextSettledCanvasHash(page, hash);
+
+  await panel.getByRole("button", { name: "Align right" }).click();
+  hash = await nextSettledCanvasHash(page, hash);
+  await panel.getByRole("button", { name: "Align bottom" }).click();
+  hash = await nextSettledCanvasHash(page, hash);
+  await panel.getByRole("button", { name: "Accent" }).click();
+  await nextSettledCanvasHash(page, hash);
+
+  // Edits survive a reload.
+  await page.reload();
+  await textBoxes(page).first().click();
+  await expect(typography(page).getByRole("textbox", { name: "Font size" })).toHaveValue("48");
+  await expect(typography(page).getByRole("button", { name: "Align right" })).toHaveAttribute("aria-pressed", "true");
+});
+
+test("a static font file is named from its own tables", async ({ page }) => {
+  test.skip(!ttfFont, "needs a system TTF");
+  await openPosta(page);
+  await uploadSlide(page, 1, fixtures.photo);
+  await uploadFont(page, ttfFont!);
+  await expect(textBoxes(page)).toHaveCount(1);
+  await typeIntoEditingBox(page, "Arial");
+  await expect(typography(page).getByRole("combobox", { name: "Font" })).toContainText("Arial");
+  await expect(typography(page).getByRole("combobox", { name: "Weight" })).toContainText("Bold Italic");
+});
+
+test("picking a font with nothing selected adds a text box; Delete removes it", async ({ page }) => {
+  await slideWithText(page, "First");
+  // Clicking the photo selects it instead of the text.
+  const canvas = (await page.locator("[data-posta-editor]").boundingBox())!;
+  await page.mouse.click(canvas.x + 20, canvas.y + 20);
+  await expect(movement(page)).toContainText("Photo");
+  await typography(page).getByRole("combobox", { name: "Font" }).click();
+  await page.getByRole("option", { exact: true, name: "System font" }).click();
+  await expect(textBoxes(page)).toHaveCount(2);
+  await typeIntoEditingBox(page, "Second");
+  await page.keyboard.press("Delete");
+  await expect(textBoxes(page)).toHaveCount(1);
+});
+
+test("the photo moves with Movement and by dragging", async ({ page }) => {
+  await openPosta(page);
+  await setGuides(page, false);
+  await uploadSlide(page, 1, fixtures.photo);
+  await waitForCanvasContent(page);
+  await setItemNumber(page, "Zoom", 200);
+  let hash = await settledCanvasHash(page);
+  const canvas = (await page.locator("[data-posta-editor]").boundingBox())!;
+  await page.mouse.click(canvas.x + canvas.width / 2, canvas.y + canvas.height / 2);
+  await movement(page).getByRole("button", { name: "Top Left" }).click();
+  hash = await nextSettledCanvasHash(page, hash);
+  await page.mouse.move(canvas.x + canvas.width / 2, canvas.y + canvas.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(canvas.x + canvas.width / 2 - 80, canvas.y + canvas.height / 2 - 80, { steps: 6 });
+  await page.mouse.up();
+  await nextSettledCanvasHash(page, hash);
+  await expect(movement(page).getByRole("button", { name: "Top Left" })).toHaveAttribute("aria-pressed", "false");
+});
+
+test("export includes the text box", async ({ page }) => {
+  await slideWithText(page, "EXPORTED");
+  const download = await downloadImage(page);
+  const path = await download.path();
+  expect(path).toBeTruthy();
+  // Decode the export and look for the text's light pixels over the dark middle band.
+  const lightPixels = await page.evaluate(async (url) => {
+    const blob = await (await fetch(url)).blob();
+    const bitmap = await createImageBitmap(blob);
+    const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+    const ctx = canvas.getContext("2d")!;
+    ctx.drawImage(bitmap, 0, 0);
+    const band = ctx.getImageData(0, Math.round(bitmap.height * 0.45), bitmap.width, Math.round(bitmap.height * 0.1)).data;
+    let light = 0;
+    for (let i = 0; i < band.length; i += 4) if (band[i]! > 240 && band[i + 1]! > 240 && band[i + 2]! > 240) light += 1;
+    return light;
+  }, `data:image/png;base64,${(await import("node:fs")).readFileSync(path!).toString("base64")}`);
+  expect(lightPixels).toBeGreaterThan(500);
+});

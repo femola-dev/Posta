@@ -1,0 +1,137 @@
+import { readFileSync } from "node:fs";
+
+import { expect, test, type Page } from "@playwright/test";
+
+import {
+  chooseFormat,
+  downloadImage,
+  downloadVideo,
+  field,
+  fixtures,
+  mediaPanel,
+  openPosta,
+  readSlideHash,
+  selectSlide,
+  setGuides,
+  setSlideCount,
+  slideEditor,
+  slidesPanel,
+  uploadSlide,
+} from "./posta-test-helpers";
+
+// Average color of a slide's canvas, sampled from its center.
+async function slideCenterColor(page: Page, number: number): Promise<[number, number, number]> {
+  return page.evaluate((n) => {
+    const canvas = document.querySelector<HTMLCanvasElement>(`[data-posta-slide="${n}"] canvas`)!;
+    const probe = new OffscreenCanvas(1, 1);
+    const ctx = probe.getContext("2d")!;
+    ctx.drawImage(canvas, canvas.width / 2, canvas.height / 2, 1, 1, 0, 0, 1, 1);
+    const [r, g, b] = ctx.getImageData(0, 0, 1, 1).data;
+    return [r!, g!, b!] as [number, number, number];
+  }, number);
+}
+
+async function setHexIn(page: Page, scopeName: string, hex: string) {
+  const input = slidesPanel(page).getByRole("textbox", { exact: true, name: `${scopeName} hex` });
+  await input.fill(hex);
+  await input.press("Enter");
+}
+
+test("format presets size every slide; carousel and margin controls are gone", async ({ page }) => {
+  await openPosta(page);
+  await expect(slidesPanel(page)).toContainText("1080 × 1350 px, Instagram's carousel size.");
+  await chooseFormat(page, "Story");
+  await expect(slidesPanel(page)).toContainText("1080 × 1920 px, Instagram's story size.");
+  await chooseFormat(page, "Reel");
+  await expect(slidesPanel(page)).toContainText("1080 × 1920 px, Instagram's reel size.");
+  const slide = (await slideEditor(page, 1).boundingBox())!;
+  expect(slide.height / slide.width).toBeCloseTo(1920 / 1080, 1);
+  await chooseFormat(page, "Carousel");
+  await expect(slidesPanel(page)).toContainText("1080 × 1350 px");
+
+  await expect(page.getByText("Carousel tools")).toHaveCount(0);
+  await expect(page.getByText("Margin", { exact: true })).toHaveCount(0);
+  await expect(field(page, "slides.guides").getByRole("switch")).toBeVisible();
+});
+
+test("slide count lays slides out side by side, each with a black default background", async ({ page }) => {
+  await openPosta(page);
+  await setGuides(page, false);
+  await setSlideCount(page, 3);
+  const boxes = await Promise.all([1, 2, 3].map(async (n) => (await slideEditor(page, n).boundingBox())!));
+  expect(boxes[1]!.x).toBeGreaterThan(boxes[0]!.x + boxes[0]!.width);
+  expect(boxes[2]!.x).toBeGreaterThan(boxes[1]!.x + boxes[1]!.width);
+  expect(boxes[1]!.y).toBeCloseTo(boxes[0]!.y, 0);
+  for (const n of [1, 2, 3]) expect(await slideCenterColor(page, n)).toEqual([0, 0, 0]);
+
+  // The default background colors every slide.
+  await setHexIn(page, "Background", "#204080");
+  for (const n of [1, 2, 3]) await expect.poll(() => slideCenterColor(page, n)).toEqual([32, 64, 128]);
+
+  // A slide's own background overrides the default, and can be reset.
+  await selectSlide(page, 2);
+  await setHexIn(page, "Slide 2 background", "#FF0000");
+  await expect.poll(() => slideCenterColor(page, 2)).toEqual([255, 0, 0]);
+  expect(await slideCenterColor(page, 1)).toEqual([32, 64, 128]);
+  await slidesPanel(page).getByRole("button", { exact: true, name: "Use default" }).click();
+  await expect.poll(() => slideCenterColor(page, 2)).toEqual([32, 64, 128]);
+
+  // Fewer slides removes them from the end; it survives a reload.
+  await setSlideCount(page, 2);
+  await page.reload();
+  await expect(page.locator("[data-posta-slide]")).toHaveCount(2);
+});
+
+test("media goes on the selected slide and export saves the selected slide", async ({ page }) => {
+  await openPosta(page);
+  await setGuides(page, false);
+  await setSlideCount(page, 3);
+  const firstBefore = await readSlideHash(page, 1);
+  await uploadSlide(page, 2, fixtures.photo);
+  await expect.poll(() => slideCenterColor(page, 2)).not.toEqual([0, 0, 0]);
+  expect(await readSlideHash(page, 1)).toBe(firstBefore);
+  await uploadSlide(page, 3, fixtures.clip);
+  await expect(mediaPanel(page)).toContainText("Clip start");
+
+  // Slide 2 (photo) exports as an image of the photo, not slide 1's black.
+  await selectSlide(page, 2);
+  const image = await downloadImage(page);
+  const center = await page.evaluate(async (base64) => {
+    const bitmap = await createImageBitmap(await (await fetch(`data:image/png;base64,${base64}`)).blob());
+    const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+    const ctx = canvas.getContext("2d")!;
+    ctx.drawImage(bitmap, 0, 0);
+    return { height: bitmap.height, pixel: [...ctx.getImageData(bitmap.width / 2, bitmap.height * 0.25, 1, 1).data], width: bitmap.width };
+  }, readFileSync((await image.path())!).toString("base64"));
+  expect(center.width / center.height).toBeCloseTo(1080 / 1350, 2);
+  expect(center.pixel.slice(0, 3)).not.toEqual([0, 0, 0]);
+
+  // Slide 3 (video) exports an MP4.
+  await selectSlide(page, 3);
+  await page.getByRole("switch", { exact: true, name: "Timeline" }).check();
+  await mediaPanel(page).getByRole("button", { name: "Match timeline to clip length" }).click();
+  const video = await downloadVideo(page);
+  expect(video.suggestedFilename()).toMatch(/\.(mp4|webm)$/u);
+
+  // Removing media leaves the background.
+  await mediaPanel(page).getByRole("button", { name: "Remove media" }).click();
+  await expect.poll(() => slideCenterColor(page, 3)).toEqual([0, 0, 0]);
+});
+
+test("version menu in the top-left corner lists every build and opens frozen ones", async ({ page }) => {
+  await openPosta(page);
+  const trigger = page.getByRole("button", { name: "Posta version" });
+  const box = (await trigger.boundingBox())!;
+  expect(box.x).toBeLessThan(40);
+  expect(box.y).toBeLessThan(40);
+  await expect(trigger).toContainText(/v\d+(\.\d+)*/u);
+  await expect(page.locator("[data-posta-version-menu]")).toHaveCount(1);
+  await expect(field(page, "version.builds")).toHaveCount(0);
+
+  await trigger.click();
+  const items = page.getByRole("menuitem");
+  await expect(items.first()).toBeDisabled();
+  await expect(page.locator('[data-posta-version="1"]')).toBeVisible();
+  await page.locator('[data-posta-version="1"]').click();
+  await page.waitForURL(/127\.0\.0\.1:\d+\/builds\/v1\//u);
+});

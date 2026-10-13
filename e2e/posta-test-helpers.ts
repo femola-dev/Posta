@@ -1,0 +1,275 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
+import { expect, type Download, type Locator, type Page } from "@playwright/test";
+
+export const postaCanvas = "[data-posta-canvas]";
+
+export const fixtures = {
+  // A variable WOFF2 (family read from the file name) and a static TTF (read from its tables).
+  fontVariable: join(process.cwd(), "node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2"),
+  fontTtf: "/System/Library/Fonts/Supplemental/Arial Bold Italic.ttf",
+  clip: join(process.cwd(), "e2e/fixtures/posta-clip-h264.mp4"),
+  clipHevc: join(process.cwd(), "e2e/fixtures/posta-clip-hevc.mov"),
+  clipRotated: join(process.cwd(), "e2e/fixtures/posta-clip-rotated.mp4"),
+  logo: join(process.cwd(), "e2e/fixtures/posta-logo.svg"),
+  photo: join(process.cwd(), "e2e/fixtures/posta-photo.png"),
+} as const;
+
+export const field = (page: Page, target: string): Locator =>
+  page.locator(`[data-toolcraft-control-target="${target}"]`);
+
+export async function openPosta(page: Page): Promise<void> {
+  await installPostaProbes(page);
+  await page.goto("/");
+  await page.locator(postaCanvas).waitFor({ state: "attached" });
+  const pause = page.getByRole("button", { name: "Pause playback", exact: true });
+  if (await pause.isVisible()) await pause.click();
+  // Fit the whole 1080x1350 slide inside the viewport.
+  for (let i = 0; i < 6; i += 1) {
+    await page.getByRole("button", { name: "Zoom out", exact: true }).click();
+  }
+  await page.getByRole("button", { name: "Center canvas", exact: true }).click();
+}
+
+function fileInput(page: Page, label: RegExp | string): Locator {
+  return page.locator('input[type="file"]').and(page.getByLabel(label)).first();
+}
+
+export const slideEditor = (page: Page, number: number): Locator => page.locator(`[data-posta-slide="${number}"] [data-posta-editor]`);
+
+/** Clicks an empty corner of slide `number` to select it (or its media). */
+export async function selectSlide(page: Page, number: number): Promise<void> {
+  // Zoom out until the slide is clear of the controls panel on the right.
+  const viewport = page.viewportSize()!;
+  let box = await slideEditor(page, number).boundingBox();
+  for (let i = 0; i < 8 && box && box.x + box.width > viewport.width - 380; i += 1) {
+    await page.getByRole("button", { name: "Zoom out", exact: true }).click();
+    await page.getByRole("button", { name: "Center canvas", exact: true }).click();
+    box = await slideEditor(page, number).boundingBox();
+  }
+  if (!box || box.x < 0) throw new Error(`Slide ${number} is not on screen.`);
+  await page.mouse.click(box.x + 6, box.y + 6);
+  await expect(page.locator(`[data-posta-media="${number}"]`)).toBeVisible();
+}
+
+/** Selects slide `number`, picks Image or Video in Media and uploads the file. */
+export async function uploadSlide(page: Page, number: number, path: string): Promise<void> {
+  if ((await page.locator("[data-posta-slide]").count()) < number) await setSlideCount(page, number);
+  await selectSlide(page, number);
+  const kind = /\.(mp4|m4v|mov)$/iu.test(path) ? "Video" : "Image";
+  await mediaPanel(page).getByRole("radio", { exact: true, name: kind }).or(mediaPanel(page).getByRole("button", { exact: true, name: kind })).first().click();
+  await page.locator("input[data-posta-media-input]").setInputFiles(path);
+  await expect(mediaPanel(page)).toContainText(path.split("/").pop()!);
+}
+
+export const mediaPanel = (page: Page): Locator => page.locator("[data-posta-media]");
+export const slidesPanel = (page: Page): Locator => page.locator("[data-posta-slides]");
+
+export async function setSlideCount(page: Page, count: number): Promise<void> {
+  const input = slidesPanel(page).getByRole("textbox", { exact: true, name: "Number of slides" });
+  await input.fill(String(count));
+  await input.press("Enter");
+  await expect(page.locator("[data-posta-slide]")).toHaveCount(count);
+}
+
+export async function chooseFormat(page: Page, label: "Reel" | "Story" | "Carousel"): Promise<void> {
+  const format = slidesPanel(page).getByRole("radio", { exact: true, name: label }).or(slidesPanel(page).getByRole("button", { exact: true, name: label }));
+  await format.first().click();
+}
+
+export async function uploadToTarget(page: Page, target: string, path: string): Promise<void> {
+  await field(page, target).locator('input[type="file"]').setInputFiles(path);
+}
+
+export async function waitForCanvasContent(page: Page): Promise<void> {
+  await page.waitForFunction((selector) => {
+    const canvas = document.querySelector<HTMLCanvasElement>(selector);
+    if (!canvas || canvas.width < 50) return false;
+    const probe = new OffscreenCanvas(16, 16);
+    const ctx = probe.getContext("2d")!;
+    ctx.drawImage(canvas, 0, 0, 16, 16);
+    const data = ctx.getImageData(0, 0, 16, 16).data;
+    let opaque = 0;
+    for (let i = 3; i < data.length; i += 4) if (data[i]! > 200) opaque += 1;
+    return opaque > 128;
+  }, postaCanvas);
+}
+
+export async function setNumber(page: Page, target: string, value: number): Promise<void> {
+  const control = field(page, target);
+  const edit = control.getByRole("button", { name: /^Edit .* value$/u });
+  // Slider numeric editors are portaled; count before clicking, because the
+  // edit button is replaced by the editor while it is open.
+  const hasEditor = (await edit.count()) > 0;
+  if (hasEditor) await edit.first().click();
+  const input = hasEditor
+    ? page.getByRole("textbox", { name: / value$/u }).filter({ visible: true }).first()
+    : control.locator("input").filter({ visible: true }).first();
+  await input.fill(String(value));
+  await input.press("Enter");
+}
+
+export async function setChoice(page: Page, target: string, label: string): Promise<void> {
+  await field(page, target).getByRole("combobox").click();
+  await page.getByRole("option", { exact: true, name: label }).click();
+}
+
+export async function editTimelineDuration(page: Page, seconds: number): Promise<void> {
+  const timeline = page.getByRole("switch", { exact: true, name: "Timeline" });
+  if (!(await timeline.isChecked())) await timeline.check();
+  await page.getByRole("button", { name: "Edit timeline duration" }).click();
+  const editor = page.getByRole("textbox", { name: "timeline duration" });
+  await editor.fill(String(seconds));
+  await editor.press("Enter");
+  await expect(page.getByRole("slider", { name: "Playback position" })).toHaveAttribute(
+    "aria-valuemax",
+    String(seconds),
+  );
+}
+
+export async function downloadImage(page: Page): Promise<Download> {
+  const pending = page.waitForEvent("download");
+  await page.getByRole("button", { name: /^Export (PNG|JPG)$/u }).click();
+  return pending;
+}
+
+export async function downloadVideo(page: Page): Promise<Download> {
+  const pending = page.waitForEvent("download");
+  await page.getByRole("button", { name: /^Export (MP4|WebM)$/u }).click();
+  return pending;
+}
+
+export function readFixture(path: string): Buffer {
+  return readFileSync(path);
+}
+
+// Installs read-only page helpers used by session.observe readers, which run
+// inside the page and cannot take arguments.
+export async function installPostaProbes(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    const scratch = new OffscreenCanvas(64, 80);
+    const context = scratch.getContext("2d", { willReadFrequently: true })!;
+    (window as unknown as { __posta: unknown }).__posta = {
+      canvasHash(): string {
+        const canvas = document.querySelector<HTMLCanvasElement>("[data-posta-canvas]");
+        if (!canvas || canvas.width === 0) return "missing";
+        context.clearRect(0, 0, 64, 80);
+        context.drawImage(canvas, 0, 0, 64, 80);
+        const pixels = context.getImageData(0, 0, 64, 80).data;
+        let hash = 2166136261;
+        for (const value of pixels) hash = Math.imul(hash ^ value, 16777619);
+        return (hash >>> 0).toString(16);
+      },
+      files(target: string): string[] {
+        const field = document.querySelector(`[data-toolcraft-control-target="${target}"]`);
+        return [...(field?.querySelectorAll('[data-slot="file-upload-file-item"]') ?? [])].map(
+          (item) => item.textContent?.trim() ?? "",
+        );
+      },
+    };
+  });
+}
+
+export type PostaProbes = { canvasHash(): string; files(target: string): string[] };
+
+export async function readCanvasHash(page: Page): Promise<string> {
+  return page.evaluate(() => (window as unknown as { __posta: PostaProbes }).__posta.canvasHash());
+}
+
+// Waits until the canvas hash stops changing, then returns it.
+export async function settledCanvasHash(page: Page): Promise<string> {
+  let previous = "";
+  for (let attempt = 0; attempt < 40; attempt += 1) {
+    const current = await readCanvasHash(page);
+    if (current === previous && current !== "missing") return current;
+    previous = current;
+    await page.waitForTimeout(150);
+  }
+  throw new Error("Canvas output did not settle.");
+}
+
+export async function readSlideHash(page: Page, number: number): Promise<string> {
+  return page.evaluate((n) => {
+    const canvas = document.querySelector<HTMLCanvasElement>(`[data-posta-slide="${n}"] canvas`);
+    if (!canvas || canvas.width === 0) return "missing";
+    const probe = new OffscreenCanvas(32, 40);
+    const ctx = probe.getContext("2d")!;
+    ctx.drawImage(canvas, 0, 0, 32, 40);
+    let hash = 2166136261;
+    for (const value of ctx.getImageData(0, 0, 32, 40).data) hash = Math.imul(hash ^ value, 16777619);
+    return (hash >>> 0).toString(16);
+  }, number);
+}
+
+export async function setItemNumber(page: Page, label: string, value: number): Promise<void> {
+  await page.getByRole("button", { name: `Edit ${label} value` }).first().click();
+  const input = page.getByRole("textbox", { name: / value$/u }).filter({ visible: true }).first();
+  await input.fill(String(value));
+  await input.press("Enter");
+}
+
+export async function setGuides(page: Page, on: boolean): Promise<void> {
+  await field(page, "slides.guides").getByRole("switch").setChecked(on);
+}
+
+// Drags a schema slider with a real pointer and runs `during` while held.
+export async function dragSlider(
+  page: Page,
+  slider: Locator,
+  during?: () => Promise<void>,
+  distance = 60,
+): Promise<void> {
+  await slider.scrollIntoViewIfNeeded();
+  const box = await slider.boundingBox();
+  if (!box) throw new Error("Slider is not visible.");
+  const before = await slider.getAttribute("aria-valuenow");
+  const min = Number((await slider.getAttribute("aria-valuemin")) ?? (await slider.getAttribute("min")) ?? 0);
+  const max = Number((await slider.getAttribute("aria-valuemax")) ?? (await slider.getAttribute("max")) ?? 1);
+  const direction = Number(before) > (min + max) / 2 ? -1 : 1;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  try {
+    await page.mouse.move(box.x + box.width / 2 + direction * distance, box.y + box.height / 2, { steps: 8 });
+    await expect(slider).not.toHaveAttribute("aria-valuenow", before ?? "");
+    await during?.();
+  } finally {
+    await page.mouse.up();
+  }
+}
+
+export async function setHex(page: Page, label: string, hex: string): Promise<void> {
+  const input = page.getByRole("textbox", { exact: true, name: `${label} hex` });
+  await input.fill(hex);
+  await input.press("Enter");
+}
+
+// Polls until the canvas differs from `previous` and then holds still.
+export async function nextSettledCanvasHash(page: Page, previous: string): Promise<string> {
+  await expect.poll(() => readCanvasHash(page), { timeout: 10_000 }).not.toBe(previous);
+  return settledCanvasHash(page);
+}
+
+export const typography = (page: Page): Locator => page.locator('[data-toolcraft-control-target="slides.layout"]');
+export const movement = (page: Page): Locator => page.locator('[data-toolcraft-control-target="editor.selection"]');
+export const textBoxes = (page: Page): Locator => page.locator("[data-text-box-id]");
+
+export async function uploadFont(page: Page, path: string): Promise<void> {
+  await page.locator("input[data-posta-font-input]").setInputFiles(path);
+}
+
+/** Types into the text box that is being edited and leaves edit mode. */
+export async function typeIntoEditingBox(page: Page, text: string): Promise<void> {
+  const editor = page.locator("[data-text-box-id] [role=textbox]");
+  await expect(editor).toBeFocused();
+  await page.keyboard.press("ControlOrMeta+A");
+  await page.keyboard.type(text);
+  await page.keyboard.press("Escape");
+  await expect(editor).toHaveCount(0);
+}
+
+export async function commitField(page: Page, scope: Locator, name: string, value: string): Promise<void> {
+  const input = scope.getByRole("textbox", { exact: true, name });
+  await input.fill(value);
+  await input.press("Enter");
+}

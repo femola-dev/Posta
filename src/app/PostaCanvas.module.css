@@ -1,0 +1,34 @@
+.stage {
+  height: 100%;
+  position: relative;
+  width: 100%;
+}
+
+.slide {
+  position: absolute;
+  top: 0;
+}
+
+.canvas {
+  display: block;
+  height: 100%;
+  pointer-events: none;
+  width: 100%;
+}
+
+/* --posta-ui undoes canvas zoom so labels stay a readable size on screen. */
+.slideLabel {
+  bottom: 100%;
+  color: var(--muted-foreground, #999);
+  font-size: calc(12px * var(--posta-ui, 1));
+  left: 0;
+  line-height: 1;
+  padding-bottom: calc(8px * var(--posta-ui, 1));
+  pointer-events: none;
+  position: absolute;
+  white-space: nowrap;
+}
+
+.slide[data-selected] .slideLabel {
+  color: var(--foreground, #fff);
+}

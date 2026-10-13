@@ -1,0 +1,29 @@
+# Posta — agent guide
+
+Posta is a small, local editor for on-brand Instagram slides (see `PRD.md`, `TECH_SCOPE.md`, `CHANGELOG.md`).
+
+## Toolcraft is forked
+
+Posta started as a generated Toolcraft app. On 2026-10-13 the owner chose to **fork** it: `src/toolcraft/` is now our own code (MIT, see `LICENSE.md` / `NOTICE.md`) and may be edited freely. There is no integrity manifest, protected-file list, acceptance matrix, evidence reporter, worklog gate or performance gate any more. `docs/toolcraft-reference/` holds the original Toolcraft docs as **reference only**; its rules are not binding.
+
+Prefer reusing the runtime and UI kit where they fit. When they don't, change them (or write Posta-specific code) rather than working around them. Keep changes to `src/toolcraft/` small and commented with why Posta needed them.
+
+## Layout
+
+- `src/posta/` — Posta domain code: slide model, text boxes, renderer (`render-slide.ts`), media decoding, fonts, versions. Framework-independent where possible.
+- `src/app/` — wiring into the runtime: schema (`app-schema.ts`, `posta-controls.ts`), canvas (`PostaCanvas.tsx`), custom panel controls, panel actions, composition.
+- `src/toolcraft/` — forked runtime and UI kit.
+- `e2e/` — plain Playwright browser tests; `e2e/fixtures/` holds media fixtures.
+- `tools/archive-build.mjs` — freezes a release into `public/builds/v<N>/`.
+
+## Commands
+
+- `npm run dev` — dev server on http://localhost:3002
+- `npm run typecheck`, `npm test` (Vitest), `npm run test:e2e` (Playwright), `npm run build`
+- `npm run version:archive` — freeze the newest version (see `CHANGELOG.md`)
+
+## Working rules
+
+- One renderer: preview, image export and every video frame go through `renderSlide`, so preview = export.
+- Versions: the owner picks version numbers. After major changes, ask for the new number before the session ends, then follow the release steps in `CHANGELOG.md`.
+- Commit only when the owner asks.

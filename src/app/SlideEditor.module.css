@@ -1,0 +1,61 @@
+.root {
+  inset: 0;
+  outline: none;
+  position: absolute;
+}
+
+/* --posta-ui undoes canvas zoom so outlines stay 1-2 screen pixels wide. */
+.root[data-slide-selected] {
+  box-shadow: 0 0 0 calc(2px * var(--posta-ui, 1)) color-mix(in oklab, #4c9dff 55%, transparent);
+}
+
+.root[data-media-selected] {
+  box-shadow: inset 0 0 0 calc(2px * var(--posta-ui, 1)) #4c9dff;
+}
+
+.box {
+  cursor: move;
+  position: absolute;
+  touch-action: none;
+}
+
+.box:hover {
+  outline: calc(1px * var(--posta-ui, 1)) solid color-mix(in oklab, #4c9dff 70%, transparent);
+}
+
+.box[data-selected],
+.box[data-editing] {
+  outline: calc(2px * var(--posta-ui, 1)) solid #4c9dff;
+}
+
+.box[data-editing] {
+  cursor: text;
+}
+
+.handle {
+  --size: calc(12px * var(--posta-ui, 1));
+  background: #fff;
+  border: calc(2px * var(--posta-ui, 1)) solid #4c9dff;
+  border-radius: calc(2px * var(--posta-ui, 1));
+  bottom: calc(var(--size) / -2);
+  cursor: nwse-resize;
+  height: var(--size);
+  position: absolute;
+  right: calc(var(--size) / -2);
+  width: var(--size);
+}
+
+.editorFrame {
+  display: flex;
+  flex-direction: column;
+  inset: 0;
+  position: absolute;
+}
+
+.editor {
+  caret-color: currentColor;
+  min-height: 1em;
+  outline: none;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}

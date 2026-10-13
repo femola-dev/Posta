@@ -6,6 +6,26 @@
 
 ---
 
+## M0 outcome (2026-10-12, first version built)
+
+The fit checks from §5 came out like this, and the build followed the "keep Toolcraft" path:
+
+| Check | Result | What we did |
+|---|---|---|
+| a. Font and video files upload through file mode and survive reload | ✅ Pass | `fileDrop` file mode for slides, fonts and logo; runtime IndexedDB holds the bytes |
+| b. Renderer can draw a decoded video frame in preview and export | ⚠️ Not as planned | Toolcraft bans `mediabunny`, `<video>` and `document.createElement` in product code. Posta ships its own small MP4/MOV demuxer (`src/posta/mp4-demux.ts`) plus WebCodecs `VideoDecoder` (`src/posta/clip-decoder.ts`). This gives frame-accurate decoding for H.264 and HEVC |
+| c. Timeline duration can follow the slide | ✅ With a button | **Match clip length** sets the timeline to the clip; the user can also edit it |
+| d. Product action downloads N numbered files or a zip | ❌ Blocked | Toolcraft forbids product downloads. Export is **one slide at a time** with the built-in Export JPG/PNG and Export MP4 buttons (Option A) |
+| e. WebM fallback can be blocked | ⚠️ Warn only | The runtime owns format choice; MP4 is the default, and **Check carousel** warns when the browser can't encode H.264 |
+| f. Contract checks pass | ✅ | Typecheck, code health, all Vitest suites and all product browser specs pass; 3 framework script tests fail identically on a fresh scaffold (they assume `pnpm`) |
+
+Also learned:
+- The per-file-settings upload variant has no drag reorder or middle delete, so the Carousel section has **Move earlier / Move later / Delete slide** buttons.
+- Toolcraft's `fontPicker` only offers Google Fonts, so brand fonts are file uploads loaded with `FontFace`. A font the browser rejects is reported by **Check carousel** and blocks export rather than falling back silently.
+- Audio is not in the export path (music is added in Instagram, as decided).
+
+---
+
 ## 1. What `npx @pixel-point/toolcraft create` actually gives us
 
 I inspected the published package (v0.0.26, MIT) rather than relying on its marketing copy.

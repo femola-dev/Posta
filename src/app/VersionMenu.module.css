@@ -1,0 +1,59 @@
+.trigger {
+  gap: 6px;
+}
+
+.name {
+  font-weight: 600;
+}
+
+.version {
+  color: var(--muted-foreground);
+  font-variant-numeric: tabular-nums;
+}
+
+.badge {
+  background: color-mix(in oklab, #f5a524 20%, transparent);
+  border-radius: 4px;
+  color: #f5a524;
+  font-size: 11px;
+  line-height: 16px;
+  padding: 0 4px;
+}
+
+.menu {
+  max-width: 340px;
+  min-width: 280px;
+}
+
+.check {
+  align-self: flex-start;
+  display: inline-flex;
+  flex: none;
+  justify-content: center;
+  padding-top: 2px;
+  width: 14px;
+}
+
+.itemText {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.itemTitle {
+  font-weight: 500;
+}
+
+.date {
+  color: var(--muted-foreground);
+  font-weight: 400;
+  margin-left: 4px;
+}
+
+.itemSummary {
+  color: var(--muted-foreground);
+  font-size: 12px;
+  line-height: 16px;
+  white-space: normal;
+}

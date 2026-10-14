@@ -99,7 +99,12 @@ export function useCanvasViewportInteractions({
     React.useCallback(
       (event) => {
         if (event.pointerType !== "touch") {
-          if (spacePressed && event.button === 0 && !dragRef.current) {
+          const target = event.target;
+          // Posta: React bubbles events from portals (menus, the media
+          // library) through the canvas; only real canvas DOM may start a pan.
+          const onCanvasWorkspace = target instanceof Element && event.currentTarget.contains(target) &&
+            !target.closest("[data-posta-editor], [data-posta-rulers], button, input, textarea, [role=button]");
+          if (!dragRef.current && ((spacePressed && event.button === 0) || (draggable && event.button === 0 && onCanvasWorkspace) || (draggable && event.button === 1))) {
             event.stopPropagation();
             startDrag(event);
           }
@@ -134,7 +139,7 @@ export function useCanvasViewportInteractions({
           zoom,
         );
       },
-      [commitPendingWheel, spacePressed, startDrag, store],
+      [commitPendingWheel, draggable, spacePressed, startDrag, store],
     );
 
   const handlePointerMoveCapture: React.PointerEventHandler<HTMLDivElement> =

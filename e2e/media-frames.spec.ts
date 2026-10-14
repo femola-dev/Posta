@@ -1,0 +1,66 @@
+import { expect, test } from '@playwright/test';
+import { readFileSync } from 'node:fs';
+import { fixtures, openPosta, openMediaLibrary, setGuides, settledCanvasHash, downloadImage, mediaPanel } from './posta-test-helpers';
+
+test('uploads create multiple frames, library replaces and deletes, exports preserve the background', async ({ page }) => {
+  await openPosta(page);
+  await setGuides(page, false);
+  const input = page.locator('[data-posta-media-input]');
+  await input.setInputFiles([fixtures.photo, fixtures.clip]);
+  const library = page.getByRole('dialog', { name: 'Uploaded media' });
+  await expect(library).toBeVisible();
+  const frames = page.locator('[data-posta-media-frame]');
+  await expect(frames).toHaveCount(2);
+  await expect(library.locator('[data-media-library-item]')).toHaveCount(2);
+  await expect(mediaPanel(page)).toContainText('Clip start');
+  await library.getByRole('button', { name: 'Close media library' }).click();
+  const slide = (await page.locator('[data-posta-slide="1"]').boundingBox())!;
+  const first = frames.first();
+  const initial = (await first.boundingBox())!;
+  expect(initial.width).toBeLessThan(slide.width * 0.8);
+  expect(initial.height).toBeLessThan(slide.height * 0.8);
+  // Move the top frame and resize it with its handle.
+  const second = frames.nth(1);
+  const before = (await second.boundingBox())!;
+  await second.click({ position: { x: before.width / 2, y: before.height / 2 } });
+  await page.mouse.move(before.x + before.width / 2, before.y + before.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(before.x + before.width / 2 + 25, before.y + before.height / 2 + 20, { steps: 6 });
+  await page.mouse.up();
+  const moved = (await second.boundingBox())!;
+  expect(moved.x - before.x).toBeCloseTo(25, 0);
+  const handle = (await page.getByLabel('Resize media frame', { exact: true }).boundingBox())!;
+  await page.mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(handle.x + handle.width / 2 + 20, handle.y + handle.height / 2 + 10, { steps: 6 });
+  await page.mouse.up();
+  const resized = (await second.boundingBox())!;
+  expect(resized.width - moved.width).toBeCloseTo(20, 0);
+  await mediaPanel(page).getByRole('button', { name: /Uploaded media/ }).click();
+  const row = library.locator('[data-media-library-item]').nth(1);
+  const chooserPromise = page.waitForEvent('filechooser');
+  await row.getByRole('button', { name: 'Replace', exact: true }).click();
+  await (await chooserPromise).setFiles({ name: 'replacement.png', mimeType: 'image/png', buffer: readFileSync(fixtures.photo) });
+  await expect(library).toContainText('replacement.png');
+  await expect(frames).toHaveCount(2);
+  await expect(library.locator('[data-media-library-item]')).toHaveCount(2);
+  await library.getByRole('button', { name: 'Close media library' }).click();
+  expect((await second.boundingBox())!.width).toBeCloseTo(resized.width, 0);
+  await settledCanvasHash(page);
+  const image = await downloadImage(page);
+  const corner = await page.evaluate(async (base64) => {
+    const bitmap = await createImageBitmap(await (await fetch(`data:image/png;base64,${base64}`)).blob());
+    const canvas = new OffscreenCanvas(bitmap.width, bitmap.height); const ctx = canvas.getContext('2d')!;
+    ctx.drawImage(bitmap, 0, 0);
+    return [...ctx.getImageData(5, 5, 1, 1).data];
+  }, readFileSync((await image.path())!).toString('base64'));
+  expect(corner).toEqual([0, 0, 0, 255]);
+  await page.reload();
+  await expect(frames).toHaveCount(2);
+  // With nothing selected the library opens from Insert.
+  await openMediaLibrary(page);
+  await library.getByRole('button', { name: 'Delete replacement.png', exact: true }).click();
+  await expect(frames).toHaveCount(1);
+  await expect(library.locator('[data-media-library-item]')).toHaveCount(1);
+  await page.screenshot({ path: '/tmp/posta-media-library.png' });
+});

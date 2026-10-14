@@ -37,8 +37,9 @@ type ToolcraftCanvasCommand = Extract<
 >;
 
 // Posta fork: a product can center the view on more than the artboard (Posta
-// centers on its whole row of slides). Returns the canvas offset to use.
-type CanvasCenterResolver = (state: ToolcraftState) => { x: number; y: number };
+// centers on its whole row of slides). Returns the canvas offset to use, and
+// optionally a zoom so Center canvas can also fit the slides to the screen.
+type CanvasCenterResolver = (state: ToolcraftState) => { x: number; y: number; zoom?: number };
 let canvasCenterResolver: CanvasCenterResolver | null = null;
 export function setToolcraftCanvasCenterResolver(resolver: CanvasCenterResolver | null): void {
   canvasCenterResolver = resolver;
@@ -142,14 +143,17 @@ export function reduceToolcraftCanvasCommand(
         }),
       );
 
-    case "canvas.center":
+    case "canvas.center": {
+      const center = canvasCenterResolver ? canvasCenterResolver(state) : { x: 0, y: 0 };
       return {
         ...state,
         canvas: {
           ...state.canvas,
-          offset: canvasCenterResolver ? canvasCenterResolver(state) : { x: 0, y: 0 },
+          offset: { x: center.x, y: center.y },
+          zoom: center.zoom === undefined ? state.canvas.zoom : clampToolcraftCanvasZoom(center.zoom),
         },
       };
+    }
 
     case "canvas.zoomIn":
     case "canvas.zoomOut":

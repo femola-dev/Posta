@@ -13,6 +13,16 @@ Video export uses Mediabunny 1.52.2, Copyright © 2026 Vanilagy,
 licensed under the Mozilla Public License 2.0 (MPL-2.0).
 Source: https://github.com/Vanilagy/mediabunny
 
+## React Colorful
+
+The element color picker uses `react-colorful`, Copyright © 2020-present Vlad Shilov, licensed under the MIT License.
+Source: https://github.com/omgovich/react-colorful
+
+## Lucide
+
+The shape and icon panel uses icons from Lucide React. Lucide is licensed under the ISC License; portions derived from Feather are under the MIT License.
+Source: https://github.com/lucide-icons/lucide
+
 ## VGPU
 
 Toolcraft contains dormant optional VGPU integration source. The neutral starter

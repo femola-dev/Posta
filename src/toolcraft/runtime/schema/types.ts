@@ -503,6 +503,9 @@ export type ToolcraftControlSectionSchemaBase<TControl extends ToolcraftControlS
   layout?: ToolcraftSectionLayout;
   layoutGroups?: readonly ToolcraftControlLayoutGroupSchema[];
   title?: string;
+  // Posta: false hides the section header's Reset button. Posta sections edit
+  // whole-deck values (every slide's layout), so a section reset is too blunt.
+  resettable?: boolean;
   visibleWhen?: ToolcraftControlConditionSchema;
 };
 

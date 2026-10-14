@@ -1,187 +1,62 @@
-// Media: the photo or video on the selected slide. Choose Image or Video,
-// upload it, then set how it sits in the frame.
+// Media inspector: shown in Selection when a media frame (or a v2.1-style
+// slide photo/video) is selected. Upload and the media library live in
+// MediaLibrary.tsx; Insert > Media adds new frames.
 
-import { Trash2, Upload } from "lucide-react";
-import { useRef } from "react";
+import { Images, RefreshCw } from "lucide-react";
 
 import type { ToolcraftCustomControlRendererProps } from "@/toolcraft/runtime/react";
-import { useToolcraftSourceAssetCoordinator } from "@/toolcraft/runtime/react/app-shell/toolcraft-source-asset-context";
-import type { ToolcraftControlSchema } from "@/toolcraft/runtime/schema/types";
 import { Button, Segmented, Slider } from "@/toolcraft/ui";
 
 import { openClip } from "../posta/clip-decoder";
-import { instagramConstraints } from "../posta/constraints";
 import { getPresentationUrl } from "../posta/media-resources";
-import { postaTargets, readDeck, updateDeckSlide, type MediaAsset, type MediaFit, type MediaKind } from "../posta/slide-model";
+import type { MediaItem } from "../posta/media-frame";
+import { getMediaKind, updateDeckSlide } from "../posta/slide-model";
 import { readEditorContext } from "./editor-context";
-import { gestureGroup, writeDeck, writeSelection } from "./layout-commands";
+import { gestureGroup, writeDeck, writeSlideLayout } from "./layout-commands";
+import { chooseMediaFile, setMediaError, setMediaLibraryOpen, slideMediaAssets, useMediaLibraryState } from "./MediaLibrary";
 import styles from "./PanelControls.module.css";
 
-const accept: Readonly<Record<MediaKind, string>> = {
-  image: ".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp",
-  video: ".mp4,.m4v,.mov,video/mp4,video/quicktime",
-};
-
-// The importer's upload slot for slide media. `multiple` keeps every slide's
-// file: a single-file slot would replace the previous slide's upload.
-const mediaUploadControl = {
-  accept: `${accept.image},${accept.video}`,
-  applicability: { mode: "always" },
-  assetKind: "file",
-  defaultValue: [],
-  label: "Slide media",
-  multiple: true,
-  target: postaTargets.media,
-  type: "fileDrop",
-} as const satisfies ToolcraftControlSchema;
-
 export function MediaControl({ dispatch, state }: ToolcraftCustomControlRendererProps) {
-  const coordinator = useToolcraftSourceAssetCoordinator();
-  const fileInput = useRef<HTMLInputElement | null>(null);
-  // The latest values, for writes that land after an upload finishes.
-  const latestState = useRef(state);
-  latestState.current = state;
-  const { deck, slide, slides } = readEditorContext(state);
-  if (!slide) return <p className={styles.hint}>Add a slide first.</p>;
-
-  const settings = slide.settings;
-  const kind: MediaKind = settings.mediaKind;
-  const update = (patch: Parameters<typeof updateDeckSlide>[2], label: string, historyGroup?: string) =>
-    writeDeck(dispatch, updateDeckSlide(deck, slide.id, patch), { historyGroup, label });
-
-  // Deletes the slide's file unless another slide still shows it.
-  const releaseAsset = (assetId: string | undefined) => {
-    if (!assetId) return;
-    const stillUsed = slides.some((item) => item.id !== slide.id && item.settings.media?.assetId === assetId);
-    if (!stillUsed) dispatch({ mediaId: assetId, type: "media.delete" });
+  const { busy, error } = useMediaLibraryState();
+  const { deck, slide, layout, layoutValue, selection } = readEditorContext(state);
+  if (!slide || selection?.element !== "media") return null;
+  const selected = selection.id ? layout.mediaFrames?.find((item) => item.id === selection.id) : null;
+  const assets = slideMediaAssets(state.mediaAssets);
+  const selectedAsset = selected ? assets.find((asset) => asset.id === selected.assetId) : slide.asset;
+  if (!selectedAsset) return null;
+  const updateItem = (patch: Partial<MediaItem>, label: string, historyGroup?: string) => {
+    if (!selected) return;
+    writeSlideLayout(dispatch, layoutValue, slide.id, { ...layout, mediaFrames: layout.mediaFrames?.map((item) => item.id === selected.id ? { ...item, ...patch } : item) }, { label, historyGroup });
   };
+  const fit = selected?.fit ?? slide.settings.fit;
+  const zoom = selected?.zoom ?? slide.settings.zoom;
+  const clipStart = selected?.clipStart ?? slide.settings.clipStart;
+  const updateLegacy = (patch: Parameters<typeof updateDeckSlide>[2], label: string, historyGroup?: string) => writeDeck(dispatch, updateDeckSlide(deck, slide.id, patch), { label, historyGroup });
 
-  const upload = async (file: File | undefined) => {
-    if (!file) return;
-    const slideId = slide.id;
-    const previous = settings.media?.assetId;
-    const outcome = await coordinator.importBatch({ files: [file], origin: "panel", target: postaTargets.media }, mediaUploadControl);
-    if (outcome.kind !== "committed" || outcome.assetIds.length === 0) return;
-    // Read the deck again: other edits may have landed while the file imported.
-    const latest = latestState.current;
-    const current = readDeck(latest.values, latest.mediaAssets as readonly MediaAsset[]);
-    const mediaKind: MediaKind = file.type.startsWith("video/") || /\.(mp4|m4v|mov)$/iu.test(file.name) ? "video" : "image";
-    writeDeck(dispatch, updateDeckSlide(current, slideId, { media: { assetId: outcome.assetIds[0]! }, mediaKind }), { label: "Add media" });
-    writeSelection(dispatch, { element: "media", slideId });
-    if (previous && previous !== outcome.assetIds[0]) releaseAsset(previous);
-  };
-
-  const matchClipLength = async () => {
-    const url = slide.asset ? getPresentationUrl(slide.asset.id) : null;
-    if (!url) return;
-    const clip = await openClip(url, "export");
-    const remaining = Math.max(0.5, clip.info.durationSeconds - settings.clipStart);
-    dispatch({ durationSeconds: Math.min(remaining, instagramConstraints.carousel.maxVideoSlideSeconds), type: "timeline.setDuration" });
-  };
-
-  const fileName = slide.asset?.fileName;
-  const isVideo = slide.kind === "video";
-
-  return (
-    <div className={styles.stack} data-posta-media={slide.index + 1}>
-      <p className={styles.selected}>Slide {slide.index + 1}</p>
-      <Segmented
-        name="Type"
-        onValueChange={(value) => update({ mediaKind: value as MediaKind }, "Change media type")}
-        options={[
-          { label: "Image", value: "image" },
-          { label: "Video", value: "video" },
-        ]}
-        value={kind}
-      />
-      {fileName ? (
-        <div className={styles.fileRow}>
-          <span className={`${styles.selected} ${styles.grow}`} title={fileName}>
-            {fileName}
-          </span>
-          <Button
-            aria-label="Remove media"
-            onClick={() => {
-              const assetId = settings.media?.assetId;
-              update({ media: null }, "Remove media");
-              writeSelection(dispatch, { element: "slide", slideId: slide.id });
-              releaseAsset(assetId);
-            }}
-            size="icon"
-            type="button"
-            variant="ghost"
-          >
-            <Trash2 />
-          </Button>
-        </div>
-      ) : null}
-      <Button onClick={() => fileInput.current?.click()} type="button" variant="outline">
-        <Upload /> {fileName ? `Replace with ${kind === "video" ? "a video" : "an image"}` : `Upload ${kind === "video" ? "video" : "image"}`}
-      </Button>
-      <input
-        accept={accept[kind]}
-        aria-label={`Upload ${kind} for slide ${slide.index + 1}`}
-        className={styles.hiddenInput}
-        data-posta-media-input=""
-        onChange={(event) => {
-          void upload(event.target.files?.[0]);
-          event.target.value = "";
-        }}
-        ref={fileInput}
-        type="file"
-      />
-
-      {slide.asset ? (
-        <>
-          <Segmented
-            name="Fit"
-            onValueChange={(value) => update({ fit: value as MediaFit }, "Change fit")}
-            options={[
-              { label: "Fill", value: "fill" },
-              { label: "Fit", value: "fit" },
-            ]}
-            value={settings.fit}
-          />
-          <Slider
-            max={300}
-            min={100}
-            name="Zoom"
-            onValueChange={(zoom, meta) => update({ zoom }, "Zoom media", gestureGroup(meta, `posta-zoom-${slide.id}`))}
-            step={1}
-            unit="%"
-            value={settings.zoom}
-          />
-          <Slider
-            max={100}
-            min={0}
-            name="Shade"
-            onValueChange={(shade, meta) => update({ shade }, "Change shade", gestureGroup(meta, `posta-shade-${slide.id}`))}
-            step={1}
-            unit="%"
-            value={settings.shade}
-          />
-          {isVideo ? (
-            <>
-              <Slider
-                max={120}
-                min={0}
-                name="Clip start"
-                onValueChange={(clipStart, meta) =>
-                  update({ clipStart }, "Change clip start", gestureGroup(meta, `posta-clip-${slide.id}`))
-                }
-                step={0.1}
-                unit="s"
-                value={settings.clipStart}
-              />
-              <Button onClick={() => void matchClipLength()} type="button" variant="secondary">
-                Match timeline to clip length
-              </Button>
-            </>
-          ) : null}
-        </>
-      ) : (
-        <p className={styles.hint}>Without media the slide shows its background color.</p>
-      )}
+  return <div className={`${styles.stack} ${styles.group}`} data-posta-media={slide.index + 1}>
+    <span className={styles.groupTitle}>{getMediaKind(selectedAsset) === "video" ? "Video" : "Image"}</span>
+    <div className={styles.fileRow}>
+      <span className={`${styles.selected} ${styles.grow}`} title={selectedAsset.fileName}>{selectedAsset.fileName}</span>
+      <Button disabled={busy} onClick={() => chooseMediaFile(selectedAsset.id)} size="sm" variant="outline"><RefreshCw /> Replace</Button>
     </div>
-  );
+    {error && <p role="alert" className={styles.hint}>{error}</p>}
+    <Segmented name="Fit" options={[{ label: "Fill", value: "fill" }, { label: "Fit", value: "fit" }]} value={fit}
+      onValueChange={(value) => selected ? updateItem({ fit: value as "fill" | "fit" }, "Change fit") : updateLegacy({ fit: value as "fill" | "fit" }, "Change fit")} />
+    <Slider name="Zoom" min={100} max={300} step={1} unit="%" value={zoom}
+      onValueChange={(value, meta) => selected ? updateItem({ zoom: value }, "Zoom media", gestureGroup(meta, `zoom-${selected.id}`)) : updateLegacy({ zoom: value }, "Zoom media")} />
+    {!selected && slide.asset && <Slider name="Shade" min={0} max={100} step={1} unit="%" value={slide.settings.shade}
+      onValueChange={(shade, meta) => updateLegacy({ shade }, "Change shade", gestureGroup(meta, `shade-${slide.id}`))} />}
+    {getMediaKind(selectedAsset) === "video" && <>
+      <Slider name="Clip start" min={0} max={120} step={0.1} unit="s" value={clipStart}
+        onValueChange={(value, meta) => selected ? updateItem({ clipStart: value }, "Trim clip", gestureGroup(meta, `clip-${selected.id}`)) : updateLegacy({ clipStart: value }, "Trim clip")} />
+      <Button variant="secondary" onClick={() => { void (async () => {
+        try {
+          const url = getPresentationUrl(selectedAsset.id); if (!url) return;
+          const clip = await openClip(url, "export");
+          dispatch({ type: "timeline.setDuration", durationSeconds: Math.min(60, Math.max(0.5, clip.info.durationSeconds - clipStart)) });
+        } catch (err) { setMediaError(err instanceof Error ? err.message : "Could not read the clip."); }
+      })(); }}>Match timeline to clip length</Button>
+    </>}
+    <Button onClick={() => setMediaLibraryOpen(true)} variant="ghost"><Images /> Uploaded media ({assets.length})</Button>
+  </div>;
 }

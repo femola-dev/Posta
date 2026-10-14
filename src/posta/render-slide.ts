@@ -3,14 +3,17 @@
 // The runtime owns the background fill underneath; this draws a transparent
 // foreground in scene coordinates.
 
+import type { MediaItem } from "./media-frame";
 import { drawGuides } from "./guides";
 import { cssFontFamily } from "./font-library";
 import {
   resolveLetterSpacing,
   resolveLineHeight,
+  isTextColorRole,
   type MediaPosition,
   type SlideLayout,
   type TextBox,
+  type VectorElement,
 } from "./layout";
 import type { BrandSettings, Slide, SlideFormat } from "./slide-model";
 
@@ -31,6 +34,8 @@ export type DrawableSource = Readonly<{
   width: number;
 }>;
 
+const tintedSourceCache = new WeakMap<object, Map<string, CanvasImageSource>>();
+
 function drawSource(
   ctx: CanvasRenderingContext2D,
   media: DrawableSource,
@@ -38,7 +43,29 @@ function drawSource(
   y: number,
   width: number,
   height: number,
+  tint?: string,
 ): void {
+  if (tint) {
+    let cache = tintedSourceCache.get(media.source as object);
+    if (!cache) { cache = new Map(); tintedSourceCache.set(media.source as object, cache); }
+    let tinted = cache.get(tint);
+    if (!tinted) {
+      const w = Math.max(1, Math.ceil(width)); const h = Math.max(1, Math.ceil(height));
+      const surface = typeof OffscreenCanvas !== "undefined" ? new OffscreenCanvas(w, h) : Object.assign(document.createElement("canvas"), { width: w, height: h });
+      const surfaceContext = surface.getContext("2d") as CanvasRenderingContext2D | null;
+      if (!surfaceContext) return;
+      drawSource(surfaceContext, media, 0, 0, w, h);
+      surfaceContext.globalCompositeOperation = "source-atop";
+      surfaceContext.globalAlpha = 0.5;
+      surfaceContext.fillStyle = tint;
+      surfaceContext.fillRect(0, 0, w, h);
+      surfaceContext.globalAlpha = 1;
+      tinted = surface as CanvasImageSource;
+      cache.set(tint, tinted);
+    }
+    ctx.drawImage(tinted, x, y, width, height);
+    return;
+  }
   const rotation = media.rotation ?? 0;
   if (rotation === 0) {
     ctx.drawImage(media.source, x, y, width, height);
@@ -62,6 +89,8 @@ export type SlideRenderInput = Readonly<{
   layout: SlideLayout;
   logo: DrawableSource | null;
   media: DrawableSource | null;
+  framedMedia?: readonly Readonly<{ item: MediaItem; source: DrawableSource }>[];
+  vectorSources?: ReadonlyMap<string, DrawableSource>;
   // Editor-only Instagram crop and safe-zone guides; never passed by export.
   guides?: SlideFormat | null;
   slide: Slide | null;
@@ -202,20 +231,56 @@ function drawTextBoxes(
     // Center each line's glyphs in its line box, like CSS line-height does,
     // so the live editor and the canvas line up.
     ctx.textBaseline = "middle";
-    ctx.fillStyle = brand.colors[box.color];
+    ctx.fillStyle = isTextColorRole(box.color) ? brand.colors[box.color] : box.color;
     placed.lines.forEach((line, index) => {
       ctx.fillText(line, placed.x, placed.top + placed.lineAdvance * (index + 0.5));
     });
   }
 }
 
-function drawLogo(
-  ctx: CanvasRenderingContext2D,
+function drawVector(ctx: CanvasRenderingContext2D, vector: VectorElement, source?: DrawableSource): void {
+  ctx.save();
+  ctx.fillStyle = vector.color;
+  ctx.strokeStyle = vector.color;
+  ctx.lineWidth = Math.max(2, vector.width * 0.035);
+  const { x, y, width, height } = vector;
+  if (vector.kind === "icon") {
+    if (source) ctx.drawImage(source.source, x, y, width, height);
+    ctx.restore();
+    return;
+  }
+  ctx.beginPath();
+  switch (vector.shape) {
+    case "ellipse": ctx.ellipse(x + width / 2, y + height / 2, width / 2, height / 2, 0, 0, Math.PI * 2); ctx.fill(); break;
+    case "triangle": ctx.moveTo(x + width / 2, y); ctx.lineTo(x + width, y + height); ctx.lineTo(x, y + height); ctx.closePath(); ctx.fill(); break;
+    case "line": ctx.moveTo(x, y + height / 2); ctx.lineTo(x + width, y + height / 2); ctx.stroke(); break;
+    case "star": {
+      for (let i = 0; i < 10; i += 1) {
+        const radius = i % 2 ? 0.22 : 0.48;
+        const angle = -Math.PI / 2 + i * Math.PI / 5;
+        const px = x + width / 2 + Math.cos(angle) * width * radius;
+        const py = y + height / 2 + Math.sin(angle) * height * radius;
+        if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+      }
+      ctx.closePath(); ctx.fill(); break;
+    }
+    case "heart": {
+      ctx.moveTo(x + width / 2, y + height * 0.9);
+      ctx.bezierCurveTo(x + width * 0.05, y + height * 0.55, x + width * 0.05, y + height * 0.05, x + width / 2, y + height * 0.32);
+      ctx.bezierCurveTo(x + width * 0.95, y + height * 0.05, x + width * 0.95, y + height * 0.55, x + width / 2, y + height * 0.9);
+      ctx.fill(); break;
+    }
+    default: ctx.rect(x, y, width, height); ctx.fill();
+  }
+  ctx.restore();
+}
+
+export function getLogoPlacement(
   width: number,
   height: number,
-  logo: DrawableSource,
+  logo: Readonly<{ width: number; height: number }>,
   brand: BrandSettings,
-): void {
+): SceneRect {
   const logoWidth = (width * brand.logoWidth) / 100;
   const logoHeight = logoWidth * (logo.height / logo.width);
   const margin = brand.margin;
@@ -236,7 +301,7 @@ function drawLogo(
       : vertical === "bottom"
         ? height - margin - logoHeight
         : (height - logoHeight) / 2;
-  ctx.drawImage(logo.source, x, y, logoWidth, logoHeight);
+  return { x, y, width: logoWidth, height: logoHeight };
 }
 
 export function renderSlide(
@@ -271,13 +336,25 @@ export function renderSlide(
         placement.y,
         placement.width,
         placement.height,
+        input.layout.mediaTint,
       );
     }
     if (slide) {
       drawShade(ctx, width, height, slide, input.layout);
+      for (const { item, source } of input.framedMedia ?? []) {
+        const placement = getMediaPlacement(item, source, item.fit, { x: 0, y: 0 }, item.zoom);
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(item.x, item.y, item.width, item.height);
+        ctx.clip();
+        drawSource(ctx, source, item.x + placement.x, item.y + placement.y, placement.width, placement.height, item.tint);
+        ctx.restore();
+      }
       drawTextBoxes(ctx, input.layout, input.brand, input.hiddenTextId ?? null);
+      for (const vector of input.layout.vectors ?? []) drawVector(ctx, vector, input.vectorSources?.get(vector.id));
       if (slide.settings.logo && input.logo) {
-        drawLogo(ctx, width, height, input.logo, input.brand);
+        const placed = input.layout.logoFrame ?? getLogoPlacement(width, height, input.logo, input.brand);
+        drawSource(ctx, input.logo, placed.x, placed.y, placed.width, placed.height, input.layout.logoTint);
       }
     }
     if (input.guides) drawGuides(ctx, width, height, input.guides);

@@ -8,7 +8,6 @@ import { QuestionIcon } from "@phosphor-icons/react";
 import {
   Button,
   FieldLabel,
-  PrimitiveArrowIcon,
   ScrollFade,
   Tooltip,
   TooltipContent,
@@ -146,58 +145,37 @@ export function ControlSectionHeader({
     onCollapsedChange?.(!collapsed);
   }, [collapsed, collapsible, onCollapsedChange]);
 
+  const handleHeaderKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    if (!collapsible || (event.target !== event.currentTarget)) return;
+    if (event.key === "Enter" || event.key === " ") { event.preventDefault(); toggleCollapsed(); }
+  };
+
   return (
     <div
-      className="flex h-9 min-w-0 items-center justify-between gap-2 px-3"
+      className={cn("flex h-9 min-w-0 items-center justify-between gap-2 px-3", collapsible && "cursor-pointer")}
       data-collapsed={collapsible ? String(collapsed) : undefined}
       data-collapsible={collapsible ? "" : undefined}
       data-slot="control-section-header"
+      onClick={toggleCollapsed}
+      onKeyDown={handleHeaderKeyDown}
+      role={collapsible ? "button" : undefined}
+      tabIndex={collapsible ? 0 : undefined}
+      aria-label={collapsible ? collapseLabel : undefined}
+      aria-expanded={collapsible ? !collapsed : undefined}
     >
-      <div className="flex h-full min-w-0 flex-1 items-center gap-1">
+      <div className="flex h-full min-w-0 flex-1 items-center gap-1" data-control-section-title-button="">
         {collapsible ? (
-          <Button
-            aria-expanded={!collapsed}
-            aria-label={`Toggle ${titleText} section`}
-            className="h-full min-w-0 shrink justify-start border-0 px-0 text-left"
-            data-control-section-title-button=""
-            onClick={toggleCollapsed}
-            type="button"
-            variant="ghost-static"
-          >
-            <ControlSectionTitle titleText={titleText}>
-              {children}
-            </ControlSectionTitle>
-          </Button>
+          <ControlSectionTitle titleText={titleText}>{children}</ControlSectionTitle>
         ) : (
           <ControlSectionTitle titleText={titleText}>
             {children}
           </ControlSectionTitle>
         )}
-        <ControlSectionHelp description={description} titleText={titleText} />
+        <span onClick={(event) => event.stopPropagation()}><ControlSectionHelp description={description} titleText={titleText} /></span>
       </div>
-      {action || collapsible ? (
-        <div className="inline-flex shrink-0 items-center gap-1">
+      {action ? (
+        <div className="inline-flex shrink-0 items-center gap-1" onClick={(event) => event.stopPropagation()} onKeyDown={(event) => event.stopPropagation()}>
           {action}
-          {collapsible ? (
-            <Tooltip>
-              <TooltipTrigger
-                render={
-                  <Button
-                    aria-expanded={!collapsed}
-                    aria-label={collapseLabel}
-                    data-control-section-collapse-button=""
-                    onClick={toggleCollapsed}
-                    size="icon-sm"
-                    type="button"
-                    variant="ghost"
-                  />
-                }
-              >
-                <PrimitiveArrowIcon direction={collapsed ? "down" : "up"} />
-              </TooltipTrigger>
-              <TooltipContent side="top">{collapseLabel}</TooltipContent>
-            </Tooltip>
-          ) : null}
         </div>
       ) : null}
     </div>

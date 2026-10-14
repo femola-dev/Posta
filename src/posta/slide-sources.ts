@@ -7,8 +7,10 @@ import { ensureFontsReady } from "./font-library";
 import { frameDrawable, getPresentationUrl, imageDrawable, loadImage } from "./media-resources";
 import type { DrawableSource } from "./render-slide";
 import type { SlideLayout } from "./layout";
+import { vectorImageUrl } from "./vector-image";
 import {
   findUploadedAsset,
+  getMediaKind,
   postaTargets,
   type PostaMediaAsset,
   type Slide,
@@ -57,4 +59,37 @@ export async function resolveSlideMedia(
   const frame = clip.frame;
   if (!frame) throw new Error(`Video "${asset.fileName}" has no frame at this time.`);
   return frameDrawable(frame, clip.info.rotation);
+}
+
+export async function resolveFramedMedia(
+  layout: SlideLayout, assets: readonly PostaMediaAsset[], time: number, signal: AbortSignal,
+) {
+  return Promise.all((layout.mediaFrames ?? []).map(async (item) => {
+    const asset = assets.find((asset) => asset.id === item.assetId);
+    if (!asset) throw new Error("A media frame's file is missing. Replace or delete it before exporting.");
+    const url = requireUrl(asset, "Media frame");
+    if (getMediaKind(asset) === "image") {
+      const source = imageDrawable(await loadImage(url));
+      if (!source) throw new Error(`Image "${asset.fileName}" could not be decoded.`);
+      return { item, source };
+    }
+    const clip = await openClip(url, "export");
+    await clip.seek(item.clipStart + time, signal);
+    if (!clip.frame) throw new Error(`Video "${asset.fileName}" has no frame at this time.`);
+    const source = frameDrawable(clip.frame, clip.info.rotation);
+    if (!source) throw new Error(`Video "${asset.fileName}" has an invalid frame.`);
+    return { item, source };
+  }));
+}
+
+export async function resolveVectorSources(layout: SlideLayout): Promise<ReadonlyMap<string, DrawableSource>> {
+  const entries = await Promise.all((layout.vectors ?? []).map(async (vector) => {
+    const url = vectorImageUrl(vector);
+    if (!url) return null;
+    const image = await loadImage(url);
+    const source = imageDrawable(image);
+    if (!source) throw new Error(`Icon "${vector.shape}" could not be decoded.`);
+    return [vector.id, source] as const;
+  }));
+  return new Map(entries.filter((entry): entry is NonNullable<typeof entry> => entry !== null));
 }

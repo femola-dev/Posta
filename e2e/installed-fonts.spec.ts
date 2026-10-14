@@ -3,6 +3,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 
 import {
+  addText,
   downloadImage,
   openPosta,
   readSlideHash,
@@ -50,9 +51,9 @@ test("installed fonts appear after one click and style text boxes", async ({ pag
   await setGuides(page, false);
 
   // System font first, to compare against.
-  await fontPicker(page).click();
-  await page.getByRole("option", { exact: true, name: "System font" }).click();
+  await addText(page);
   await typeIntoEditingBox(page, "Hello Georgia");
+  await expect(fontPicker(page)).toContainText("System font");
   await textBoxes(page).first().click();
   await expect.poll(() => readSlideHash(page, 1)).not.toBe("missing");
   const systemHash = await readSlideHash(page, 1);
@@ -95,6 +96,8 @@ test("a blocked permission explains itself", async ({ page }) => {
     };
   });
   await openPosta(page);
+  await addText(page);
+  await typeIntoEditingBox(page, "Blocked");
   await fontPicker(page).click();
   await page.getByRole("button", { name: "Use fonts installed on this Mac" }).click();
   await expect(page.getByText("Permission was blocked")).toBeVisible();
@@ -110,6 +113,8 @@ test("the picker stays fast with 1,500 installed families", async ({ page }) => 
   }
   await fakeLocalFonts(page, many);
   await openPosta(page);
+  await addText(page);
+  await typeIntoEditingBox(page, "Many fonts");
 
   await fontPicker(page).click();
   const listStart = Date.now();
@@ -164,10 +169,11 @@ test("every installed face is listed with the weight its file declares", async (
   }, faces);
   await openPosta(page);
   await setGuides(page, false);
+  await addText(page);
+  await typeIntoEditingBox(page, "Avenir weights");
   await fontPicker(page).click();
   await page.getByRole("button", { name: "Use fonts installed on this Mac" }).click();
   await page.getByRole("option", { exact: true, name: "Avenir" }).click();
-  await typeIntoEditingBox(page, "Avenir weights");
   await textBoxes(page).first().click();
 
   // All seven faces, Book and Roman both kept, Black at its real weight 800.

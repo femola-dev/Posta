@@ -1,4 +1,4 @@
-import { type RefObject, useEffect, useMemo, useReducer, useRef } from "react";
+import { type RefObject, useCallback, useEffect, useMemo, useReducer, useRef } from "react";
 
 import type { ToolcraftCommand } from "@/toolcraft/runtime/state/types";
 
@@ -24,7 +24,8 @@ import {
   loadImage,
   publishPresentationUrls,
 } from "../posta/media-resources";
-import { getMediaPlacement, renderSlide, type DrawableSource } from "../posta/render-slide";
+import { getLogoPlacement, getMediaPlacement, renderSlide, type DrawableSource } from "../posta/render-slide";
+import { vectorImageUrl } from "../posta/vector-image";
 import {
   findUploadedAsset,
   postaTargets,
@@ -32,16 +33,18 @@ import {
   readDeck,
   resolveSlides,
   slideGap,
+  getMediaKind,
   type BrandSettings,
   type PostaMediaAsset,
   type Slide,
   type SlideFormat,
 } from "../posta/slide-model";
+import type { MediaItem } from "../posta/media-frame";
 import styles from "./PostaCanvas.module.css";
 import { postaPipeline } from "./posta-pipeline";
 import { SlideEditor } from "./SlideEditor";
 
-const previewTargets = [...Object.values(postaTargets), "canvas.renderScale"] as const;
+const previewTargets = [...Object.values(postaTargets), "canvas.renderScale", "canvas.workspaceBackground"] as const;
 
 function sameTargets(
   a: Readonly<Record<string, unknown>>,
@@ -135,6 +138,23 @@ export function PostaCanvas() {
   const editingId = useEditingTextId();
   const [, redraw] = useReducer((n: number) => n + 1, 0);
 
+  // A fresh workspace opens at 100% zoom, where one slide overflows a laptop
+  // screen. Fit the slides once the panel has laid out; a view the user has
+  // panned or zoomed (saved with the workspace) is left alone.
+  const fitOnOpen = useToolcraftSelector((s) => s.canvas.zoom === 100 && s.canvas.offset.x === 0 && s.canvas.offset.y === 0);
+  const fitOnMount = useRef(fitOnOpen);
+  useEffect(() => {
+    if (!fitOnMount.current) return;
+    let inner = 0;
+    const outer = requestAnimationFrame(() => {
+      inner = requestAnimationFrame(() => dispatch({ type: "canvas.center" }));
+    });
+    return () => {
+      cancelAnimationFrame(outer);
+      cancelAnimationFrame(inner);
+    };
+  }, [dispatch]);
+
   const assets = mediaAssets as readonly PostaMediaAsset[];
   useEffect(() => {
     publishPresentationUrls(urls);
@@ -193,6 +213,8 @@ export function PostaCanvas() {
     <div className={styles.stage}>
       {slides.map((slide) => (
         <SlideView
+          assets={assets}
+          urls={urls}
           backingScale={backingScale}
           brand={brand}
           dispatch={dispatch}
@@ -211,6 +233,7 @@ export function PostaCanvas() {
           timeSeconds={currentTime}
           url={slide.asset ? urls.get(slide.asset.id) : undefined}
           zoom={zoom}
+          snapToGrid={values["canvas.workspaceBackground"] === "pixel-grid"}
         />
       ))}
     </div>
@@ -218,6 +241,8 @@ export function PostaCanvas() {
 }
 
 type SlideViewProps = Readonly<{
+  assets: readonly PostaMediaAsset[];
+  urls: ReadonlyMap<string, string>;
   backingScale: number;
   brand: BrandSettings;
   dispatch: React.Dispatch<ToolcraftCommand>;
@@ -235,12 +260,20 @@ type SlideViewProps = Readonly<{
   timeSeconds: number;
   url: string | undefined;
   zoom: number;
+  snapToGrid: boolean;
 }>;
 
 /** One slide on the canvas: its own canvas plus the editor overlay. */
 function SlideView(props: SlideViewProps) {
   const { backingScale, brand, size, slide, url } = props;
   const [, redraw] = useReducer((n: number) => n + 1, 0);
+  const framedSources = useRef(new Map<string, DrawableSource>());
+  const vectorSources = useRef(new Map<string, { url: string; source: DrawableSource }>());
+  const onSource = useCallback((id: string, source: DrawableSource | null) => {
+    if (source) framedSources.current.set(id, source);
+    else framedSources.current.delete(id);
+    redraw();
+  }, []);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const mediaRef = useRef<{ height: number; width: number } | null>(null);
   const layout = useMemo(() => readSlideLayout(props.layoutValue, slide.id), [props.layoutValue, slide.id]);
@@ -257,6 +290,23 @@ function SlideView(props: SlideViewProps) {
   useEffect(() => {
     if (imageUrl && !getLoadedImage(imageUrl)) loadImage(imageUrl).then(redraw, () => undefined);
   }, [imageUrl]);
+
+  useEffect(() => {
+    const vectors = layout.vectors ?? [];
+    const ids = new Set(vectors.map((vector) => vector.id));
+    for (const id of vectorSources.current.keys()) if (!ids.has(id)) vectorSources.current.delete(id);
+    for (const vector of vectors) {
+      const url = vectorImageUrl(vector);
+      if (!url || vectorSources.current.get(vector.id)?.url === url) continue;
+      loadImage(url).then((image) => {
+        if (!ids.has(vector.id)) return;
+        const source = imageDrawable(image);
+        if (!source) return;
+        vectorSources.current.set(vector.id, { url, source });
+        redraw();
+      }, () => undefined);
+    }
+  }, [layout.vectors]);
 
   const backingWidth = Math.max(1, Math.round(size.width * backingScale));
   const backingHeight = Math.max(1, Math.round(size.height * backingScale));
@@ -292,6 +342,11 @@ function SlideView(props: SlideViewProps) {
           brand,
           guides: props.guides ? props.format : null,
           hiddenTextId,
+          framedMedia: (layout.mediaFrames ?? []).flatMap((item) => {
+            const source = framedSources.current.get(item.id);
+            return source ? [{ item, source }] : [];
+          }),
+          vectorSources: new Map([...vectorSources.current].map(([id, item]) => [id, item.source])),
           layout,
           logo: logoImage ? imageDrawable(logoImage) : null,
           media,
@@ -313,6 +368,11 @@ function SlideView(props: SlideViewProps) {
       data-selected={props.selected ? "" : undefined}
       style={{ height: size.height, left: props.left, width: size.width, ["--posta-ui" as string]: 100 / Math.max(1, props.zoom) }}
     >
+      {(layout.mediaFrames ?? []).map((item) => {
+        const asset = props.assets.find((asset) => asset.id === item.assetId);
+        return <FrameSource key={`${item.id}:${item.assetId}`} item={item} url={props.urls.get(item.assetId)}
+          kind={asset ? getMediaKind(asset) : "image"} time={props.selected ? props.timeSeconds : 0} onSource={onSource} />;
+      })}
       <span className={styles.slideLabel}>Slide {slide.index + 1}</span>
       <canvas
         aria-label={`Slide ${slide.index + 1}`}
@@ -330,12 +390,35 @@ function SlideView(props: SlideViewProps) {
         hasMedia={slide.asset !== null}
         layout={layout}
         layoutValue={props.layoutValue}
+        logoFrame={slide.settings.logo && props.logoUrl && getLoadedImage(props.logoUrl)
+          ? layout.logoFrame ?? getLogoPlacement(size.width, size.height, getLoadedImage(props.logoUrl)!, brand) : null}
         mediaSize={mediaRef.current}
         selected={props.selected}
         selection={selection}
         slideId={slide.id}
         zoom={props.zoom}
+        snapToGrid={props.snapToGrid}
       />
     </div>
   );
+}
+
+/** Decode each media object independently, then feed the shared slide renderer. */
+function FrameSource({ item, url, kind, time, onSource }: {
+  item: MediaItem; url: string | undefined; kind: "image" | "video"; time: number;
+  onSource: (id: string, source: DrawableSource | null) => void;
+}) {
+  const [tick, redraw] = useReducer((n: number) => n + 1, 0);
+  const video = usePreviewVideoFrame(kind === "video" ? url : undefined, item.clipStart + time, redraw);
+  useEffect(() => {
+    if (kind !== "image" || !url) return;
+    let active = true;
+    loadImage(url).then((image) => { if (active) onSource(item.id, imageDrawable(image)); }, () => undefined);
+    return () => { active = false; onSource(item.id, null); };
+  }, [url, kind, item.id, onSource]);
+  useEffect(() => {
+    if (kind === "video") onSource(item.id, video.current);
+  }, [tick, kind, item.id, video, onSource]);
+  useEffect(() => () => onSource(item.id, null), [item.id, onSource]);
+  return null;
 }

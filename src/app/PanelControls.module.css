@@ -89,3 +89,93 @@
   gap: 8px;
   min-width: 0;
 }
+
+/* Insert: three labelled add buttons, then a row of shape and icon tiles. */
+.addGrid {
+  display: grid;
+  gap: 6px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.shapeGrid {
+  display: grid;
+  gap: 4px;
+  grid-template-columns: repeat(9, minmax(0, 1fr));
+}
+
+.insertButton {
+  align-items: center;
+  background: color-mix(in oklab, var(--input) 5%, transparent);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: var(--foreground);
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  justify-content: center;
+  min-height: 52px;
+  padding: 6px 3px;
+}
+
+.shapeGrid .insertButton { border-radius: 6px; min-height: 28px; padding: 0; }
+.insertButton:hover { background: color-mix(in oklab, var(--input) 12%, transparent); }
+.insertButton:focus-visible { outline: 2px solid var(--ring); outline-offset: 1px; }
+.insertButton span { font-size: 11px; line-height: 14px; }
+.insertButton svg { height: 16px; width: 16px; }
+
+/* Selection: each block after the first gets a divider and a small title. */
+.group {
+  border-top: 1px solid color-mix(in oklab, var(--border) 60%, transparent);
+  padding-top: 12px;
+}
+
+.groupTitle {
+  color: var(--muted-foreground);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  line-height: 16px;
+  text-transform: uppercase;
+}
+
+/* Position & size: compact align grid beside X/Y/W/H. */
+.arrange {
+  align-items: end;
+  display: grid;
+  gap: 10px;
+  grid-template-columns: 76px minmax(0, 1fr);
+}
+
+.fileList {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.fileList .grow { display: flex; flex-direction: column; min-width: 0; }
+.fileList .hint { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rectPreview, .ellipsePreview { border: 1.5px solid currentColor; height: 12px; width: 16px; }
+.ellipsePreview { border-radius: 50%; }
+.trianglePreview { border-bottom: 13px solid currentColor; border-left: 8px solid transparent; border-right: 8px solid transparent; height: 0; width: 0; }
+.linePreview { background: currentColor; height: 1.5px; width: 16px; }
+
+.colorPicker { width: 100% !important; height: 140px !important; }
+.colorInput { background: transparent; border: 0; cursor: pointer; flex: none; height: 28px; padding: 0; width: 32px; }
+.hexInput {
+  background: color-mix(in oklab, var(--input) 5%, transparent);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--foreground);
+  flex: 1 1 auto;
+  font: inherit;
+  font-size: 13px;
+  height: 28px;
+  min-width: 0;
+  padding: 0 8px;
+  text-transform: uppercase;
+}
+.hexInput:focus-visible { outline: 2px solid var(--ring); outline-offset: 1px; }

@@ -65,10 +65,13 @@ export function normalizeToolcraftPanels({
     ...normalizedPanels,
     controls: normalizeControlsPanelLayout({
       ...controls,
+      // Posta: the app's own sections come first so slide editing starts at
+      // the top of the panel; the rarely used runtime Settings and settings
+      // file actions move below them.
       sections: [
-        createToolcraftRuntimeDefaultsSection(),
-        runtimeSetupSection,
         ...authoredSections,
+        runtimeSetupSection,
+        createToolcraftRuntimeDefaultsSection(),
       ],
     }),
   };

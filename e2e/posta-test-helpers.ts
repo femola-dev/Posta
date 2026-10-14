@@ -50,21 +50,36 @@ export async function selectSlide(page: Page, number: number): Promise<void> {
   }
   if (!box || box.x < 0) throw new Error(`Slide ${number} is not on screen.`);
   await page.mouse.click(box.x + 6, box.y + 6);
-  await expect(page.locator(`[data-posta-media="${number}"]`)).toBeVisible();
+  // Selection shows the slide, or a v2.1-style photo/video that fills it.
+  await expect(page.locator(`[data-posta-selected-slide="${number}"], [data-posta-media="${number}"]`).first()).toBeVisible();
+  const mediaFrame = page.locator(`[data-posta-slide="${number}"] [data-posta-media-frame]`).last();
+  if (await mediaFrame.count()) await mediaFrame.click();
 }
 
-/** Selects slide `number`, picks Image or Video in Media and uploads the file. */
+/** Selects slide `number` and uploads the file with Insert > Media. */
 export async function uploadSlide(page: Page, number: number, path: string): Promise<void> {
   if ((await page.locator("[data-posta-slide]").count()) < number) await setSlideCount(page, number);
   await selectSlide(page, number);
-  const kind = /\.(mp4|m4v|mov)$/iu.test(path) ? "Video" : "Image";
-  await mediaPanel(page).getByRole("radio", { exact: true, name: kind }).or(mediaPanel(page).getByRole("button", { exact: true, name: kind })).first().click();
   await page.locator("input[data-posta-media-input]").setInputFiles(path);
   await expect(mediaPanel(page)).toContainText(path.split("/").pop()!);
+  await page.getByRole("button", { name: "Close media library" }).click();
 }
 
 export const mediaPanel = (page: Page): Locator => page.locator("[data-posta-media]");
 export const slidesPanel = (page: Page): Locator => page.locator("[data-posta-slides]");
+export const insertPanel = (page: Page): Locator => page.locator("[data-posta-insert]");
+// The Selection section: header, Position & size, Text, Media and Color.
+export const selectionPanel = (page: Page): Locator =>
+  page.locator('[data-toolcraft-controls-section-anchor="toolcraft-controls-section-selection"]');
+
+/** Insert > Text: adds a text box to the selected slide and starts typing. */
+export async function addText(page: Page): Promise<void> {
+  await insertPanel(page).getByRole("button", { exact: true, name: "Add text" }).click();
+}
+
+export async function openMediaLibrary(page: Page): Promise<void> {
+  await insertPanel(page).getByRole("button", { name: /Uploaded media/ }).click();
+}
 
 export async function setSlideCount(page: Page, count: number): Promise<void> {
   const input = slidesPanel(page).getByRole("textbox", { exact: true, name: "Number of slides" });
@@ -250,8 +265,9 @@ export async function nextSettledCanvasHash(page: Page, previous: string): Promi
   return settledCanvasHash(page);
 }
 
-export const typography = (page: Page): Locator => page.locator('[data-toolcraft-control-target="slides.layout"]');
-export const movement = (page: Page): Locator => page.locator('[data-toolcraft-control-target="editor.selection"]');
+// Text and position controls both live in Selection now.
+export const typography = selectionPanel;
+export const movement = selectionPanel;
 export const textBoxes = (page: Page): Locator => page.locator("[data-text-box-id]");
 
 export async function uploadFont(page: Page, path: string): Promise<void> {

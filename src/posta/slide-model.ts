@@ -151,7 +151,7 @@ export type MediaAsset = Readonly<{
 export type PostaMediaAsset = MediaAsset;
 
 /**
- * The deck, sanitized. Workspaces from v1.1 and earlier have no deck: their
+ * The deck, sanitized. Workspaces from v2 and earlier have no deck: their
  * uploaded slides become slides with the same ids, so text boxes keyed by
  * those ids carry over.
  */

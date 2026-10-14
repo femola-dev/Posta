@@ -1,12 +1,16 @@
-// Per-slide layout: where the photo/video sits and the free text boxes on top.
-// Stored as one JSON value (target `slides.layout`) keyed by slide media id, so
+// Per-slide positions for media frames, the logo, and text boxes.
+// Stored as one JSON value (target `slides.layout`) keyed by slide id, so
 // undo, saving and settings export treat a layout edit like any other edit.
 // Pure functions only; the canvas, panel controls and export share them.
 
+import { readMediaFrame, readMediaItems, type MediaFrame, type MediaItem } from "./media-frame";
+
 export const layoutTarget = "slides.layout";
 export const selectionTarget = "editor.selection";
+export const pixelGridSize = 16;
 
 export type TextColorRole = "light" | "dark" | "accent";
+export function isTextColorRole(value: string): value is TextColorRole { return value === "light" || value === "dark" || value === "accent"; }
 export type TextAlignH = "left" | "center" | "right";
 export type TextAlignV = "top" | "middle" | "bottom";
 export type FontStyle = "normal" | "italic";
@@ -21,7 +25,7 @@ export type LineHeight =
 
 export type TextBox = Readonly<{
   align: TextAlignH;
-  color: TextColorRole;
+  color: TextColorRole | `#${string}`;
   // Uploaded font family name; null uses the system font.
   family: string | null;
   // Installed fonts: the exact face's PostScript name (e.g. "Avenir-Book"), so
@@ -44,20 +48,39 @@ export type TextBox = Readonly<{
   y: number;
 }>;
 
+export type VectorElement = Readonly<{
+  color: string;
+  height: number;
+  id: string;
+  kind: "shape" | "icon";
+  shape: "rectangle" | "ellipse" | "triangle" | "line" | "star" | "heart" | string;
+  svg?: string;
+  width: number;
+  x: number;
+  y: number;
+}>;
+
 export type MediaPosition = Readonly<{ x: number; y: number }>;
 
 export type SlideLayout = Readonly<{
   // -1..1 within the media's overflow; 0 is centered.
   media: MediaPosition;
+  mediaFrames?: readonly MediaItem[];
+  logoFrame?: MediaFrame;
+  logoTint?: string;
   texts: readonly TextBox[];
+  vectors?: readonly VectorElement[];
+  mediaTint?: string;
 }>;
 
 export type LayoutValue = Readonly<Record<string, SlideLayout>>;
 
 export type Selection =
+  | Readonly<{ element: "logo"; slideId: string }>
   | Readonly<{ element: "slide"; slideId: string }>
-  | Readonly<{ element: "media"; slideId: string }>
+  | Readonly<{ element: "media"; id?: string; slideId: string }>
   | Readonly<{ element: "text"; id: string; slideId: string }>
+  | Readonly<{ element: "vector"; id: string; slideId: string }>
   | null;
 
 export const emptySlideLayout: SlideLayout = { media: { x: 0, y: 0 }, texts: [] };
@@ -93,7 +116,9 @@ export function readTextBox(value: unknown): TextBox | null {
   if (typeof item.id !== "string" || item.id === "") return null;
   return {
     align: oneOf(item.align, ["left", "center", "right"], "left"),
-    color: oneOf(item.color, ["light", "dark", "accent"], "light"),
+    color: typeof item.color === "string" && /^#[0-9a-f]{6}$/iu.test(item.color)
+      ? item.color as `#${string}`
+      : oneOf(item.color, ["light", "dark", "accent"], "light"),
     family: typeof item.family === "string" && item.family !== "" ? item.family : null,
     fontSource: oneOf(item.fontSource, ["uploaded", "installed"], "uploaded"),
     fontFace: typeof item.fontFace === "string" && item.fontFace !== "" ? item.fontFace : null,
@@ -118,20 +143,44 @@ export function readSlideLayout(layout: unknown, slideId: string): SlideLayout {
   const texts = Array.isArray(item.texts)
     ? item.texts.map(readTextBox).filter((box): box is TextBox => box !== null)
     : [];
+  const vectors = Array.isArray(item.vectors)
+    ? item.vectors.flatMap((raw) => {
+        const vector = record(raw);
+        if (typeof vector.id !== "string" || vector.id === "") return [];
+        return [{
+          color: typeof vector.color === "string" && /^#[0-9a-f]{6}$/iu.test(vector.color) ? vector.color : "#e11d48",
+          height: clamp(num(vector.height, 180), 8, 10_000),
+          id: vector.id,
+          kind: oneOf(vector.kind, ["shape", "icon"], "shape"),
+          shape: typeof vector.shape === "string" ? vector.shape : "rectangle",
+          ...(typeof vector.svg === "string" ? { svg: vector.svg } : {}),
+          width: clamp(num(vector.width, 240), 8, 10_000),
+          x: num(vector.x, 0),
+          y: num(vector.y, 0),
+        } satisfies VectorElement];
+      })
+    : [];
   return {
+    ...(readMediaFrame(item.logoFrame) ? { logoFrame: readMediaFrame(item.logoFrame)! } : {}),
+    ...(typeof item.logoTint === "string" && /^#[0-9a-f]{6}$/iu.test(item.logoTint) ? { logoTint: item.logoTint } : {}),
+    ...(typeof item.mediaTint === "string" && /^#[0-9a-f]{6}$/iu.test(item.mediaTint) ? { mediaTint: item.mediaTint } : {}),
+    ...(Array.isArray(item.mediaFrames) ? { mediaFrames: readMediaItems(item.mediaFrames) } : {}),
     media: { x: clamp(num(media.x, 0), -1, 1), y: clamp(num(media.y, 0), -1, 1) },
     texts,
+    vectors,
   };
 }
 
 export function readSelection(value: unknown): Selection {
   const item = record(value);
   if (typeof item.slideId !== "string") return null;
-  if (item.element === "media") return { element: "media", slideId: item.slideId };
+  if (item.element === "media") return { element: "media", ...(typeof item.id === "string" ? { id: item.id } : {}), slideId: item.slideId };
+  if (item.element === "logo") return { element: "logo", slideId: item.slideId };
   if (item.element === "slide") return { element: "slide", slideId: item.slideId };
   if (item.element === "text" && typeof item.id === "string") {
     return { element: "text", id: item.id, slideId: item.slideId };
   }
+  if (item.element === "vector" && typeof item.id === "string") return { element: "vector", id: item.id, slideId: item.slideId };
   return null;
 }
 
@@ -139,7 +188,9 @@ export function readSelection(value: unknown): Selection {
 export function readSelectionOnSlide(value: unknown, slideId: string | null, layout: SlideLayout): Selection {
   const selection = readSelection(value);
   if (!selection || selection.slideId !== slideId) return null;
+  if (selection.element === "media" && selection.id && !layout.mediaFrames?.some((frame) => frame.id === selection.id)) return null;
   if (selection.element === "text" && !layout.texts.some((box) => box.id === selection.id)) return null;
+  if (selection.element === "vector" && !layout.vectors?.some((vector) => vector.id === selection.id)) return null;
   return selection;
 }
 
@@ -153,6 +204,15 @@ export function updateTextBox(
   patch: Partial<Omit<TextBox, "id">>,
 ): SlideLayout {
   return { ...slide, texts: slide.texts.map((box) => (box.id === id ? { ...box, ...patch } : box)) };
+}
+
+export function updateVector(slide: SlideLayout, id: string, patch: Partial<Omit<VectorElement, "id">>): SlideLayout {
+  return { ...slide, vectors: (slide.vectors ?? []).map((vector) => vector.id === id ? { ...vector, ...patch } : vector) };
+}
+
+export function newVectorId(): string {
+  idCounter += 1;
+  return `vector-${Date.now().toString(36)}-${idCounter.toString(36)}`;
 }
 
 export function removeTextBox(slide: SlideLayout, id: string): SlideLayout {
@@ -300,6 +360,16 @@ export function matchTextBoxAnchor(
 export function placeMedia(anchor: Anchor): MediaPosition {
   const { h, v } = splitAnchor(anchor);
   return { x: h === "left" ? -1 : h === "right" ? 1 : 0, y: v === "top" ? -1 : v === "bottom" ? 1 : 0 };
+}
+
+export function placeVector(vector: Pick<VectorElement, "width" | "height">, anchor: Anchor, frame: Readonly<{ height: number; width: number }>, margin: number): Pick<VectorElement, "x" | "y"> {
+  const { h, v } = splitAnchor(anchor);
+  return { x: h === "left" ? margin : h === "right" ? frame.width - margin - vector.width : (frame.width - vector.width) / 2,
+    y: v === "top" ? margin : v === "bottom" ? frame.height - margin - vector.height : (frame.height - vector.height) / 2 };
+}
+
+export function matchVectorAnchor(vector: Pick<VectorElement, "x" | "y" | "width" | "height">, frame: Readonly<{ height: number; width: number }>, margin: number): Anchor | null {
+  return matchTextBoxAnchor({ ...vector, id: "", text: "", align: "left", color: "light", family: null, fontFace: null, fontSize: 1, fontSource: "uploaded", fontStyle: "normal", fontWeight: 400, letterSpacing: 0, lineHeight: { unit: "auto" }, verticalAlign: "top" } as TextBox, frame, margin);
 }
 
 export function matchMediaAnchor(position: MediaPosition): Anchor | null {

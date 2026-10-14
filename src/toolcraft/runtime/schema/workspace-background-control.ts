@@ -7,7 +7,7 @@ export function createWorkspaceBackgroundControl(): ToolcraftControlSchema {
     defaultValue: "dots",
     keyframeable: false,
     label: "Workspace",
-    options: [{ label: "Blanc", value: "blanc" }, { label: "Dots", value: "dots" }],
+    options: [{ label: "Blanc", value: "blanc" }, { label: "Dots", value: "dots" }, { label: "Pixel grid", value: "pixel-grid" }],
     target: toolcraftCanvasWorkspaceBackgroundTarget,
     type: "select",
   };

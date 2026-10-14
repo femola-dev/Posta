@@ -46,6 +46,8 @@ const directCanvasModelOperationTargets = [
 
 export type CanvasShellProps = {
   children?: React.ReactNode;
+  // Posta rulers need viewport coordinates, independent of scene zoom.
+  overlay?: React.ReactNode;
   infiniteCanvasContent?: React.ReactNode;
   renderDefaultMedia?: boolean;
 };
@@ -76,6 +78,7 @@ const selectSelectedLayerId = (state: ToolcraftState) => state.selectedLayerId;
 
 export function CanvasShell({
   children,
+  overlay,
   infiniteCanvasContent,
   renderDefaultMedia = true,
 }: CanvasShellProps): React.JSX.Element {
@@ -295,6 +298,7 @@ export function CanvasShell({
         ) : null}
       </CanvasViewportWorld>
       <ToolcraftCanvasHandleLayers />
+      {overlay}
       {uploadStatus || uploadFeedback ? (
         <div className="pointer-events-none absolute bottom-3 left-1/2 z-30 flex max-w-[min(32rem,calc(100%-1.5rem))] -translate-x-1/2 flex-col gap-1 border border-[color:var(--border)] bg-[color:var(--background)] px-3 py-2 text-center text-xs leading-snug shadow-sm">
           {uploadStatus ? (

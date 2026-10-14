@@ -36,6 +36,8 @@ import { ToolcraftPersistenceConflictNotice } from "./toolcraft-persistence-conf
 
 export type ToolcraftAppComposition = Readonly<{
   canvasContent?: React.ReactNode;
+  // Posta fixed ruler/guide overlay.
+  canvasOverlay?: React.ReactNode;
   // Posta fork: see ToolcraftAppPorts.chrome.
   chromeTopLeft?: React.ReactNode;
   controlRenderers?: ToolcraftControlRendererMap;
@@ -68,6 +70,7 @@ function cn(...classNames: Array<string | false | null | undefined>): string {
 
 function ToolcraftAppContent({
   canvasContent,
+  canvasOverlay,
   chromeTopLeft,
   className,
   controlRenderers,
@@ -115,6 +118,7 @@ function ToolcraftAppContent({
     >
       {surfaces.canvas.enabled ? (
         <CanvasShell
+          overlay={canvasOverlay}
           infiniteCanvasContent={infiniteCanvasContent}
           renderDefaultMedia={renderDefaultCanvasMedia}
         >
@@ -129,8 +133,9 @@ function ToolcraftAppContent({
       {surfaces.panels.toolbar.enabled ? (
         <ToolbarPanel panelPlacement="floating" />
       ) : null}
+      {/* Posta: leave the 24px top/left rulers clear of the version menu. */}
       {chromeTopLeft ? (
-        <div className="pointer-events-none absolute top-3 left-3 z-40" data-slot="toolcraft-chrome-top-left">
+        <div className="pointer-events-none absolute top-9 left-9 z-40" data-slot="toolcraft-chrome-top-left">
           <div className="pointer-events-auto">{chromeTopLeft}</div>
         </div>
       ) : null}

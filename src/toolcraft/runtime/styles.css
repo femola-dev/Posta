@@ -86,6 +86,24 @@
   cursor: default !important;
 }
 
+/* Posta media frames expose move and resize handles above the slide. */
+[data-toolcraft-theme][data-toolcraft-theme] [data-posta-logo],
+[data-toolcraft-theme][data-toolcraft-theme] [data-posta-media-frame] { cursor: move !important; }
+[data-toolcraft-theme][data-toolcraft-theme] [aria-label="Resize logo"],
+[data-toolcraft-theme][data-toolcraft-theme] [aria-label="Resize media frame"] { cursor: nwse-resize !important; }
+
+/* Posta: guides must advertise their drag direction despite the default cursor
+   reset above. Keep hand-tool overrides below these rules. */
+[data-toolcraft-theme][data-toolcraft-theme] [data-posta-guide="x"],
+[data-toolcraft-theme][data-toolcraft-theme] [data-posta-guide="x"]::after {
+  cursor: ew-resize !important;
+}
+
+[data-toolcraft-theme][data-toolcraft-theme] [data-posta-guide="y"],
+[data-toolcraft-theme][data-toolcraft-theme] [data-posta-guide="y"]::after {
+  cursor: ns-resize !important;
+}
+
 [data-toolcraft-theme] [data-slot="toolcraft-runtime-canvas"][data-canvas-pan-state="ready"],
 [data-toolcraft-theme] [data-slot="toolcraft-runtime-canvas"][data-canvas-pan-state="ready"] *,
 [data-toolcraft-theme] [data-slot="toolcraft-runtime-canvas"][data-canvas-pan-state="ready"] *::before,
@@ -98,6 +116,18 @@
 [data-toolcraft-theme] [data-slot="toolcraft-runtime-canvas"][data-canvas-pan-state="dragging"] *::before,
 [data-toolcraft-theme] [data-slot="toolcraft-runtime-canvas"][data-canvas-pan-state="dragging"] *::after {
   cursor: grabbing !important;
+}
+
+/* Posta supports direct mouse panning from the empty workspace around slides. */
+[data-toolcraft-theme] [data-slot="toolcraft-runtime-canvas"][data-canvas-pan-state="idle"] {
+  cursor: grab !important;
+}
+[data-toolcraft-theme] [data-slot="toolcraft-runtime-canvas"][data-canvas-pan-state="dragging"] [data-posta-rulers],
+[data-toolcraft-theme] [data-slot="toolcraft-runtime-canvas"][data-canvas-pan-state="dragging"] [data-posta-guide="x"] {
+  cursor: ew-resize !important;
+}
+[data-toolcraft-theme] [data-slot="toolcraft-runtime-canvas"][data-canvas-pan-state="dragging"] [data-posta-guide="y"] {
+  cursor: ns-resize !important;
 }
 
 [data-toolcraft-theme='dark'][data-toolcraft-theme] {

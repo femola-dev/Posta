@@ -33,6 +33,8 @@ function forEachToolcraftSetLikeValue<T>(
 
 export type ToolcraftAppScenePorts = Readonly<{
   canvasContent?: React.ReactNode;
+  // Posta needs fixed rulers above the zoomed scene.
+  canvasOverlay?: React.ReactNode;
   infiniteCanvasContent?: React.ReactNode;
   rasterFrameRenderer?: ToolcraftProductExportRenderer;
   renderDefaultCanvasMedia?: boolean;
@@ -175,6 +177,7 @@ export function createToolcraftAppPortsSnapshot(
       ? {}
       : {
           scene: Object.freeze({
+            ...(scene.canvasOverlay === undefined ? {} : { canvasOverlay: snapshotReactNode(scene.canvasOverlay) }),
             ...(scene.canvasContent === undefined
               ? {}
               : { canvasContent: snapshotReactNode(scene.canvasContent) }),

@@ -7,19 +7,25 @@ import { type CSSProperties, type PointerEvent as ReactPointerEvent, useEffect, 
 
 import type { ToolcraftCommand } from "@/toolcraft/runtime/state/types";
 
+import type { MediaFrame, MediaItem } from "../posta/media-frame";
 import { setEditingTextId } from "../posta/editor-ui";
 import { cssFontFamily } from "../posta/font-library";
 import {
   clamp,
+  isTextColorRole,
+  pixelGridSize,
   removeTextBox,
   resolveLetterSpacing,
   resolveLineHeight,
   updateTextBox,
+  updateVector,
   type Selection,
   type SlideLayout,
   type TextBox,
   type TextColorRole,
+  type VectorElement,
 } from "../posta/layout";
+import { textBoxFont, wrapText } from "../posta/render-slide";
 import { writeSelection, writeSlideLayout } from "./layout-commands";
 import styles from "./SlideEditor.module.css";
 
@@ -33,6 +39,7 @@ export type SlideEditorProps = Readonly<{
   // Whether this slide holds a photo or video (clicking it selects the media).
   hasMedia: boolean;
   layout: SlideLayout;
+  logoFrame: MediaFrame | null;
   layoutValue: unknown;
   // Placed size of the photo/video in slide pixels, for dragging it.
   mediaSize: Readonly<{ height: number; width: number }> | null;
@@ -42,23 +49,44 @@ export type SlideEditorProps = Readonly<{
   slideId: string;
   // Canvas zoom in percent; keeps outlines and handles the same size on screen.
   zoom: number;
+  snapToGrid?: boolean;
 }>;
 
 type Drag =
+  | Readonly<{ kind: "logo-move" | "logo-resize"; frame: MediaFrame }>
+  | Readonly<{ kind: "frame-move" | "frame-resize"; frame: MediaItem }>
   | Readonly<{ kind: "media"; origin: { x: number; y: number } }>
-  | Readonly<{ box: TextBox; kind: "move" | "resize" }>;
+  | Readonly<{ box: TextBox; kind: "move" | "resize" }>
+  | Readonly<{ kind: "vector-move" | "vector-resize"; vector: VectorElement }>;
 
 const dragThreshold = 3;
 let gestureCounter = 0;
 
 const percent = (value: number, total: number) => `${(value / total) * 100}%`;
 
-function boxStyle(box: TextBox, frame: Frame): CSSProperties {
+function boxStyle(box: MediaFrame, frame: Frame): CSSProperties {
   return {
     height: percent(box.height, frame.height),
     left: percent(box.x, frame.width),
     top: percent(box.y, frame.height),
     width: percent(box.width, frame.width),
+  };
+}
+
+function fitTextDimensions(box: TextBox, text: string, frame: Frame): Pick<TextBox, "height" | "width" | "x" | "y"> {
+  const ctx = document.createElement("canvas").getContext("2d");
+  if (!ctx) return { height: box.height, width: box.width, x: box.x, y: box.y };
+  ctx.font = textBoxFont(box);
+  ctx.letterSpacing = `${resolveLetterSpacing(box)}px`;
+  const maxWidth = Math.max(16, frame.width - box.x);
+  const lines = wrapText((line) => ctx.measureText(line).width, text, maxWidth);
+  const width = Math.max(16, Math.min(maxWidth, Math.ceil(Math.max(0, ...lines.map((line) => ctx.measureText(line).width)) + 2)));
+  const height = Math.max(16, Math.ceil(Math.max(1, lines.length) * resolveLineHeight(box)));
+  return {
+    height,
+    width,
+    x: box.align === "center" ? box.x + (box.width - width) / 2 : box.align === "right" ? box.x + box.width - width : box.x,
+    y: box.verticalAlign === "middle" ? box.y + (box.height - height) / 2 : box.verticalAlign === "bottom" ? box.y + box.height - height : box.y,
   };
 }
 
@@ -76,6 +104,7 @@ export function SlideEditor(props: SlideEditorProps) {
     startX: number;
     startY: number;
   } | null>(null);
+  const snap = (value: number) => props.snapToGrid ? Math.round(value / pixelGridSize) * pixelGridSize : Math.round(value);
 
   // Slide pixels per screen pixel, including canvas zoom.
   const screenScale = () => {
@@ -115,23 +144,51 @@ export function SlideEditor(props: SlideEditorProps) {
     const dy = dyScreen * state.scale;
     const current = latest.current;
     const { drag } = state;
+    if (drag.kind === "logo-move" || drag.kind === "logo-resize") {
+      const width = Math.max(16, snap(drag.frame.width + dx));
+      const next = drag.kind === "logo-move"
+        ? { ...drag.frame, x: snap(drag.frame.x + dx), y: snap(drag.frame.y + dy) }
+        : { ...drag.frame, width, height: width * drag.frame.height / drag.frame.width };
+      write({ ...current.layout, logoFrame: next }, drag.kind === "logo-move" ? "Move logo" : "Resize logo", state.group);
+      return;
+    }
+    if (drag.kind === "frame-move" || drag.kind === "frame-resize") {
+      const next = drag.kind === "frame-move"
+        ? { ...drag.frame, x: snap(drag.frame.x + dx), y: snap(drag.frame.y + dy) }
+        : { ...drag.frame, width: Math.max(16, snap(drag.frame.width + dx)), height: Math.max(16, snap(drag.frame.height + dy)) };
+      write({ ...current.layout, mediaFrames: current.layout.mediaFrames?.map((item) => item.id === next.id ? next : item) }, drag.kind === "frame-move" ? "Move media frame" : "Resize media frame", state.group);
+      return;
+    }
     if (drag.kind === "media") {
       const media = current.mediaSize;
       if (!media) return;
       // x = slack * (1 + p), so a drag of dx changes p by dx / slack.
       const slackX = (frame.width - media.width) / 2;
       const slackY = (frame.height - media.height) / 2;
+      const alignToGrid = (origin: number, delta: number, slack: number) => {
+        if (Math.abs(slack) <= 0.5) return origin;
+        if (!props.snapToGrid) return clamp(origin + delta / slack, -1, 1);
+        return clamp((Math.round((slack * (1 + origin) + delta) / pixelGridSize) * pixelGridSize) / slack - 1, -1, 1);
+      };
       const next = {
-        x: Math.abs(slackX) > 0.5 ? clamp(drag.origin.x + dx / slackX, -1, 1) : drag.origin.x,
-        y: Math.abs(slackY) > 0.5 ? clamp(drag.origin.y + dy / slackY, -1, 1) : drag.origin.y,
+        x: alignToGrid(drag.origin.x, dx, slackX),
+        y: alignToGrid(drag.origin.y, dy, slackY),
       };
       write({ ...current.layout, media: next }, "Move media", state.group);
       return;
     }
+    if (drag.kind === "vector-move" || drag.kind === "vector-resize") {
+      const next = drag.kind === "vector-move"
+        ? { ...drag.vector, x: snap(drag.vector.x + dx), y: snap(drag.vector.y + dy) }
+        : { ...drag.vector, width: Math.max(16, snap(drag.vector.width + dx)), height: Math.max(16, snap(drag.vector.height + dy)) };
+      write({ ...current.layout, vectors: (current.layout.vectors ?? []).map((item) => item.id === next.id ? next : item) }, drag.kind === "vector-move" ? "Move element" : "Resize element", state.group);
+      return;
+    }
+    if (!("box" in drag)) return;
     const patch =
       drag.kind === "move"
-        ? { x: Math.round(drag.box.x + dx), y: Math.round(drag.box.y + dy) }
-        : { height: Math.max(16, Math.round(drag.box.height + dy)), width: Math.max(16, Math.round(drag.box.width + dx)) };
+        ? { x: snap(drag.box.x + dx), y: snap(drag.box.y + dy) }
+        : { height: Math.max(16, snap(drag.box.height + dy)), width: Math.max(16, snap(drag.box.width + dx)) };
     write(updateTextBox(current.layout, drag.box.id, patch), drag.kind === "move" ? "Move text" : "Resize text", state.group);
   };
 
@@ -149,7 +206,7 @@ export function SlideEditor(props: SlideEditorProps) {
     const same =
       current?.element === next?.element &&
       current?.slideId === next?.slideId &&
-      (current?.element !== "text" || (next?.element === "text" && next.id === current.id));
+      ((current?.element !== "text" && current?.element !== "media" && current?.element !== "vector") || ((next?.element === "text" || next?.element === "media" || next?.element === "vector") && next.id === current.id));
     if (!same) writeSelection(dispatch, next);
   };
 
@@ -177,7 +234,47 @@ export function SlideEditor(props: SlideEditorProps) {
   };
 
   const onKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
-    if (editingId || selection?.element !== "text") return;
+    if (editingId) return;
+    if (selection?.element === "logo" && props.logoFrame) {
+      const step = props.snapToGrid ? pixelGridSize : event.shiftKey ? 10 : 1;
+      const delta = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[event.key];
+      if (delta) {
+        event.preventDefault(); event.stopPropagation();
+        write({ ...layout, logoFrame: { ...props.logoFrame, x: props.logoFrame.x + delta[0]!, y: props.logoFrame.y + delta[1]! } }, "Nudge logo", `logo-nudge-${slideId}`);
+      }
+      return;
+    }
+    if (selection?.element === "media" && selection.id) {
+      const item = layout.mediaFrames?.find((media) => media.id === selection.id);
+      if (!item) return;
+      const step = props.snapToGrid ? pixelGridSize : event.shiftKey ? 10 : 1;
+      const delta = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[event.key];
+      if (event.key === "Delete" || event.key === "Backspace") {
+        event.preventDefault(); event.stopPropagation();
+        write({ ...layout, mediaFrames: layout.mediaFrames?.filter((media) => media.id !== item.id) }, "Delete media frame");
+        select({ element: "slide", slideId });
+      } else if (delta) {
+        event.preventDefault(); event.stopPropagation();
+        write({ ...layout, mediaFrames: layout.mediaFrames?.map((media) => media.id === item.id ? { ...media, x: media.x + delta[0]!, y: media.y + delta[1]! } : media) }, "Move media frame");
+      }
+      return;
+    }
+    if (selection?.element === "vector") {
+      const vector = layout.vectors?.find((item) => item.id === selection.id);
+      if (!vector) return;
+      const step = props.snapToGrid ? pixelGridSize : event.shiftKey ? 10 : 1;
+      const delta = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[event.key];
+      if (event.key === "Delete" || event.key === "Backspace") {
+        event.preventDefault(); event.stopPropagation();
+        write({ ...layout, vectors: layout.vectors?.filter((item) => item.id !== vector.id) }, "Delete element");
+        select({ element: "slide", slideId });
+      } else if (delta) {
+        event.preventDefault(); event.stopPropagation();
+        write({ ...layout, vectors: layout.vectors?.map((item) => item.id === vector.id ? { ...item, x: item.x + delta[0]!, y: item.y + delta[1]! } : item) }, "Move element");
+      }
+      return;
+    }
+    if (selection?.element !== "text") return;
     const box = layout.texts.find((item) => item.id === selection.id);
     if (!box) return;
     if (event.key === "Delete" || event.key === "Backspace") {
@@ -191,7 +288,7 @@ export function SlideEditor(props: SlideEditorProps) {
       setEditingTextId(box.id);
       return;
     }
-    const step = event.shiftKey ? 10 : 1;
+    const step = props.snapToGrid ? pixelGridSize : event.shiftKey ? 10 : 1;
     const nudge: Record<string, [number, number]> = {
       ArrowDown: [0, step],
       ArrowLeft: [-step, 0],
@@ -211,7 +308,7 @@ export function SlideEditor(props: SlideEditorProps) {
     <div
       aria-label="Slide editor"
       className={styles.root}
-      data-media-selected={selection?.element === "media" ? "" : undefined}
+      data-media-selected={selection?.element === "media" && !selection.id ? "" : undefined}
       data-slide-selected={props.selected ? "" : undefined}
       data-posta-editor=""
       onKeyDown={onKeyDown}
@@ -223,6 +320,26 @@ export function SlideEditor(props: SlideEditorProps) {
       style={{ "--posta-ui": 100 / Math.max(1, props.zoom) } as CSSProperties}
       tabIndex={-1}
     >
+      {(layout.mediaFrames ?? []).map((item) => <div key={item.id}
+        className={styles.box} data-posta-media-frame={item.id} data-selected={selection?.element === "media" && selection.id === item.id ? "" : undefined}
+        style={boxStyle(item, frame)}
+        onPointerDown={(event) => {
+          setEditingTextId(null);
+          rootRef.current?.focus({ preventScroll: true });
+          select({ element: "media", id: item.id, slideId });
+          startDrag(event, { kind: "frame-move", frame: item });
+        }}>
+        {selection?.element === "media" && selection.id === item.id ? <div className={styles.handle} aria-label="Resize media frame"
+          onPointerDown={(event) => startDrag(event, { kind: "frame-resize", frame: item })} /> : null}
+      </div>)}
+      {(layout.vectors ?? []).map((vector) => <div key={vector.id} className={styles.box}
+        data-posta-vector={vector.id} data-selected={selection?.element === "vector" && selection.id === vector.id ? "" : undefined}
+        style={boxStyle(vector, frame)}
+        onPointerDown={(event) => { setEditingTextId(null); rootRef.current?.focus({ preventScroll: true }); select({ element: "vector", id: vector.id, slideId }); startDrag(event, { kind: "vector-move", vector }); }}
+        onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp}>
+        {selection?.element === "vector" && selection.id === vector.id ? <div className={styles.handle} aria-label="Resize element"
+          onPointerDown={(event) => { event.stopPropagation(); startDrag(event, { kind: "vector-resize", vector }); }} onPointerMove={onPointerMove} onPointerUp={onPointerUp} role="presentation" /> : null}
+      </div>)}
       {layout.texts.map((box) => {
         const isSelected = box.id === selectedTextId;
         const isEditing = box.id === editingId;
@@ -246,14 +363,17 @@ export function SlideEditor(props: SlideEditorProps) {
             {isEditing ? (
               <TextBoxInput
                 box={box}
-                color={props.colors[box.color]}
+                color={isTextColorRole(box.color) ? props.colors[box.color] : box.color}
                 frame={frame}
-                onDone={(text) => {
+                onDone={(text, group) => {
                   setEditingTextId(null);
                   const current = latest.current;
                   if (text.trim() === "") {
                     write(removeTextBox(current.layout, box.id), "Delete empty text");
                     select(null);
+                  } else {
+                    // Same history group as the typing, so one undo still reverts the whole edit.
+                    write(updateTextBox(current.layout, box.id, { text, ...fitTextDimensions(box, text, frame) }), "Type text", group);
                   }
                   rootRef.current?.focus({ preventScroll: true });
                 }}
@@ -282,6 +402,17 @@ export function SlideEditor(props: SlideEditorProps) {
           </div>
         );
       })}
+      {props.logoFrame ? <div className={styles.box} data-posta-logo="" data-selected={selection?.element === "logo" ? "" : undefined}
+        style={boxStyle(props.logoFrame, frame)}
+        onPointerDown={(event) => {
+          if (event.button !== 0) return;
+          setEditingTextId(null); rootRef.current?.focus({ preventScroll: true });
+          select({ element: "logo", slideId });
+          startDrag(event, { kind: "logo-move", frame: props.logoFrame! });
+        }}>
+        {selection?.element === "logo" ? <div className={styles.handle} aria-label="Resize logo"
+          onPointerDown={(event) => startDrag(event, { kind: "logo-resize", frame: props.logoFrame! })} /> : null}
+      </div> : null}
     </div>
   );
 }
@@ -297,7 +428,7 @@ function TextBoxInput({
   box: TextBox;
   color: string;
   frame: Frame;
-  onDone: (text: string) => void;
+  onDone: (text: string, group: string) => void;
   onText: (text: string, height: number, group: string) => void;
   rootRef: React.RefObject<HTMLDivElement | null>;
 }>) {
@@ -322,7 +453,7 @@ function TextBoxInput({
 
   useEffect(
     () => () => {
-      if (!doneRef.current && ref.current) onDone(ref.current.innerText);
+      if (!doneRef.current && ref.current) onDone(ref.current.innerText, groupRef.current);
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [],
@@ -333,7 +464,7 @@ function TextBoxInput({
   const finish = () => {
     if (doneRef.current) return;
     doneRef.current = true;
-    onDone(ref.current?.innerText ?? box.text);
+    onDone(ref.current?.innerText ?? box.text, groupRef.current);
   };
 
   return (

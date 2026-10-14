@@ -36,7 +36,7 @@ describe("slide layout", () => {
     expect(layout.media).toEqual({ x: 1, y: -0.5 });
     expect(layout.texts).toHaveLength(1);
     expect(layout.texts[0]).toMatchObject({ fontSize: 1000, fontWeight: 700, id: "t1", text: "Hi", verticalAlign: "top" });
-    expect(readSlideLayout(undefined, "missing")).toEqual({ media: { x: 0, y: 0 }, texts: [] });
+    expect(readSlideLayout(undefined, "missing")).toEqual({ vectors: [], media: { x: 0, y: 0 }, texts: [] });
   });
 
   it("adds, edits and removes text boxes without touching other slides", () => {

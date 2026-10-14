@@ -49,6 +49,8 @@ export function composeToolcraftApp(
     ...(portSnapshot.chrome?.topLeft === undefined
       ? {}
       : { chromeTopLeft: portSnapshot.chrome.topLeft }),
+    // Posta viewport furniture stays outside the world transform.
+    ...(portSnapshot.scene?.canvasOverlay === undefined ? {} : { canvasOverlay: portSnapshot.scene.canvasOverlay }),
     ...(portSnapshot.scene?.canvasContent === undefined
       ? {}
       : { canvasContent: portSnapshot.scene.canvasContent }),

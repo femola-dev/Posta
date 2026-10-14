@@ -294,14 +294,14 @@ export const ControlsPanelSection = React.memo(function ControlsPanelSection({
     <PanelSection
       data-toolcraft-controls-section-anchor={sectionNavigationId}
       action={
-        isSectionCollapsible || headerKeyframeTarget ? (
+        (isSectionCollapsible && section.resettable !== false) || headerKeyframeTarget ? (
           <ControlsPanelSectionHeaderAction
             dispatchCommand={dispatchCommand}
             entries={entries}
             headerKeyframeTarget={headerKeyframeTarget}
             keyframesSupported={keyframesSupported}
             renderedSectionTitle={section.title}
-            resetEnabled={isSectionCollapsible}
+            resetEnabled={isSectionCollapsible && section.resettable !== false}
             sectionControls={section.controls}
           />
         ) : undefined

@@ -118,3 +118,10 @@ button {
   background-color: color-mix(in oklab, var(--foreground) 10%, transparent);
   background-clip: padding-box;
 }
+
+/* Posta: Selection's controls render only for the kinds of selection they
+   edit. Collapse the list items of those that render nothing, so they leave
+   no gaps. */
+[data-control-list] > div:has([data-toolcraft-control-target]:empty):not(:has([data-toolcraft-control-target]:not(:empty))) {
+  display: none;
+}

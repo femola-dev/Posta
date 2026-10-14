@@ -5,7 +5,8 @@
 // Releasing version N: append it here, add a CHANGELOG.md entry, then run
 // `npm run version:archive`. The version menu reads this list directly.
 
-// Versions are dotted numbers written as strings ("1", "1.1", "2").
+// Versions are written as strings: a whole number for a major release ("2"),
+// a decimal for a minor one ("2.1"). See "Versioning" in CHANGELOG.md.
 export type PostaVersion = Readonly<{
   date: string;
   summary: string;
@@ -21,12 +22,37 @@ export const postaVersions: readonly PostaVersion[] = [
   {
     date: "2026-10-13",
     summary: "Free text boxes typed and dragged on the slide, one Typography panel with font uploads, and a Movement section.",
-    version: "1.1",
+    version: "2",
   },
   {
     date: "2026-10-13",
     summary: "Reel, Story and Carousel presets, slides side by side, slide backgrounds, a Media section, installed Mac fonts and the corner version menu.",
-    version: "1.2",
+    version: "2.1",
+  },
+  {
+    date: "2026-10-13",
+    summary: "Canvas rulers with draggable red alignment guides that follow pan and zoom.",
+    version: "2.2",
+  },
+  {
+    date: "2026-10-13",
+    summary: "Multiple movable media frames per slide and a left-side upload library with replace and delete.",
+    version: "2.3",
+  },
+  {
+    date: "2026-10-14",
+    summary: "One Logo section with free positioning and proportional resizing; Brand colors section removed.",
+    version: "2.4",
+  },
+  {
+    date: "2026-10-14",
+    summary: "Canvas panning, text auto-fit, shapes and icons, element colors, collapsible sections, and pixel-grid snapping.",
+    version: "2.5",
+  },
+  {
+    date: "2026-10-14",
+    summary: "A context-sensitive panel: Slides, Insert, Selection and Brand, one Position & size and one Color block, and slides that fit the screen.",
+    version: "3",
   },
 ];
 

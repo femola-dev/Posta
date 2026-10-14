@@ -3,6 +3,7 @@ import { existsSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 
 import {
+  addText,
   commitField,
   downloadImage,
   fixtures,
@@ -39,7 +40,8 @@ test("uploading a font drops an editable text box onto the slide", async ({ page
   await uploadSlide(page, 1, fixtures.photo);
   await waitForCanvasContent(page);
   const empty = await settledCanvasHash(page);
-  await expect(typography(page)).toContainText("Pick a font to add text");
+  // Text controls appear only once a text box is selected.
+  await expect(typography(page).getByRole("combobox", { name: "Font" })).toHaveCount(0);
 
   await uploadFont(page, fixtures.fontVariable);
   await expect(textBoxes(page)).toHaveCount(1);
@@ -47,9 +49,10 @@ test("uploading a font drops an editable text box onto the slide", async ({ page
   const withText = await nextSettledCanvasHash(page, empty);
   expect(withText).not.toBe(empty);
 
-  // The box is selected: Typography shows its font, Movement its position.
+  // The box is selected: Selection shows its title, position and font.
   await expect(typography(page).getByRole("combobox", { name: "Font" })).toContainText("inter");
   await expect(movement(page)).toContainText("Text · Golden hour");
+  await expect(movement(page).getByRole("textbox", { exact: true, name: "X" })).toBeVisible();
 
   // Undo removes the typing, then the box itself.
   await page.keyboard.press("ControlOrMeta+Z");
@@ -57,7 +60,7 @@ test("uploading a font drops an editable text box onto the slide", async ({ page
   await expect(textBoxes(page)).toHaveCount(0);
 });
 
-test("text boxes drag on the canvas and snap with Movement", async ({ page }) => {
+test("text boxes drag on the canvas and snap with Position & size", async ({ page }) => {
   await slideWithText(page, "Drag me");
   const x = movement(page).getByRole("textbox", { exact: true, name: "X" });
   const y = movement(page).getByRole("textbox", { exact: true, name: "Y" });
@@ -88,7 +91,7 @@ test("text boxes drag on the canvas and snap with Movement", async ({ page }) =>
   await expect(movement(page).getByRole("button", { name: "Bottom Right" })).toHaveAttribute("aria-pressed", "false");
 });
 
-test("typography edits restyle the selected text box", async ({ page }) => {
+test("text and color edits restyle the selected text box", async ({ page }) => {
   await slideWithText(page, "Style me please");
   const panel = typography(page);
   let hash = await settledCanvasHash(page);
@@ -135,21 +138,27 @@ test("a static font file is named from its own tables", async ({ page }) => {
   await expect(typography(page).getByRole("combobox", { name: "Weight" })).toContainText("Bold Italic");
 });
 
-test("picking a font with nothing selected adds a text box; Delete removes it", async ({ page }) => {
+test("Insert > Text adds a text box in the last style; Delete and the Delete button remove it", async ({ page }) => {
   await slideWithText(page, "First");
-  // Clicking the photo selects it instead of the text.
+  // Clicking an empty corner selects the slide: Selection shows the slide.
   const canvas = (await page.locator("[data-posta-editor]").boundingBox())!;
   await page.mouse.click(canvas.x + 20, canvas.y + 20);
-  await expect(movement(page)).toContainText("Photo");
-  await typography(page).getByRole("combobox", { name: "Font" }).click();
-  await page.getByRole("option", { exact: true, name: "System font" }).click();
+  await expect(movement(page)).toContainText("Click text, media");
+  await expect(typography(page).getByRole("combobox", { name: "Font" })).toHaveCount(0);
+  await addText(page);
   await expect(textBoxes(page)).toHaveCount(2);
   await typeIntoEditingBox(page, "Second");
+  // The new box reuses the uploaded font.
+  await expect(typography(page).getByRole("combobox", { name: "Font" })).toContainText("inter");
   await page.keyboard.press("Delete");
   await expect(textBoxes(page)).toHaveCount(1);
+  await textBoxes(page).first().click();
+  await movement(page).getByRole("button", { exact: true, name: "Delete text" }).click();
+  await expect(textBoxes(page)).toHaveCount(0);
+  await expect(movement(page)).toContainText("Click text, media");
 });
 
-test("the photo moves with Movement and by dragging", async ({ page }) => {
+test("a media frame moves with Position & size and by dragging", async ({ page }) => {
   await openPosta(page);
   await setGuides(page, false);
   await uploadSlide(page, 1, fixtures.photo);
@@ -158,14 +167,14 @@ test("the photo moves with Movement and by dragging", async ({ page }) => {
   let hash = await settledCanvasHash(page);
   const canvas = (await page.locator("[data-posta-editor]").boundingBox())!;
   await page.mouse.click(canvas.x + canvas.width / 2, canvas.y + canvas.height / 2);
-  await movement(page).getByRole("button", { name: "Top Left" }).click();
+  await commitField(page, movement(page), "X", "120");
   hash = await nextSettledCanvasHash(page, hash);
   await page.mouse.move(canvas.x + canvas.width / 2, canvas.y + canvas.height / 2);
   await page.mouse.down();
   await page.mouse.move(canvas.x + canvas.width / 2 - 80, canvas.y + canvas.height / 2 - 80, { steps: 6 });
   await page.mouse.up();
   await nextSettledCanvasHash(page, hash);
-  await expect(movement(page).getByRole("button", { name: "Top Left" })).toHaveAttribute("aria-pressed", "false");
+  await expect(movement(page).getByRole("textbox", { name: "X", exact: true })).not.toHaveValue("120");
 });
 
 test("export includes the text box", async ({ page }) => {

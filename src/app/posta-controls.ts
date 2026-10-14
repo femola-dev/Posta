@@ -5,13 +5,23 @@ import { defineToolcraftCustomControlType } from "@/toolcraft/runtime";
 // helper calls or spreads). app-schema.test.ts checks that every Posta target
 // is declared.
 
-// Posta's own panel controls (SlidesControl.tsx, MediaControl.tsx,
-// MovementControl.tsx, TypographyControl.tsx).
+// Posta's own panel controls. The panel reads top to bottom: Slides (the
+// deck), Insert (everything you can add), Selection (whatever is selected:
+// its position and size, its own controls, then its color) and Brand (logo
+// and font files). Sections opt out of the header Reset: they edit whole-deck
+// values, so a section reset would wipe every slide.
 export const slidesControlType = defineToolcraftCustomControlType("postaSlides");
-export const mediaControlType = defineToolcraftCustomControlType("postaMedia");
+export const insertControlType = defineToolcraftCustomControlType("postaInsert");
+// Selection: MovementControl.tsx (title, position & size, or the slide),
+// TypographyControl.tsx, MediaControl.tsx and ColorControl.tsx. Each renders
+// only for the kinds of selection it edits.
 export const movementControlType = defineToolcraftCustomControlType("postaMovement");
 export const typographyControlType = defineToolcraftCustomControlType("postaTypography");
-
+export const mediaControlType = defineToolcraftCustomControlType("postaMedia");
+export const colorControlType = defineToolcraftCustomControlType("postaColor");
+// Brand: LogoControl.tsx and FontsControl.tsx.
+export const logoControlType = defineToolcraftCustomControlType("postaLogo");
+export const fontsControlType = defineToolcraftCustomControlType("postaFonts");
 
 export const slidesSection = {
   controls: {
@@ -41,10 +51,21 @@ export const slidesSection = {
   },
   description: "Pick Reel, Story or Carousel to size every slide for Instagram, then choose how many slides. Click a slide on the canvas to select it.",
   id: "slides",
+  resettable: false,
   title: "Slides",
 } as const;
 
-export const movementSection = {
+export const insertSection = {
+  controls: {
+    insert: { applicability: { mode: "always" }, defaultValue: null, keyframeable: false, label: false, target: "editor.shapes", type: insertControlType },
+  },
+  description: "Add text, photos and videos, your logo, shapes or icons to the selected slide.",
+  id: "insert",
+  resettable: false,
+  title: "Insert",
+} as const;
+
+export const selectionSection = {
   controls: {
     selection: {
       applicability: {
@@ -56,32 +77,6 @@ export const movementSection = {
       target: "editor.selection",
       type: movementControlType,
     },
-  },
-  description: "Positions whatever is selected on the slide: the photo, the video or a text box. You can also drag it on the slide.",
-  id: "movement",
-  title: "Movement",
-} as const;
-
-export const mediaSection = {
-  controls: {
-    media: {
-      applicability: {
-        mode: "always",
-      },
-      defaultValue: null,
-      keyframeable: false,
-      label: false,
-      target: "editor.media",
-      type: mediaControlType,
-    },
-  },
-  description: "The photo or video on the selected slide, and how it sits in the frame.",
-  id: "media",
-  title: "Media",
-} as const;
-
-export const typographySection = {
-  controls: {
     text: {
       applicability: {
         mode: "always",
@@ -92,58 +87,34 @@ export const typographySection = {
       target: "slides.layout",
       type: typographyControlType,
     },
+    media: {
+      applicability: {
+        mode: "always",
+      },
+      defaultValue: null,
+      keyframeable: false,
+      label: false,
+      target: "editor.media",
+      type: mediaControlType,
+    },
+    color: { applicability: { mode: "always" }, defaultValue: null, keyframeable: false, label: false, target: "editor.color", type: colorControlType },
   },
-  description: "Upload font files and style text boxes. Picking a font adds a text box; double-click a text box on the slide to type.",
-  id: "typography",
-  title: "Typography",
-} as const;
-
-export const colorsSection = {
-  controls: {
-    light: {
-      applicability: {
-        mode: "always",
-      },
-      defaultValue: "#FFFFFF",
-      keyframeable: false,
-      label: "Light",
-      target: "colors.light",
-      type: "color",
-      performanceReason: "Recolors text that uses this brand color.",
-      performanceRole: "responsiveness",
-    },
-    dark: {
-      applicability: {
-        mode: "always",
-      },
-      defaultValue: "#111111",
-      keyframeable: false,
-      label: "Dark",
-      target: "colors.dark",
-      type: "color",
-      performanceReason: "Recolors text that uses this brand color.",
-      performanceRole: "responsiveness",
-    },
-    accent: {
-      applicability: {
-        mode: "always",
-      },
-      defaultValue: "#FF5A36",
-      keyframeable: false,
-      label: "Accent",
-      target: "colors.accent",
-      type: "color",
-      performanceReason: "Recolors text that uses this brand color.",
-      performanceRole: "responsiveness",
-    },
-  },
-  description: "Slides pick Light, Dark or Accent for their text, so editing a color here updates every slide.",
-  id: "colors",
-  title: "Brand colors",
+  description: "Edits what is selected on the canvas: its position and size, its own settings, then its color. Delete removes it.",
+  id: "selection",
+  resettable: false,
+  title: "Selection",
 } as const;
 
 export const logoSection = {
   controls: {
+    transform: {
+      applicability: { mode: "always" },
+      defaultValue: 18,
+      keyframeable: false,
+      label: false,
+      target: "logo.width",
+      type: logoControlType,
+    },
     file: {
       accept: ".svg,.png,.webp,image/svg+xml,image/png,image/webp",
       applicability: {
@@ -159,43 +130,12 @@ export const logoSection = {
       performanceReason: "Decodes one logo image.",
       performanceRole: "responsiveness",
     },
-    anchor: {
-      applicability: {
-        mode: "always",
-      },
-      defaultValue: "top-right",
-      keyframeable: false,
-      label: "Placement",
-      target: "logo.anchor",
-      type: "anchorGrid",
-      performanceReason: "Moves the logo to another anchor.",
-      performanceRole: "responsiveness",
-    },
+    fonts: { applicability: { mode: "always" }, defaultValue: null, keyframeable: false, label: false, target: "editor.fonts", type: fontsControlType },
   },
-  id: "logo",
-  title: "Logo",
-} as const;
-
-export const logoSizeSection = {
-  controls: {
-    width: {
-      applicability: {
-        mode: "always",
-      },
-      defaultValue: 18,
-      keyframeable: false,
-      label: "Size",
-      max: 60,
-      min: 4,
-      sliderValueKind: "continuous",
-      step: 1,
-      target: "logo.width",
-      type: "slider",
-      unit: "%",
-      performanceReason: "Rescales the logo.",
-      performanceRole: "responsiveness",
-    },
-  },
-  id: "logo-size",
-  title: "Logo size",
+  description: "Your brand kit: the logo file and font files, shared by every slide.",
+  id: "brand",
+  // One section, even though the file drop is a standalone control.
+  layout: "standalone",
+  resettable: false,
+  title: "Brand",
 } as const;

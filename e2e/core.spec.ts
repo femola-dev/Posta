@@ -11,6 +11,7 @@ import {
   mediaPanel,
   openPosta,
   readSlideHash,
+  selectionPanel,
   selectSlide,
   setGuides,
   setSlideCount,
@@ -31,8 +32,8 @@ async function slideCenterColor(page: Page, number: number): Promise<[number, nu
   }, number);
 }
 
-async function setHexIn(page: Page, scopeName: string, hex: string) {
-  const input = slidesPanel(page).getByRole("textbox", { exact: true, name: `${scopeName} hex` });
+async function setHexIn(page: Page, scopeName: string, hex: string, scope = slidesPanel(page)) {
+  const input = scope.getByRole("textbox", { exact: true, name: `${scopeName} hex` });
   await input.fill(hex);
   await input.press("Enter");
 }
@@ -68,12 +69,12 @@ test("slide count lays slides out side by side, each with a black default backgr
   await setHexIn(page, "Background", "#204080");
   for (const n of [1, 2, 3]) await expect.poll(() => slideCenterColor(page, n)).toEqual([32, 64, 128]);
 
-  // A slide's own background overrides the default, and can be reset.
+  // A slide's own background (in Selection) overrides the default, and can be reset.
   await selectSlide(page, 2);
-  await setHexIn(page, "Slide 2 background", "#FF0000");
+  await setHexIn(page, "Slide 2 background", "#FF0000", selectionPanel(page));
   await expect.poll(() => slideCenterColor(page, 2)).toEqual([255, 0, 0]);
   expect(await slideCenterColor(page, 1)).toEqual([32, 64, 128]);
-  await slidesPanel(page).getByRole("button", { exact: true, name: "Use default" }).click();
+  await selectionPanel(page).getByRole("button", { exact: true, name: "Use default" }).click();
   await expect.poll(() => slideCenterColor(page, 2)).toEqual([32, 64, 128]);
 
   // Fewer slides removes them from the end; it survives a reload.
@@ -114,7 +115,8 @@ test("media goes on the selected slide and export saves the selected slide", asy
   expect(video.suggestedFilename()).toMatch(/\.(mp4|webm)$/u);
 
   // Removing media leaves the background.
-  await mediaPanel(page).getByRole("button", { name: "Remove media" }).click();
+  await mediaPanel(page).getByRole("button", { name: /Uploaded media/ }).click();
+  await page.getByRole("dialog", { name: "Uploaded media" }).getByRole("button", { name: "Delete posta-clip-h264.mp4", exact: true }).click();
   await expect.poll(() => slideCenterColor(page, 3)).toEqual([0, 0, 0]);
 });
 

@@ -25,5 +25,5 @@ Prefer reusing the runtime and UI kit where they fit. When they don't, change th
 ## Working rules
 
 - One renderer: preview, image export and every video frame go through `renderSlide`, so preview = export.
-- Versions: the owner picks version numbers. After major changes, ask for the new number before the session ends, then follow the release steps in `CHANGELOG.md`.
+- Versions: a major release is a whole number (3, 4), a minor one a decimal (3.1, 3.2); the rules are under "Versioning" in `CHANGELOG.md`. Major means saved work no longer opens in full, or the app works differently enough to relearn. Everything else is minor. After user-visible changes, propose the number those rules give and let the owner confirm it before the session ends, then follow the release steps in `CHANGELOG.md`.
 - Commit only when the owner asks.

@@ -24,6 +24,8 @@ export type AnchorGridValue =
   | "top-right";
 
 export type AnchorGridControlProps = {
+  // Posta fork: compact cells so the grid can sit beside X/Y/W/H fields.
+  compact?: boolean;
   name: string;
   onValueChange?: (value: AnchorGridValue) => void;
   // Posta fork: null shows no cell selected (an element moved off the presets).
@@ -55,6 +57,7 @@ const anchorLabels = {
 } as const satisfies Record<AnchorGridValue, string>;
 
 export function AnchorGridControl({
+  compact = false,
   name,
   onValueChange,
   value = "center",
@@ -73,13 +76,14 @@ export function AnchorGridControl({
   return (
     <Field className="min-w-0 !gap-2">
       <ControlFieldLabel>{name}</ControlFieldLabel>
-      <div className="grid w-full grid-cols-3 gap-1.5">
+      <div className={cn("grid w-full grid-cols-3", compact ? "gap-1" : "gap-1.5")}>
         {anchorOptions.map((option) => (
           <Button
             aria-label={anchorLabels[option]}
             aria-pressed={currentValue === option}
             className={cn(
-              "h-9 w-full rounded-lg !bg-[color:color-mix(in_oklab,var(--input)_5%,transparent)] px-0 transition-[background-color,border-color,box-shadow,transform] duration-150 ease-out hover:!bg-[color:color-mix(in_oklab,var(--input)_5%,transparent)] active:scale-[0.98] active:!bg-[color:color-mix(in_oklab,var(--input)_10%,transparent)]",
+              "w-full rounded-lg !bg-[color:color-mix(in_oklab,var(--input)_5%,transparent)] px-0 transition-[background-color,border-color,box-shadow,transform] duration-150 ease-out hover:!bg-[color:color-mix(in_oklab,var(--input)_5%,transparent)] active:scale-[0.98] active:!bg-[color:color-mix(in_oklab,var(--input)_10%,transparent)]",
+              compact ? "h-[22px] rounded-md" : "h-9",
               currentValue === option && [
                 importantSelectedItemBorderClassName,
                 importantSelectedItemSurfaceClassName,

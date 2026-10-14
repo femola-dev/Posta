@@ -1,6 +1,8 @@
-// Typography: fonts and text style in one place. Upload font files here; pick
-// a font to drop a new text box on the slide (or restyle the selected one);
-// then weight, size, line height, letter spacing, alignment and color.
+// Text inspector: shown in Selection when a text box is selected. Font,
+// weight, size, line height, letter spacing and alignment. Color lives in the
+// shared Color block (ColorControl.tsx); font files live in Brand
+// (FontsControl.tsx). `addTextBox` is shared with Insert > Text and font
+// uploads.
 
 import {
   AlignCenter,
@@ -12,15 +14,11 @@ import {
   FoldVertical,
   MoveHorizontal,
   MoveVertical,
-  Plus,
-  Trash2,
-  Upload,
 } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 
 import type { ToolcraftCustomControlRendererProps } from "@/toolcraft/runtime/react";
-import { useToolcraftSourceAssetCoordinator } from "@/toolcraft/runtime/react/app-shell/toolcraft-source-asset-context";
-import type { ToolcraftControlSchema } from "@/toolcraft/runtime/schema/types";
+import type { ToolcraftCommand, ToolcraftState } from "@/toolcraft/runtime/state/types";
 import {
   Button,
   DropdownMenu,
@@ -36,8 +34,8 @@ import {
 
 import { setEditingTextId } from "../posta/editor-ui";
 import { describeFontWeight } from "../posta/font-files";
-import { fontsTarget, useFontCatalog, type FontFamilyEntry } from "../posta/font-library";
-import { inspectInstalledFamily, useInstalledFonts } from "../posta/installed-fonts";
+import { getFontCatalog, useFontCatalog, type FontFamilyEntry } from "../posta/font-library";
+import { getInstalledFonts, inspectInstalledFamily, useInstalledFonts, type InstalledFontsState } from "../posta/installed-fonts";
 import { FontPicker, type FontChoice } from "./FontPicker";
 import {
   createTextBox,
@@ -47,27 +45,12 @@ import {
   type TextAlignH,
   type TextAlignV,
   type TextBox,
-  type TextColorRole,
   type TextStyle,
 } from "../posta/layout";
 import { readBrand } from "../posta/slide-model";
 import { readEditorContext } from "./editor-context";
 import { writeSelection, writeSlideLayout } from "./layout-commands";
 import styles from "./PanelControls.module.css";
-
-const fontAccept = ".ttf,.otf,.woff,.woff2,font/ttf,font/otf,font/woff,font/woff2";
-
-// The file-drop schema the runtime importer uses for font uploads.
-const fontUploadControl = {
-  accept: fontAccept,
-  applicability: { mode: "always" },
-  assetKind: "file",
-  defaultValue: null,
-  label: "Fonts",
-  multiple: true,
-  target: fontsTarget,
-  type: "fileDrop",
-} as const satisfies ToolcraftControlSchema;
 
 const sizePresets = [12, 16, 20, 24, 32, 40, 48, 56, 64, 72, 88, 96, 120, 160, 200];
 const systemFaces: FontFamilyEntry["faces"] = [
@@ -115,6 +98,76 @@ export function parseLineHeight(input: string): LineHeight | null {
   const number = Number.parseFloat(text);
   if (!Number.isFinite(number) || number <= 0) return null;
   return text.endsWith("%") ? { unit: "percent", value: number } : { unit: "px", value: number };
+}
+
+// The faces a font offers. Installed fonts list every face the Mac has, by
+// its own style name and weight; unknown fonts offer the basic four.
+function basicOptions(faces: FontFamilyEntry["faces"]): FaceOption[] {
+  return faces.map((face) => ({
+    face: null,
+    label: describeFontWeight(face.weight, face.style),
+    style: face.style,
+    value: `${face.weight}-${face.style}`,
+    weight: face.weight,
+    width: 5,
+  }));
+}
+
+function optionsFor(choice: FontChoice, uploaded: readonly FontFamilyEntry[], installed: InstalledFontsState): FaceOption[] {
+  if (choice.family === null) return basicOptions(systemFaces);
+  if (choice.source === "installed") {
+    const entry = installed.families.find((item) => item.family === choice.family);
+    if (!entry) return basicOptions(systemFaces);
+    return entry.faces.map((face) => ({
+      face: face.postscriptName,
+      label: `${face.styleName} · ${face.weight}`,
+      style: face.style,
+      value: face.postscriptName,
+      weight: face.weight,
+      width: face.width,
+    }));
+  }
+  return basicOptions(uploaded.find((entry) => entry.family === choice.family)?.faces ?? systemFaces);
+}
+
+function faceStyle(option: FaceOption): Partial<TextStyle> {
+  return { fontFace: option.face, fontStyle: option.style, fontWeight: option.weight };
+}
+
+/**
+ * Adds a text box to the selected slide and starts typing into it. Without a
+ * font choice it reuses the selected box's style, then the last style edited,
+ * then the first uploaded (brand) font.
+ */
+export function addTextBox(dispatch: React.Dispatch<ToolcraftCommand>, state: ToolcraftState, choice?: FontChoice): void {
+  const { layout, layoutValue, selection, slide } = readEditorContext(state);
+  if (!slide) return;
+  const catalog = getFontCatalog();
+  const box = selection?.element === "text" ? layout.texts.find((item) => item.id === selection.id) : undefined;
+  const base = box ? styleOf(box) : (lastStyle ?? { ...defaultTextStyle, family: catalog.families[0]?.family ?? null });
+  const font = choice ?? { family: base.family, source: base.fontSource };
+  if (font.source === "installed" && font.family) void inspectInstalledFamily(font.family);
+  const option = closestOption(optionsFor(font, catalog.families, getInstalledFonts()), base.fontWeight, base.fontStyle);
+  const next = createTextBox(state.canvas.size, readBrand(state.values).margin, {
+    ...base,
+    ...faceStyle(option),
+    family: font.family,
+    fontSource: font.family === null ? "uploaded" : font.source,
+  });
+  writeSlideLayout(dispatch, layoutValue, slide.id, { ...layout, texts: [...layout.texts, next] }, { label: "Add text" });
+  writeSelection(dispatch, { element: "text", id: next.id, slideId: slide.id });
+  setEditingTextId(next.id);
+}
+
+/** Applies a font to the selected text box (font uploads use it too). */
+export function applyFontToSelection(dispatch: React.Dispatch<ToolcraftCommand>, state: ToolcraftState, family: string): boolean {
+  const { layout, layoutValue, selection, slide } = readEditorContext(state);
+  const box = selection?.element === "text" ? layout.texts.find((item) => item.id === selection.id) : undefined;
+  if (!slide || !box) return false;
+  const patch = { family, fontFace: null, fontSource: "uploaded" as const };
+  lastStyle = styleOf({ ...box, ...patch });
+  writeSlideLayout(dispatch, layoutValue, slide.id, updateTextBox(layout, box.id, patch), { label: "Change font" });
+  return true;
 }
 
 function TextField({
@@ -180,80 +233,9 @@ function SegmentButtons<T extends string>({
 export function TypographyControl({ dispatch, state }: ToolcraftCustomControlRendererProps) {
   const catalog = useFontCatalog();
   const installed = useInstalledFonts();
-  const coordinator = useToolcraftSourceAssetCoordinator();
-  const fileInput = useRef<HTMLInputElement | null>(null);
-  // Font uploads that should land on the slide as a text box once loaded.
-  const pendingUpload = useRef<ReadonlySet<string> | null>(null);
-
-  const values = state.values;
   const { layout, layoutValue, selection, slide } = readEditorContext(state);
   const slideId = slide?.id ?? null;
   const box = selection?.element === "text" ? (layout.texts.find((item) => item.id === selection.id) ?? null) : null;
-  const brand = readBrand(values);
-
-  // The faces a font offers. Installed fonts list every face the Mac has, by
-  // its own style name and weight; unknown fonts offer the basic four.
-  const basicOptions = (faces: FontFamilyEntry["faces"]): FaceOption[] =>
-    faces.map((face) => ({
-      face: null,
-      label: describeFontWeight(face.weight, face.style),
-      style: face.style,
-      value: `${face.weight}-${face.style}`,
-      weight: face.weight,
-      width: 5,
-    }));
-  const optionsFor = (choice: FontChoice): FaceOption[] => {
-    if (choice.family === null) return basicOptions(systemFaces);
-    if (choice.source === "installed") {
-      const entry = installed.families.find((item) => item.family === choice.family);
-      if (!entry) return basicOptions(systemFaces);
-      return entry.faces.map((face) => ({
-        face: face.postscriptName,
-        label: `${face.styleName} · ${face.weight}`,
-        style: face.style,
-        value: face.postscriptName,
-        weight: face.weight,
-        width: face.width,
-      }));
-    }
-    return basicOptions(catalog.families.find((entry) => entry.family === choice.family)?.faces ?? systemFaces);
-  };
-  const faceStyle = (option: FaceOption): Partial<TextStyle> => ({
-    fontFace: option.face,
-    fontStyle: option.style,
-    fontWeight: option.weight,
-  });
-
-  const addTextBox = (choice: FontChoice | undefined) => {
-    if (!slideId) return;
-    const base = box ? styleOf(box) : (lastStyle ?? { ...defaultTextStyle, family: catalog.families[0]?.family ?? null });
-    const font = choice ?? { family: base.family, source: base.fontSource };
-    if (font.source === "installed" && font.family) void inspectInstalledFamily(font.family);
-    const option = closestOption(optionsFor(font), base.fontWeight, base.fontStyle);
-    const next = createTextBox(state.canvas.size, brand.margin, {
-      ...base,
-      ...faceStyle(option),
-      family: font.family,
-      fontSource: font.family === null ? "uploaded" : font.source,
-    });
-    writeSlideLayout(dispatch, layoutValue, slideId, { ...layout, texts: [...layout.texts, next] }, { label: "Add text" });
-    writeSelection(dispatch, { element: "text", id: next.id, slideId });
-    setEditingTextId(next.id);
-  };
-
-  // A finished font upload drops a text box in the new font onto the slide.
-  useEffect(() => {
-    const before = pendingUpload.current;
-    if (!before) return;
-    const fresh = catalog.files.filter((file) => !before.has(file.assetId));
-    if (fresh.length === 0 || fresh.some((file) => file.status === "loading")) return;
-    pendingUpload.current = null;
-    const family = fresh.find((file) => file.status === "ready")?.info?.family;
-    if (family && slideId) {
-      if (box) applyStyle({ family, fontFace: null, fontSource: "uploaded" }, "Change font");
-      else addTextBox({ family, source: "uploaded" });
-    }
-  });
 
   // Read the real weights of the selected box's installed family.
   const inspectFamily = box?.fontSource === "installed" && installed.status === "ready" ? box.family : null;
@@ -261,80 +243,16 @@ export function TypographyControl({ dispatch, state }: ToolcraftCustomControlRen
     if (inspectFamily) void inspectInstalledFamily(inspectFamily);
   }, [inspectFamily]);
 
+  if (!box || !slideId) return null;
+
   const applyStyle = (patch: Partial<TextStyle>, label: string) => {
-    if (!box || !slideId) return;
     const next = { ...box, ...patch };
     lastStyle = styleOf(next);
     writeSlideLayout(dispatch, layoutValue, slideId, updateTextBox(layout, box.id, patch), { label });
   };
 
-  const upload = (files: File[]) => {
-    if (files.length === 0) return;
-    pendingUpload.current = new Set(catalog.files.map((file) => file.assetId));
-    void coordinator.importBatch({ files, origin: "panel", target: fontsTarget }, fontUploadControl);
-  };
-
-  const fontFiles = catalog.files;
-
-  const uploadRow = (
-    <div className={styles.row}>
-      <Button className={styles.grow} onClick={() => addTextBox(undefined)} disabled={!slideId} type="button" variant="secondary">
-        <Plus /> Add text
-      </Button>
-      <Button className={styles.grow} onClick={() => fileInput.current?.click()} type="button" variant="outline">
-        <Upload /> Upload font
-      </Button>
-      {fontFiles.length > 0 ? (
-        <DropdownMenu>
-          <DropdownMenuTrigger render={<Button aria-label="Manage font files" size="icon" type="button" variant="ghost" />}>
-            <ChevronDown />
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            {fontFiles.map((file) => (
-              <DropdownMenuItem key={file.assetId} onClick={() => dispatch({ mediaId: file.assetId, type: "media.delete" })}>
-                <Trash2 /> Remove {file.fileName}
-                {file.status === "error" ? " (failed to load)" : ""}
-              </DropdownMenuItem>
-            ))}
-          </DropdownMenuContent>
-        </DropdownMenu>
-      ) : null}
-      <input
-        accept={fontAccept}
-        className={styles.hiddenInput}
-        data-posta-font-input=""
-        multiple
-        onChange={(event) => {
-          upload([...(event.target.files ?? [])]);
-          event.target.value = "";
-        }}
-        ref={fileInput}
-        type="file"
-      />
-    </div>
-  );
-
-  if (!box) {
-    return (
-      <div className={styles.stack} data-posta-typography="empty">
-        <FontPicker
-          onPick={(choice) => addTextBox(choice)}
-          placeholder="Pick a font to add text"
-          uploaded={catalog.families}
-          value={null}
-        />
-        {uploadRow}
-        <p className={styles.hint}>
-          {slide
-            ? `Picking a font adds a text box to slide ${slide.index + 1}. Double-click a text box to type; select one to restyle it.`
-            : "Add a slide first; text boxes sit on a slide."}
-        </p>
-      </div>
-    );
-  }
-
   const boxFont: FontChoice = { family: box.family, source: box.fontSource };
-  const faceOptions = optionsFor(boxFont);
+  const faceOptions = optionsFor(boxFont, catalog.families, installed);
   const faceValue = box.fontFace ?? `${box.fontWeight}-${box.fontStyle}`;
   const missingFont =
     box.family !== null &&
@@ -343,11 +261,12 @@ export function TypographyControl({ dispatch, state }: ToolcraftCustomControlRen
       : !catalog.families.some((entry) => entry.family === box.family));
 
   return (
-    <div className={styles.stack} data-posta-typography="text">
+    <div className={`${styles.stack} ${styles.group}`} data-posta-typography="text">
+      <span className={styles.groupTitle}>Text</span>
       <FontPicker
         onPick={(choice) => {
           if (choice.source === "installed" && choice.family) void inspectInstalledFamily(choice.family);
-          const option = closestOption(optionsFor(choice), box.fontWeight, box.fontStyle);
+          const option = closestOption(optionsFor(choice, catalog.families, installed), box.fontWeight, box.fontStyle);
           applyStyle(
             { ...faceStyle(option), family: choice.family, fontSource: choice.family === null ? "uploaded" : choice.source },
             "Change font",
@@ -425,29 +344,11 @@ export function TypographyControl({ dispatch, state }: ToolcraftCustomControlRen
           />
         </div>
       </div>
-      <div className={styles.field}>
-        <span className={styles.label}>Color</span>
-        <div className={styles.segments} role="group" aria-label="Text color">
-          {(["light", "dark", "accent"] as const satisfies readonly TextColorRole[]).map((role) => (
-            <Button
-              aria-pressed={box.color === role}
-              key={role}
-              onClick={() => applyStyle({ color: role }, "Change text color")}
-              type="button"
-              variant={box.color === role ? "secondary" : "ghost"}
-            >
-              <span className={styles.swatch} style={{ background: brand.colors[role] }} />
-              {role === "light" ? "Light" : role === "dark" ? "Dark" : "Accent"}
-            </Button>
-          ))}
-        </div>
-      </div>
-      {uploadRow}
       {missingFont ? (
         <p className={styles.hint}>
           {box.fontSource === "installed"
             ? `This box uses "${box.family}", which isn't installed on this Mac. Pick another font.`
-            : `This box uses "${box.family}", which isn't uploaded. Upload it, or pick another font.`}
+            : `This box uses "${box.family}", which isn't uploaded. Upload it in Brand, or pick another font.`}
         </p>
       ) : null}
     </div>

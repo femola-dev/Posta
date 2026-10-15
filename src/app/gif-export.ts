@@ -7,7 +7,7 @@ import { GIFEncoder, applyPalette, quantize } from "gifenc";
 
 import type { ToolcraftPanelActionContext } from "@/toolcraft/runtime/react/controls-panel/actions/controls-panel-actions";
 
-import { readSlideLayout } from "../posta/layout";
+import { readSelection, readSlideLayout, selectedSlideIds } from "../posta/layout";
 import { renderSlide } from "../posta/render-slide";
 import { readBrand, readDeck, resolveSlides, postaTargets, type PostaMediaAsset } from "../posta/slide-model";
 import { resolveFramedMedia, resolveLogo, resolveLogos, resolveSlideFonts, resolveSlideMedia, resolveVectorSources } from "../posta/slide-sources";
@@ -31,7 +31,10 @@ export async function encodeDeckGif(
   signal: AbortSignal = new AbortController().signal,
 ): Promise<Uint8Array> {
   const assets = state.mediaAssets as readonly PostaMediaAsset[];
-  const slides = resolveSlides(readDeck(state.values, assets), assets);
+  const ids = selectedSlideIds(readSelection(state.values[postaTargets.selection]));
+  const allSlides = resolveSlides(readDeck(state.values, assets), assets);
+  const chosen = allSlides.filter(slide => ids.includes(slide.id));
+  const slides = chosen.length ? chosen : allSlides;
   const settings = readGifSettings(state.values);
   const brand = readBrand(state.values);
   const size = state.canvas.size;

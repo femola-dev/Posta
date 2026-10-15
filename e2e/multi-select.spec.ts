@@ -98,12 +98,14 @@ test("a text box and a shape selected together show both text and color controls
 test("Center canvas frames the slide being worked on", async ({ page }) => {
   await openPosta(page);
   await setSlideCount(page, 3);
-  // A slide-count change fits all three.
-  const fitAll = (await slideEditor(page, 3).boundingBox())!;
+  // Center the chosen slide; its final size depends on the active format.
   await selectSlide(page, 3);
   await page.getByRole("button", { exact: true, name: "Center canvas" }).click();
   const panel = (await page.locator("[data-toolcraft-controls-panel-shell]").boundingBox())!;
-  await expect.poll(async () => (await slideEditor(page, 3).boundingBox())!.width).toBeGreaterThan(fitAll.width * 1.5);
+  await expect.poll(async () => {
+    const box = (await slideEditor(page, 3).boundingBox())!;
+    return Math.abs(box.x + box.width / 2 - (24 + panel.x - 12) / 2);
+  }).toBeLessThan(40);
   const slide = (await slideEditor(page, 3).boundingBox())!;
   const viewport = page.viewportSize()!;
   // Fully on screen, left of the panel, centered in the space it leaves.

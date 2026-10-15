@@ -15,7 +15,7 @@ import {
   MoveHorizontal,
   MoveVertical,
 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import type { ToolcraftCustomControlRendererProps } from "@/toolcraft/runtime/react";
 import type { ToolcraftCommand, ToolcraftState } from "@/toolcraft/runtime/state/types";
@@ -51,6 +51,7 @@ import {
 import { readBrand } from "../posta/slide-model";
 import { readEditorContext } from "./editor-context";
 import { writeSelection, writeSlideLayout } from "./layout-commands";
+import { hugsText, refitTextBox, whenTextFontReady } from "./text-fit";
 import styles from "./PanelControls.module.css";
 
 const sizePresets = [12, 16, 20, 24, 32, 40, 48, 56, 64, 72, 88, 96, 120, 160, 200];
@@ -63,6 +64,10 @@ const systemFaces: FontFamilyEntry["faces"] = [
 
 // Style for the next new text box: the last one edited here.
 let lastStyle: TextStyle | null = null;
+
+// Changes that alter how much room the text takes, so the box is refitted.
+const metricKeys: readonly (keyof TextStyle)[] = ["family", "fontFace", "fontSize", "fontSource", "fontStyle", "fontWeight", "letterSpacing", "lineHeight"];
+let styleChangeCounter = 0;
 
 function styleOf(box: TextBox): TextStyle {
   const { align, color, family, fontFace, fontSize, fontSource, fontStyle, fontWeight, letterSpacing, lineHeight, verticalAlign } = box;
@@ -251,13 +256,40 @@ export function TypographyControl({ dispatch, state }: ToolcraftCustomControlRen
     if (inspectFamily) void inspectInstalledFamily(inspectFamily);
   }, [inspectFamily]);
 
+  // The newest state, for the refit that runs once a new font has loaded.
+  const latestState = useRef(state);
+  latestState.current = state;
+
   if (!box || !slideId) return null;
 
   const applyStyle = (patch: Partial<TextStyle>, label: string) => {
     lastStyle = styleOf({ ...box, ...patch });
     let next = layout;
     for (const item of boxes) next = updateTextBox(next, item.id, patch);
-    writeSlideLayout(dispatch, layoutValue, slideId, next, { label });
+    if (!metricKeys.some((key) => key in patch)) {
+      writeSlideLayout(dispatch, layoutValue, slideId, next, { label });
+      return;
+    }
+    // Resize the boxes to the new text in the same undo step, measured once
+    // the new font is ready (an installed font loads the first time it's used).
+    const frame = state.canvas.size;
+    const hugged = new Set(boxes.filter((item) => hugsText(item, frame)).map((item) => item.id));
+    const historyGroup = `text-style-${(styleChangeCounter += 1)}`;
+    writeSlideLayout(dispatch, layoutValue, slideId, next, { historyGroup, label });
+    const restyled = next.texts.filter((item) => textIds.includes(item.id));
+    void Promise.all(restyled.map(whenTextFontReady)).then(() => {
+      const current = readEditorContext(latestState.current);
+      if (current.slide?.id !== slideId) return;
+      let fitted = current.layout;
+      for (const item of current.layout.texts) {
+        const before = restyled.find((other) => other.id === item.id);
+        // Skip boxes changed again meanwhile.
+        if (!before || metricKeys.some((key) => JSON.stringify(item[key]) !== JSON.stringify(before[key]))) continue;
+        const size = refitTextBox(item, hugged.has(item.id), latestState.current.canvas.size);
+        if (size) fitted = updateTextBox(fitted, item.id, size);
+      }
+      if (fitted !== current.layout) writeSlideLayout(dispatch, current.layoutValue, slideId, fitted, { historyGroup, label });
+    });
   };
 
   const boxFont: FontChoice = { family: box.family, source: box.fontSource };

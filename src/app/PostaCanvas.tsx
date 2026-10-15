@@ -17,7 +17,7 @@ import { closeClipsExcept, openClip, type ClipDecoder } from "../posta/clip-deco
 import { setEditingTextId, useEditingTextId } from "../posta/editor-ui";
 import { syncUploadedFonts, useFontCatalog } from "../posta/font-library";
 import { ensureInstalledFace, loadInstalledFontsIfPermitted, useInstalledFonts } from "../posta/installed-fonts";
-import { readSelectionOnSlide, readSlideLayout } from "../posta/layout";
+import { readSelection, readSelectionOnSlide, readSlideLayout, selectedSlideIds } from "../posta/layout";
 import {
   frameDrawable,
   getLoadedImage,
@@ -28,6 +28,7 @@ import {
 import { getMediaPlacement, renderSlide, type DrawableSource } from "../posta/render-slide";
 import { vectorImageUrl } from "../posta/vector-image";
 import {
+  createDeckSlide,
   findUploadedAsset,
   postaTargets,
   readBrand,
@@ -45,6 +46,7 @@ import styles from "./PostaCanvas.module.css";
 import { postaPipeline } from "./posta-pipeline";
 import { fitWholeDeckNext } from "./canvas-fit";
 import { placeLogo } from "./logo-placement";
+import { writeDeck, writeSelection } from "./layout-commands";
 import { SlideEditor } from "./SlideEditor";
 
 const previewTargets = [...Object.values(postaTargets), "canvas.renderScale", "canvas.workspaceBackground"] as const;
@@ -202,6 +204,13 @@ export function PostaCanvas() {
     (typeof selectionValue === "object" && selectionValue !== null && "slideId" in selectionValue
       ? String((selectionValue as { slideId: unknown }).slideId)
       : null) ?? slides[0]?.id;
+  const selection = readSelection(selectionValue);
+  const selectedIds = selectedSlideIds(selection);
+  const selectSlide = (id: string, additive: boolean) => {
+    const ids = additive ? (selectedIds.includes(id) ? selectedIds.filter(item => item !== id) : [...selectedIds, id]) : [id];
+    setEditingTextId(null);
+    writeSelection(dispatch, ids.length ? { element: "slide", slideId: ids.includes(id) ? id : ids[0]!, slideIds: ids } : null);
+  };
   const logoAsset = findUploadedAsset(assets, postaTargets.logo);
   const logoUrl = logoAsset ? urls.get(logoAsset.id) : undefined;
   // Every brand logo file, by asset id, for the placed logos.
@@ -223,9 +232,25 @@ export function PostaCanvas() {
   void fontCatalog;
 
   return (
-    <div className={styles.stage}>
+    <div className={styles.stage} onKeyDown={event => {
+      if (editingId || (event.target instanceof HTMLElement && (event.target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(event.target.tagName)))) return;
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "a") {
+        event.preventDefault(); event.stopPropagation();
+        writeSelection(dispatch, { element: "slide", slideId: slides[0]!.id, slideIds: slides.map(item => item.id) });
+      }
+      if (selectedIds.length && (event.key === "Delete" || event.key === "Backspace")) {
+        event.preventDefault(); event.stopPropagation();
+        const remaining = deck.slides.filter(item => !selectedIds.includes(item.id));
+        const next = remaining.length ? remaining : [createDeckSlide()];
+        writeDeck(dispatch, { ...deck, slides: next }, { label: "Delete slides" });
+        writeSelection(dispatch, null);
+        fitWholeDeckNext(); dispatch({ type: "canvas.center" });
+      }
+    }}>
       {slides.map((slide) => (
         <SlideView
+          wholeSelected={selectedIds.includes(slide.id)}
+          onSelectSlide={selectSlide}
           assets={assets}
           urls={urls}
           backingScale={backingScale}
@@ -255,6 +280,8 @@ export function PostaCanvas() {
 }
 
 type SlideViewProps = Readonly<{
+  wholeSelected: boolean;
+  onSelectSlide: (id: string, additive: boolean) => void;
   assets: readonly PostaMediaAsset[];
   urls: ReadonlyMap<string, string>;
   backingScale: number;
@@ -397,7 +424,9 @@ function SlideView(props: SlideViewProps) {
         return <FrameSource key={`${item.id}:${item.assetId}`} item={item} url={props.urls.get(item.assetId)}
           kind={asset ? getMediaKind(asset) : "image"} time={props.selected ? props.timeSeconds : 0} onSource={onSource} />;
       })}
-      <span className={styles.slideLabel}>Slide {slide.index + 1}</span>
+      <button type="button" aria-label={`Select slide ${slide.index + 1}`} aria-pressed={props.wholeSelected}
+        className={styles.slideLabel} onPointerDown={event => event.stopPropagation()}
+        onClick={event => props.onSelectSlide(slide.id, event.shiftKey || event.metaKey || event.ctrlKey)}>Slide {slide.index + 1}</button>
       <canvas
         aria-label={`Slide ${slide.index + 1}`}
         className={styles.canvas}
@@ -407,6 +436,8 @@ function SlideView(props: SlideViewProps) {
         ref={canvasRef}
       />
       <SlideEditor
+        wholeSelected={props.wholeSelected}
+        onSelectSlide={(additive) => props.onSelectSlide(slide.id, additive)}
         colors={brand.colors}
         dispatch={props.dispatch}
         editingId={props.editingId}

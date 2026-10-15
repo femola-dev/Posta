@@ -77,6 +77,8 @@ export type ElementRef = Readonly<{ element: ElementKind; id: string }>;
 export type SlideLayout = Readonly<{
   // -1..1 within the media's overflow; 0 is centered.
   media: MediaPosition;
+  order?: readonly ElementRef[];
+  opacity?: Readonly<Record<string, number>>;
   mediaFrames?: readonly MediaItem[];
   logos?: readonly LogoItem[];
   // Before v4 a slide showed the one logo file at one frame (DeckSlide.logo
@@ -94,7 +96,7 @@ export type Selection =
   | Readonly<{ element: "logo"; id: string; slideId: string }>
   // Shift-click: several elements of one slide, edited together.
   | Readonly<{ element: "multi"; items: readonly ElementRef[]; slideId: string }>
-  | Readonly<{ element: "slide"; slideId: string }>
+  | Readonly<{ element: "slide"; slideId: string; slideIds?: readonly string[] }>
   | Readonly<{ element: "media"; id?: string; slideId: string }>
   | Readonly<{ element: "text"; id: string; slideId: string }>
   | Readonly<{ element: "vector"; id: string; slideId: string }>
@@ -183,6 +185,8 @@ export function readSlideLayout(layout: unknown, slideId: string): SlideLayout {
     ...(typeof item.logoTint === "string" && /^#[0-9a-f]{6}$/iu.test(item.logoTint) ? { logoTint: item.logoTint } : {}),
     ...(typeof item.mediaTint === "string" && /^#[0-9a-f]{6}$/iu.test(item.mediaTint) ? { mediaTint: item.mediaTint } : {}),
     ...(Array.isArray(item.mediaFrames) ? { mediaFrames: readMediaItems(item.mediaFrames) } : {}),
+    ...(Array.isArray(item.order) ? { order: item.order.map(readElementRef).filter((ref): ref is ElementRef => ref !== null) } : {}),
+    ...(item.opacity ? { opacity: Object.fromEntries(Object.entries(record(item.opacity)).flatMap(([key, value]) => typeof value === "number" && Number.isFinite(value) ? [[key, clamp(value, 0, 1)]] : [])) } : {}),
     media: { x: clamp(num(media.x, 0), -1, 1), y: clamp(num(media.y, 0), -1, 1) },
     texts,
     vectors,
@@ -215,6 +219,15 @@ function readElementRef(value: unknown): ElementRef | null {
     : null;
 }
 
+/**
+ * Slides chosen as whole slides (label click, Shift-click, Cmd/Ctrl+A). A
+ * plain slide selection (clicking empty slide space) only marks the slide
+ * being worked on, so GIF export and Delete leave it alone.
+ */
+export function selectedSlideIds(selection: Selection): readonly string[] {
+  return selection?.element === "slide" ? (selection.slideIds ?? []) : [];
+}
+
 export function readSelection(value: unknown): Selection {
   const item = record(value);
   if (typeof item.slideId !== "string") return null;
@@ -225,7 +238,7 @@ export function readSelection(value: unknown): Selection {
     const items = item.items.map(readElementRef).filter((ref): ref is ElementRef => ref !== null);
     return items.length > 0 ? { element: "multi", items, slideId: item.slideId } : { element: "slide", slideId: item.slideId };
   }
-  if (item.element === "slide") return { element: "slide", slideId: item.slideId };
+  if (item.element === "slide") return { element: "slide", slideId: item.slideId, ...(Array.isArray(item.slideIds) ? { slideIds: item.slideIds.filter((id): id is string => typeof id === "string") } : {}) };
   if (item.element === "text" && typeof item.id === "string") {
     return { element: "text", id: item.id, slideId: item.slideId };
   }

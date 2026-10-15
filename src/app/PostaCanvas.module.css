@@ -24,7 +24,10 @@
   left: 0;
   line-height: 1;
   padding-bottom: calc(8px * var(--posta-ui, 1));
-  pointer-events: none;
+  pointer-events: auto;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
   position: absolute;
   white-space: nowrap;
 }
@@ -32,3 +35,5 @@
 .slide[data-selected] .slideLabel {
   color: var(--foreground, #fff);
 }
+
+.slideLabel[aria-pressed="true"] { color: #4c9dff; }

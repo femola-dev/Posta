@@ -34,6 +34,19 @@ Releases before 2026-10-14 used patch numbers such as 1.2.1 for new features. Th
 4. Run `npm run version:archive` to freeze the build.
 5. Commit and push to `main`. GitHub keeps every frozen copy; Cloudflare deploys only the latest app (`npm run build:deploy` + `npx wrangler deploy`, see "Deploying" in `AGENTS.md`).
 
+## v4.7 — 2026-10-15
+
+- **Opacity.** Selection includes an opacity percentage for text, shapes, icons, media and logos, including multi-selections. Background swatches also have opacity. Preview and exports use the saved transparency.
+- **Layer order.** Right-click an element for Move backwards / Move forward, across element types. The canvas hit areas and every export follow the same saved order.
+- **Shift tools.** Hold Shift while dragging a media frame's corner to preserve its proportions. Hold Shift with elements selected to see four temporary pixel measurements to the nearest neighboring element or slide edge.
+- **Whole-slide selection.** Click slide labels, Shift-click labels or empty slide space to select several, or use Cmd/Ctrl+A while focused on the canvas to select all slides. Selected slides are highlighted. Export GIF uses selected slides in deck order (all slides when none are selected). Delete/Backspace removes selected slides; undo restores them. Deleting the entire deck leaves one empty slide.
+- **Icon families.** The family menu is always available, with Lucide initially selected. Families can be browsed without searching. Previews use fetched, cached SVG data and the same fallback hosts as insertion, with visible loading/error states instead of blank tiles.
+- **Custom format.** Slides > Format > Custom exposes pixel width and height. Aspect ratio, canvas width/height, Infinity canvas and Timeline switches are removed from Canvas settings; video playback remains available.
+- **Cleaner settings.** Removed the settings-file import/export section. Image, GIF and video export options and buttons remain.
+- **Media brightness.** New slides no longer apply an automatic shade to background media; deliberately saved shade settings remain editable.
+- **Reel by default.** A new workspace starts on Reel (1080 × 1920). Saved work keeps its format.
+- **Installed fonts that work.** The list of fonts installed on this Mac is saved, so the font picker shows it at once on later visits while Chrome re-reads it in the background (the first read takes a few seconds on a Mac with thousands of fonts, and the picker says so). Changing a text box's font, weight, size, line height or letter spacing resizes the box once the new font has loaded: a box as wide as its text hugs it again, any other box keeps its width and grows taller if needed. One undo reverts both.
+
 ## v4.6 — 2026-10-15
 
 - **The color picker, right in Selection.** The Color/Tint block now shows Toolcraft's color picker itself instead of a swatch and hex code: a color area, a hue bar and a HEX field (switchable to RGB or HSL), under the Light/Dark/Accent brand swatches. It works for one element or a whole multi-selection.

@@ -12,8 +12,8 @@ import { Button, InputGroup, InputGroupAddon, InputGroupInput, Segmented, Static
 
 import { catalogIcon, iconCategories, overviewPerCategory } from "../posta/icon-catalog";
 import {
-  fetchIconSvg,
-  iconPreviewUrl,
+  cachedIconSvg,
+  browseIconSet,
   matchesIconStyle,
   parseIconName,
   searchIcons,
@@ -49,7 +49,7 @@ const categoryOptions = [{ label: "All categories", value: "" }, ...iconCategori
 const pageSize = 64;
 
 // The picker's choices outlive the popover closing.
-let remembered: Readonly<{ category: string; style: IconStyle }> = { category: "", style: "line" };
+let remembered: Readonly<{ category: string; style: IconStyle; prefix: string }> = { category: "", style: "line", prefix: "lucide" };
 
 type Status =
   | Readonly<{ kind: "idle" }>
@@ -74,7 +74,14 @@ function IconTile({ full, onPick, pending, set }: Readonly<{
   pending: boolean;
   set: IconSet | undefined;
 }>) {
-  const url = iconPreviewUrl(full);
+  const [url, setUrl] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    let active = true;
+    setFailed(false); setUrl(null);
+    cachedIconSvg(full).then(svg => { if (active) setUrl(`data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`); }, () => { if (active) setFailed(true); });
+    return () => { active = false; };
+  }, [full]);
   const name = parseIconName(full)?.name.replace(/[-_]+/gu, " ") ?? full;
   const title = `${name} · ${set ? `${set.name}${set.license ? ` (${set.license})` : ""}` : full.split(":")[0]}`;
   return (
@@ -85,7 +92,7 @@ function IconTile({ full, onPick, pending, set }: Readonly<{
       ) : url ? (
         // Monotone icons follow the theme's text color, like they will follow the color picker.
         <span aria-hidden className={styles.iconPreview} style={{ "--icon": `url("${url}")` } as CSSProperties} data-mask="" />
-      ) : null}
+      ) : <span aria-label={failed ? "Preview unavailable; click to retry" : "Loading preview"}>{failed ? "!" : "…"}</span>}
     </Button>
   );
 }
@@ -94,13 +101,14 @@ export function IconPicker({ onPick }: Readonly<{ onPick: (full: string, svg: st
   const [query, setQuery] = useState("");
   const [style, setStyleState] = useState<IconStyle>(remembered.style);
   const [category, setCategoryState] = useState(remembered.category);
-  const [prefix, setPrefix] = useState("");
+  const [prefix, setPrefixState] = useState(remembered.prefix);
+  const setPrefix = (prefix: string) => { remembered = { ...remembered, prefix }; setPrefixState(prefix); };
   const [limit, setLimit] = useState(pageSize);
   const [status, setStatus] = useState<Status>({ kind: "idle" });
   const [pending, setPending] = useState<string | null>(null);
   const [insertError, setInsertError] = useState<string | null>(null);
   const term = useDebounced(query.trim(), 300);
-  const searching = term.length >= 2;
+  const searching = term.length >= 2 || prefix !== "";
   const setStyle = (next: IconStyle) => { remembered = { ...remembered, style: next }; setStyleState(next); };
   const setCategory = (next: string) => { remembered = { ...remembered, category: next }; setCategoryState(next); };
 
@@ -114,8 +122,8 @@ export function IconPicker({ onPick }: Readonly<{ onPick: (full: string, svg: st
     }
     const controller = new AbortController();
     setStatus({ kind: "loading" });
-    searchIcons(styleQuery(term, style), { limit, prefix: prefix || undefined, signal: controller.signal }).then(
-      (result) => setStatus({ kind: "done", result }),
+    (prefix && term.length < 2 ? browseIconSet(prefix, limit, controller.signal) : searchIcons(prefix ? term : styleQuery(term, style), { limit, prefix: prefix || undefined, signal: controller.signal })).then(
+      (result) => { if (!controller.signal.aborted) setStatus({ kind: "done", result }); },
       (error: unknown) => {
         if (!controller.signal.aborted) setStatus({ kind: "error", message: error instanceof Error ? error.message : String(error) });
       },
@@ -126,7 +134,7 @@ export function IconPicker({ onPick }: Readonly<{ onPick: (full: string, svg: st
   const pick = (full: string) => {
     setPending(full);
     setInsertError(null);
-    fetchIconSvg(full).then(
+    cachedIconSvg(full).then(
       (svg) => {
         setPending(null);
         onPick(full, svg);
@@ -145,7 +153,7 @@ export function IconPicker({ onPick }: Readonly<{ onPick: (full: string, svg: st
     ? (() => {
         const bySet = new Map<string, string[]>();
         for (const icon of result?.icons ?? []) {
-          if (!matchesIconStyle(icon, style)) continue;
+          if ((!prefix || prefix === "ph" || prefix === "solar") && !matchesIconStyle(icon, style)) continue;
           const set = icon.split(":")[0]!;
           bySet.set(set, [...(bySet.get(set) ?? []), icon]);
         }
@@ -170,12 +178,9 @@ export function IconPicker({ onPick }: Readonly<{ onPick: (full: string, svg: st
         <InputGroupInput aria-label="Search icons" autoFocus onChange={(event) => setQuery(event.target.value)} placeholder="Search 200,000+ icons" value={query} />
         {status.kind === "loading" ? <InputGroupAddon align="inline-end"><Loader2 className={styles.spin} /></InputGroupAddon> : null}
       </InputGroup>
-      <Segmented name="Icon style" onValueChange={(value) => setStyle(value as IconStyle)} options={styleOptions} value={style} />
-      {searching ? (
-        <StaticSelect ariaLabel="Icon set" onValueChange={setPrefix} options={iconSets} size="sm" value={prefix} />
-      ) : (
-        <StaticSelect ariaLabel="Icon category" onValueChange={setCategory} options={categoryOptions} size="sm" value={category} />
-      )}
+      {(!prefix || prefix === "ph" || prefix === "solar") ? <Segmented name="Icon style" onValueChange={(value) => setStyle(value as IconStyle)} options={styleOptions} value={style} /> : null}
+      <StaticSelect ariaLabel="Icon family" onValueChange={setPrefix} options={iconSets} size="sm" value={prefix} />
+      {!searching ? <StaticSelect ariaLabel="Icon category" onValueChange={setCategory} options={categoryOptions} size="sm" value={category} /> : null}
       {status.kind === "error" ? (
         <p className={styles.hint} role="alert">Couldn't reach Iconify. Check your connection and try again.</p>
       ) : searching && status.kind === "done" && shown === 0 ? (
@@ -201,7 +206,7 @@ export function IconPicker({ onPick }: Readonly<{ onPick: (full: string, svg: st
       ) : null}
       {insertError ? <p className={styles.hint} role="alert">{insertError}</p> : null}
       <p className={styles.hint}>
-        {searching ? "Icons from Iconify, grouped by icon set; each set has its own open-source license." : "Phosphor icons (MIT) via Iconify. Search to find more."}
+        {searching ? "Icons from Iconify, grouped by icon set; each set has its own open-source license." : "Popular icons from Iconify. Choose a family or search to find more."}
       </p>
     </div>
   );

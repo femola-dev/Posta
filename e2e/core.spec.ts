@@ -40,7 +40,8 @@ async function setHexIn(page: Page, scopeName: string, hex: string, scope = slid
 
 test("format presets size every slide; carousel and margin controls are gone", async ({ page }) => {
   await openPosta(page);
-  await expect(slidesPanel(page)).toContainText("1080 × 1350 px, Instagram's carousel size.");
+  // A new workspace starts as a Reel.
+  await expect(slidesPanel(page)).toContainText("1080 × 1920 px, Instagram's reel size.");
   await chooseFormat(page, "Story");
   await expect(slidesPanel(page)).toContainText("1080 × 1920 px, Instagram's story size.");
   await chooseFormat(page, "Reel");
@@ -102,14 +103,14 @@ test("media goes on the selected slide and export saves the selected slide", asy
     const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
     const ctx = canvas.getContext("2d")!;
     ctx.drawImage(bitmap, 0, 0);
-    return { height: bitmap.height, pixel: [...ctx.getImageData(bitmap.width / 2, bitmap.height * 0.25, 1, 1).data], width: bitmap.width };
+    return { height: bitmap.height, pixel: [...ctx.getImageData(bitmap.width / 2, bitmap.height / 2, 1, 1).data], width: bitmap.width };
   }, readFileSync((await image.path())!).toString("base64"));
-  expect(center.width / center.height).toBeCloseTo(1080 / 1350, 2);
+  expect(center.width / center.height).toBeCloseTo(1080 / 1920, 2);
   expect(center.pixel.slice(0, 3)).not.toEqual([0, 0, 0]);
 
   // Slide 3 (video) exports an MP4.
   await selectSlide(page, 3);
-  await page.getByRole("switch", { exact: true, name: "Timeline" }).check();
+  await expect(page.getByRole("switch", { exact: true, name: "Timeline" })).toHaveCount(0);
   await mediaPanel(page).getByRole("button", { name: "Match timeline to clip length" }).click();
   const video = await downloadVideo(page);
   expect(video.suggestedFilename()).toMatch(/\.(mp4|webm)$/u);

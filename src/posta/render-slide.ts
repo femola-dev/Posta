@@ -3,6 +3,7 @@
 // The runtime owns the background fill underneath; this draws a transparent
 // foreground in scene coordinates.
 
+import { orderedElements, opacityKey } from "./elements";
 import type { MediaItem } from "./media-frame";
 import { drawGuides } from "./guides";
 import { cssFontFamily } from "./font-library";
@@ -326,6 +327,8 @@ export function renderSlide(
       ctx.fillRect(0, 0, width, height);
     }
     if (slide && input.media) {
+      ctx.save();
+      ctx.globalAlpha *= input.layout.opacity?.["media:background"] ?? 1;
       const placement = getMediaPlacement(
         rect,
         input.media,
@@ -342,30 +345,39 @@ export function renderSlide(
         placement.height,
         input.layout.mediaTint,
       );
+      ctx.restore();
     }
     if (slide) {
       drawShade(ctx, width, height, slide, input.layout);
-      for (const { item, source } of input.framedMedia ?? []) {
-        const placement = getMediaPlacement(item, source, item.fit, { x: 0, y: 0 }, item.zoom);
+      for (const ref of orderedElements(input.layout)) {
         ctx.save();
-        ctx.beginPath();
-        ctx.rect(item.x, item.y, item.width, item.height);
-        ctx.clip();
-        drawSource(ctx, source, item.x + placement.x, item.y + placement.y, placement.width, placement.height, item.tint);
+        ctx.globalAlpha *= input.layout.opacity?.[opacityKey(ref)] ?? 1;
+        if (ref.element === "media") {
+          const media = input.framedMedia?.find(({item}) => item.id === ref.id);
+          if (media) {
+            const {item, source} = media;
+            const placement = getMediaPlacement(item, source, item.fit, { x: 0, y: 0 }, item.zoom);
+            ctx.beginPath(); ctx.rect(item.x, item.y, item.width, item.height); ctx.clip();
+            drawSource(ctx, source, item.x + placement.x, item.y + placement.y, placement.width, placement.height, item.tint);
+          }
+        } else if (ref.element === "text") {
+          drawTextBoxes(ctx, { ...input.layout, texts: input.layout.texts.filter(item => item.id === ref.id) }, input.brand, input.hiddenTextId ?? null);
+        } else if (ref.element === "vector") {
+          const vector = input.layout.vectors?.find(item => item.id === ref.id);
+          if (vector) drawVector(ctx, vector, input.vectorSources?.get(vector.id));
+        } else {
+          const item = input.layout.logos?.find(item => item.id === ref.id);
+          const source = item && input.logos?.get(item.assetId);
+          if (item && source) drawSource(ctx, source, item.x, item.y, item.width, item.height, item.tint);
+        }
         ctx.restore();
-      }
-      drawTextBoxes(ctx, input.layout, input.brand, input.hiddenTextId ?? null);
-      for (const vector of input.layout.vectors ?? []) drawVector(ctx, vector, input.vectorSources?.get(vector.id));
-      for (const item of input.layout.logos ?? []) {
-        const source = input.logos?.get(item.assetId);
-        if (source) drawSource(ctx, source, item.x, item.y, item.width, item.height, item.tint);
       }
       if (slide.settings.logo && input.logo) {
         const placed = input.layout.logoFrame ?? getLogoPlacement(width, height, input.logo, input.brand);
         drawSource(ctx, input.logo, placed.x, placed.y, placed.width, placed.height, input.layout.logoTint);
       }
     }
-    if (input.guides) drawGuides(ctx, width, height, input.guides);
+    if (input.guides && input.guides !== "custom") drawGuides(ctx, width, height, input.guides);
   } finally {
     ctx.restore();
   }

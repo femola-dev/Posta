@@ -71,7 +71,8 @@ export function normalizeToolcraftPanels({
       sections: [
         ...authoredSections,
         runtimeSetupSection,
-        createToolcraftRuntimeDefaultsSection(),
+        // Posta disables settings-file transfer; do not leave an empty Defaults section.
+        ...(settingsTransfer.mode === false ? [] : [createToolcraftRuntimeDefaultsSection()]),
       ],
     }),
   };

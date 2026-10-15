@@ -94,6 +94,11 @@ export const postaVersions: readonly PostaVersion[] = [
     summary: "Toolcraft's color picker shown inline in Selection, with an eyedropper that samples any color on screen.",
     version: "4.6",
   },
+  {
+    date: "2026-10-15",
+    summary: "Opacity, right-click layer order, Shift resizing and spacing rulers, selected-slide GIF export and deletion, icon families, custom slide sizes, Reel by default, and installed fonts that load fast and refit text.",
+    version: "4.7",
+  },
 ];
 
 export const latestPostaVersion = postaVersions[postaVersions.length - 1]!.version;

@@ -17,8 +17,8 @@ export const appSchema = defineToolcraft({
       draggable: true,
       enabled: true,
       renderScale: true,
-      // Instagram's recommended 4:5 portrait feed slide.
-      size: { height: 1350, unit: "px", width: 1080 },
+      // A new workspace starts on Reel (9:16, see slideFormats in slide-model.ts).
+      size: { height: 1920, unit: "px", width: 1080 },
       sizing: { mode: "editable-output" },
       upload: false,
     },
@@ -26,7 +26,7 @@ export const appSchema = defineToolcraft({
     // Keep existing text colors and legacy logo placement in saved workspaces
     // and settings files even though their old panel controls are gone.
     persistence: { additionalValueTargets: ["colors.light", "colors.dark", "colors.accent", "logo.anchor", "logo.width"] },
-    settingsTransfer: { additionalValueTargets: ["colors.light", "colors.dark", "colors.accent", "logo.anchor", "logo.width"] },
+    settingsTransfer: { enabled: false, additionalValueTargets: ["colors.light", "colors.dark", "colors.accent", "logo.anchor", "logo.width"] },
     panels: {
       controls: {
         sections: [slidesSection, insertSection, selectionSection, gifSettingsSection, gifActionSection],

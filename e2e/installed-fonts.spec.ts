@@ -5,6 +5,7 @@ import { expect, test, type Page } from "@playwright/test";
 import {
   addText,
   downloadImage,
+  movement,
   openPosta,
   readSlideHash,
   setGuides,
@@ -57,6 +58,10 @@ test("installed fonts appear after one click and style text boxes", async ({ pag
   await textBoxes(page).first().click();
   await expect.poll(() => readSlideHash(page, 1)).not.toBe("missing");
   const systemHash = await readSlideHash(page, 1);
+  const width = movement(page).getByRole("textbox", { exact: true, name: "Width" });
+  const height = movement(page).getByRole("textbox", { exact: true, name: "Height" });
+  const systemWidth = Number(await width.inputValue());
+  const lineHeight = await height.inputValue();
 
   // The font list is read only after the click.
   await fontPicker(page).click();
@@ -69,6 +74,18 @@ test("installed fonts appear after one click and style text boxes", async ({ pag
 
   await expect(fontPicker(page)).toContainText("Georgia");
   await expect.poll(() => readSlideHash(page, 1)).not.toBe(systemHash);
+  // The box was as wide as its text, so it hugs the text in the new font
+  // (measured once Georgia has loaded) and stays one line.
+  await expect.poll(async () => Number(await width.inputValue())).not.toBe(systemWidth);
+  await expect(height).toHaveValue(lineHeight);
+  // One undo step reverts the font and the refit together.
+  await textBoxes(page).first().click();
+  await page.keyboard.press("ControlOrMeta+Z");
+  await expect(width).toHaveValue(String(systemWidth));
+  await expect(fontPicker(page)).toContainText("System font");
+  await expect(width).toHaveValue(String(systemWidth));
+  await page.keyboard.press("ControlOrMeta+Shift+Z");
+  await expect(fontPicker(page)).toContainText("Georgia");
   const georgiaHash = await readSlideHash(page, 1);
 
   // Weights come from the installed faces.

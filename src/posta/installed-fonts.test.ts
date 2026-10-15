@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { groupInstalledFonts, type LocalFontData } from "./installed-fonts";
+import { groupInstalledFonts, packFamilies, unpackFamilies, type LocalFontData } from "./installed-fonts";
 
 const face = (family: string, style: string, postscriptName = `${family}-${style}`.replace(/\s/gu, "")): LocalFontData => ({
   family,
@@ -50,5 +50,13 @@ describe("groupInstalledFonts", () => {
     const families = groupInstalledFonts(fonts);
     expect(families).toHaveLength(1500);
     expect(performance.now() - start).toBeLessThan(200);
+  });
+
+  it("saves and restores the list, and rejects a damaged one", () => {
+    const families = groupInstalledFonts([face("Avenir", "Book"), face("Avenir", "Heavy Oblique"), face("Futura", "Medium")]);
+    const saved = JSON.parse(JSON.stringify(packFamilies(families))) as unknown;
+    expect(unpackFamilies(saved)).toEqual(families);
+    expect(unpackFamilies([["Avenir", [["Avenir-Book", "Avenir Book"]]]])).toBeNull();
+    expect(unpackFamilies("nope")).toBeNull();
   });
 });

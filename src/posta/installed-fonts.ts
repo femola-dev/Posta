@@ -5,6 +5,10 @@
 //
 // Chrome asks for permission once per site. Frozen builds open on 127.0.0.1,
 // a different site, so they ask separately.
+//
+// Reading the list is slow on a Mac with thousands of fonts (about 12 s for
+// 3,500), so the last list is kept in localStorage: once permission is granted
+// the picker shows it at once while Chrome reads the current list behind it.
 
 import { useSyncExternalStore } from "react";
 
@@ -108,15 +112,73 @@ let state: InstalledFontsState = {
 
 const fontData = new Map<string, LocalFontData>();
 const inspections = new Map<string, Promise<void>>();
+// Families picked so far: read again once the current font files are in.
+const inspected = new Set<string>();
 
 function setState(next: InstalledFontsState): void {
   state = next;
   for (const listener of listeners) listener();
 }
 
+// --- The saved list -----------------------------------------------------------
+
+const cacheKey = "posta:installed-fonts:v1";
+
+// [postscriptName, fullName, styleName, weight, width, italic, verified]
+type CachedFace = [string, string, string, number, number, 0 | 1, 0 | 1];
+type CachedFamily = [string, CachedFace[]];
+
+/** The list in the compact form it is saved in; exported for tests. */
+export function packFamilies(families: readonly InstalledFamily[]): CachedFamily[] {
+  return families.map((entry) => [
+    entry.family,
+    entry.faces.map((face): CachedFace => [face.postscriptName, face.fullName, face.styleName, face.weight, face.width, face.style === "italic" ? 1 : 0, face.verified ? 1 : 0]),
+  ]);
+}
+
+/** Reads a saved list back; anything malformed reads as no list. */
+export function unpackFamilies(value: unknown): InstalledFamily[] | null {
+  if (!Array.isArray(value)) return null;
+  const families: InstalledFamily[] = [];
+  for (const entry of value) {
+    if (!Array.isArray(entry) || typeof entry[0] !== "string" || !Array.isArray(entry[1])) return null;
+    const faces: InstalledFace[] = [];
+    for (const face of entry[1] as unknown[]) {
+      if (!Array.isArray(face) || face.length !== 7) return null;
+      const [postscriptName, fullName, styleName, weight, width, italic, verified] = face as unknown[];
+      if (typeof postscriptName !== "string" || typeof fullName !== "string" || typeof styleName !== "string") return null;
+      if (typeof weight !== "number" || typeof width !== "number") return null;
+      faces.push({ fullName, postscriptName, style: italic === 1 ? "italic" : "normal", styleName, verified: verified === 1, weight, width });
+    }
+    families.push({ faces, family: entry[0] });
+  }
+  return families;
+}
+
+function readCache(): InstalledFamily[] | null {
+  try {
+    const raw = localStorage.getItem(cacheKey);
+    return raw ? unpackFamilies(JSON.parse(raw)) : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeCache(families: readonly InstalledFamily[] | null): void {
+  try {
+    if (families && families.length > 0) localStorage.setItem(cacheKey, JSON.stringify(packFamilies(families)));
+    else localStorage.removeItem(cacheKey);
+  } catch {
+    // Storage full or blocked: the list is just read again next time.
+  }
+}
+
 export function getInstalledFonts(): InstalledFontsState {
   return state;
 }
+
+// The read in progress, shared by every caller.
+let reading: Promise<void> | null = null;
 
 /**
  * Lists the installed fonts. Call it from a click the first time: Chrome only
@@ -128,35 +190,60 @@ export async function loadInstalledFonts(): Promise<void> {
     setState({ ...state, status: "unsupported" });
     return;
   }
-  if (state.status === "loading") return;
-  setState({ ...state, error: null, status: "loading" });
-  try {
-    const fonts = await query.call(window);
-    if (fonts.length === 0) {
-      // Chrome resolves with an empty list when the permission is denied.
-      setState({ error: null, families: [], status: "denied" });
-      return;
+  if (reading) return reading;
+  // A saved list stays on screen while the current one is read.
+  if (state.status !== "ready") setState({ ...state, error: null, status: "loading" });
+  reading = (async () => {
+    try {
+      const fonts = await query.call(window);
+      if (fonts.length === 0) {
+        // Chrome resolves with an empty list when the permission is denied.
+        writeCache(null);
+        setState({ error: null, families: [], status: "denied" });
+        return;
+      }
+      fontData.clear();
+      for (const font of fonts) if (font.postscriptName) fontData.set(font.postscriptName, font);
+      inspections.clear();
+      const families = groupInstalledFonts(fonts);
+      // Keep the weights already read from the files of faces that are still the same.
+      const known = new Map(state.families.flatMap((entry) => entry.faces.filter((face) => face.verified).map((face) => [face.postscriptName, face] as const)));
+      const merged = families.map((entry) => {
+        if (!entry.faces.some((face) => known.has(face.postscriptName))) return entry;
+        return { ...entry, faces: entry.faces.map((face) => known.get(face.postscriptName) ?? face).sort(compareFaces) };
+      });
+      setState({ error: null, families: merged, status: "ready" });
+      writeCache(merged);
+      for (const family of inspected) void inspectInstalledFamily(family);
+    } catch (error) {
+      const denied = error instanceof DOMException && (error.name === "NotAllowedError" || error.name === "SecurityError");
+      if (denied) writeCache(null);
+      // A failed refresh keeps the saved list.
+      if (state.status === "ready" && !denied) return;
+      setState({
+        error: error instanceof Error ? error.message : String(error),
+        families: [],
+        status: denied ? "denied" : "error",
+      });
+    } finally {
+      reading = null;
     }
-    fontData.clear();
-    for (const font of fonts) if (font.postscriptName) fontData.set(font.postscriptName, font);
-    inspections.clear();
-    setState({ error: null, families: groupInstalledFonts(fonts), status: "ready" });
-  } catch (error) {
-    const denied = error instanceof DOMException && (error.name === "NotAllowedError" || error.name === "SecurityError");
-    setState({
-      error: error instanceof Error ? error.message : String(error),
-      families: [],
-      status: denied ? "denied" : "error",
-    });
-  }
+  })();
+  return reading;
 }
 
-/** Lists the fonts straight away when this site already has permission. */
+/**
+ * Lists the fonts straight away when this site already has permission: the
+ * saved list at once, then the current one.
+ */
 export async function loadInstalledFontsIfPermitted(): Promise<void> {
   if (state.status !== "idle") return;
   try {
     const permission = await navigator.permissions.query({ name: "local-fonts" as PermissionName });
-    if (permission.state === "granted") await loadInstalledFonts();
+    if (permission.state !== "granted") return;
+    const saved = readCache();
+    if (saved && state.status === "idle") setState({ error: null, families: saved, status: "ready" });
+    await loadInstalledFonts();
   } catch {
     // Browsers without the "local-fonts" permission name wait for a click.
   }
@@ -171,8 +258,11 @@ export async function loadInstalledFontsIfPermitted(): Promise<void> {
  * and answers for every face inside it.
  */
 export function inspectInstalledFamily(family: string): Promise<void> {
+  inspected.add(family);
   let pending = inspections.get(family);
   if (pending) return pending;
+  // A saved list has no font files yet; this runs again once they're in.
+  if (fontData.size === 0) return Promise.resolve();
   pending = (async () => {
     const entry = state.families.find((item) => item.family === family);
     if (!entry) return;
@@ -212,6 +302,7 @@ export function inspectInstalledFamily(family: string): Promise<void> {
       ...state,
       families: state.families.map((item) => (item.family === family ? { ...item, faces } : item)),
     });
+    writeCache(state.families);
   })();
   inspections.set(family, pending);
   return pending;

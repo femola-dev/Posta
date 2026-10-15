@@ -9,6 +9,8 @@ export default defineConfig({
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
   reporter: "list",
   testDir: "e2e",
+  // e2e/live runs against the deployed site: `npm run test:live`.
+  testIgnore: "live/**",
   timeout: 60_000,
   use: { baseURL: `http://localhost:${port}`, trace: "retain-on-failure" },
   webServer: {

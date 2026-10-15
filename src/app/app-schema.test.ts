@@ -8,7 +8,7 @@ describe("appSchema", () => {
   const controls = appSchema.panels.controls?.sections.flatMap((section) => Object.values(section.controls)) ?? [];
 
   it("declares every Posta target in the panel", () => {
-    expect(appSchema.canvas.size).toMatchObject({ height: 1350, width: 1080 });
+    expect(appSchema.canvas.size).toMatchObject({ height: 1920, width: 1080 });
     const targets = controls.map((control) => control.target);
     // Fonts and slide media are upload slots filled from Insert (BrandKit.tsx, MediaLibrary.tsx).
     const uploadSlots: string[] = [postaTargets.fonts, postaTargets.media, postaTargets.logoWidth,

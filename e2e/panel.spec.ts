@@ -125,8 +125,10 @@ test("Shapes and Icons are separate popovers, and inserting opens a collapsed Se
   await expect(page.getByRole("button", { exact: true, name: "Insert ph:heart" })).toHaveCount(0);
   await page.keyboard.press("Escape");
 
-  // Icons come from Iconify: 50 in categories first, then a search.
+  // Families are available immediately; All icon sets keeps curated categories.
   await insertPanel(page).getByRole("button", { exact: true, name: "Icons" }).click();
+  await page.getByRole("combobox", {name: "Icon family"}).click();
+  await page.getByRole("option", {name: "All icon sets", exact:true}).click();
   await expect(page.getByRole("button", { exact: true, name: "Insert ph:heart" })).toBeVisible();
   await page.getByRole("textbox", { exact: true, name: "Search icons" }).fill("heart");
   await expect(page.getByRole("button", { exact: true, name: "Insert mdi:heart-pulse" })).toBeVisible();
@@ -167,6 +169,8 @@ test("Icons: 50 to start in category clusters, a style switch, one category at a
   const iconify = await mockIconify(page);
   await openPosta(page);
   await insertPanel(page).getByRole("button", { exact: true, name: "Icons" }).click();
+  await page.getByRole("combobox", {name: "Icon family"}).click();
+  await page.getByRole("option", {name: "All icon sets", exact:true}).click();
   const picker = page.locator("[data-posta-icons]");
   const tiles = picker.getByRole("button", { name: /^Insert / });
   const clusters = picker.locator("[data-posta-icon-cluster]");

@@ -112,6 +112,10 @@ test("text and color edits restyle the selected text box", async ({ page }) => {
   await commitField(page, panel, "Letter spacing", "10");
   await expect(panel.getByRole("textbox", { name: "Letter spacing" })).toHaveValue("10%");
   hash = await nextSettledCanvasHash(page, hash);
+  // Restyling refits the box to its text; give it room to align within.
+  await commitField(page, movement(page), "Width", "900");
+  await commitField(page, movement(page), "Height", "600");
+  hash = await settledCanvasHash(page);
 
   await panel.getByRole("button", { exact: true, name: "Align right" }).click();
   hash = await nextSettledCanvasHash(page, hash);

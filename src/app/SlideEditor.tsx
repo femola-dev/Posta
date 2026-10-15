@@ -5,13 +5,16 @@
 // Everything here is editor chrome laid over the canvas; exports never
 // include it.
 
-import { type CSSProperties, type PointerEvent as ReactPointerEvent, useEffect, useLayoutEffect, useRef } from "react";
+import { type CSSProperties, type PointerEvent as ReactPointerEvent, useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import type { ToolcraftCommand } from "@/toolcraft/runtime/state/types";
 
 import type { MediaFrame, MediaItem } from "../posta/media-frame";
 import { setEditingTextId } from "../posta/editor-ui";
 import {
+  orderedElements,
+  moveLayer,
+  proportionalSize,
   boundsOf,
   moveElements,
   resizeFromEdge,
@@ -39,14 +42,16 @@ import {
   type TextColorRole,
   type VectorElement,
 } from "../posta/layout";
-import { textBoxFont, wrapText } from "../posta/render-slide";
 import { logoDragType } from "./logo-placement";
+import { fitTextDimensions, fitTextHeight } from "./text-fit";
 import { writeSelection, writeSlideLayout } from "./layout-commands";
 import styles from "./SlideEditor.module.css";
 
 type Frame = Readonly<{ height: number; width: number }>;
 
 export type SlideEditorProps = Readonly<{
+  wholeSelected: boolean;
+  onSelectSlide: (additive: boolean) => void;
   colors: Readonly<Record<TextColorRole, string>>;
   dispatch: React.Dispatch<ToolcraftCommand>;
   editingId: string | null;
@@ -100,20 +105,6 @@ function boxStyle(box: MediaFrame, frame: Frame): CSSProperties {
   };
 }
 
-/** Auto height: keeps the width, and the height fits the wrapped lines. */
-function fitTextHeight(box: TextBox): Pick<TextBox, "height" | "y"> {
-  const ctx = document.createElement("canvas").getContext("2d");
-  if (!ctx) return { height: box.height, y: box.y };
-  ctx.font = textBoxFont(box);
-  ctx.letterSpacing = `${resolveLetterSpacing(box)}px`;
-  const lines = wrapText((line) => ctx.measureText(line).width, box.text, box.width);
-  const height = Math.max(16, Math.ceil(Math.max(1, lines.length) * resolveLineHeight(box)));
-  return {
-    height,
-    y: box.verticalAlign === "middle" ? box.y + (box.height - height) / 2 : box.verticalAlign === "bottom" ? box.y + box.height - height : box.y,
-  };
-}
-
 // Text box edge zones: hover for a resize cursor, drag to resize from that
 // side, double-click to make the box hug its text (sides and corners: auto
 // width; top and bottom: auto height), like Figma.
@@ -122,27 +113,20 @@ const edgeNames: Readonly<Record<FrameEdge, string>> = {
   e: "right", n: "top", ne: "top-right", nw: "top-left", s: "bottom", se: "bottom-right", sw: "bottom-left", w: "left",
 };
 
-/** Auto width: unwrapped lines (up to the slide edge) and their height. */
-function fitTextDimensions(box: TextBox, text: string, frame: Frame): Pick<TextBox, "height" | "width" | "x" | "y"> {
-  const ctx = document.createElement("canvas").getContext("2d");
-  if (!ctx) return { height: box.height, width: box.width, x: box.x, y: box.y };
-  ctx.font = textBoxFont(box);
-  ctx.letterSpacing = `${resolveLetterSpacing(box)}px`;
-  const maxWidth = Math.max(16, frame.width - box.x);
-  const lines = wrapText((line) => ctx.measureText(line).width, text, maxWidth);
-  const width = Math.max(16, Math.min(maxWidth, Math.ceil(Math.max(0, ...lines.map((line) => ctx.measureText(line).width)) + 2)));
-  const height = Math.max(16, Math.ceil(Math.max(1, lines.length) * resolveLineHeight(box)));
-  return {
-    height,
-    width,
-    x: box.align === "center" ? box.x + (box.width - width) / 2 : box.align === "right" ? box.x + box.width - width : box.x,
-    y: box.verticalAlign === "middle" ? box.y + (box.height - height) / 2 : box.verticalAlign === "bottom" ? box.y + box.height - height : box.y,
-  };
-}
-
-
 export function SlideEditor(props: SlideEditorProps) {
   const { dispatch, editingId, frame, layout, selection, slideId } = props;
+  const [shiftHeld, setShiftHeld] = useState(false);
+  const [menu, setMenu] = useState<{ref: ElementRef; x: number; y: number} | null>(null);
+  useEffect(() => {
+    const down = (event: KeyboardEvent) => { if (event.key === "Shift") setShiftHeld(true); if (event.key === "Escape") setMenu(null); };
+    const up = (event: KeyboardEvent) => { if (event.key === "Shift") setShiftHeld(false); };
+    const blur = () => { setShiftHeld(false); setMenu(null); };
+    const close = () => setMenu(null);
+    window.addEventListener("keydown", down); window.addEventListener("keyup", up); window.addEventListener("blur", blur); window.addEventListener("pointerdown", close);
+    return () => { window.removeEventListener("keydown", down); window.removeEventListener("keyup", up); window.removeEventListener("blur", blur); window.removeEventListener("pointerdown", close); };
+  }, []);
+  const order = orderedElements(layout);
+  const layerStyle = (box: MediaFrame, ref: ElementRef) => ({ ...boxStyle(box, frame), zIndex: order.findIndex(item => sameRef(item, ref)) + 1 });
   const rootRef = useRef<HTMLDivElement | null>(null);
   const latest = useRef(props);
   latest.current = props;
@@ -218,7 +202,7 @@ export function SlideEditor(props: SlideEditorProps) {
     if (drag.kind === "frame-move" || drag.kind === "frame-resize") {
       const next = drag.kind === "frame-move"
         ? { ...drag.frame, x: snap(drag.frame.x + dx), y: snap(drag.frame.y + dy) }
-        : { ...drag.frame, width: Math.max(16, snap(drag.frame.width + dx)), height: Math.max(16, snap(drag.frame.height + dy)) };
+        : { ...drag.frame, width: Math.max(16, snap(drag.frame.width + dx)), height: Math.max(16, snap(drag.frame.height + dy)), ...(event.shiftKey ? proportionalSize(drag.frame, dx, dy) : {}) };
       write({ ...current.layout, mediaFrames: current.layout.mediaFrames?.map((item) => item.id === next.id ? next : item) }, drag.kind === "frame-move" ? "Move media frame" : "Resize media frame", state.group);
       return;
     }
@@ -311,7 +295,10 @@ export function SlideEditor(props: SlideEditorProps) {
     // Shift-clicking empty slide space keeps a multi-selection.
     if (event.shiftKey && refs.length > 0) return;
     if (!props.hasMedia) {
-      select({ element: "slide", slideId });
+      // A plain click makes this the working slide; Shift/Cmd-click adds it
+      // to the whole-slide selection (like its label).
+      if (event.shiftKey || event.metaKey || event.ctrlKey) props.onSelectSlide(true);
+      else select({ element: "slide", slideId });
       return;
     }
     select({ element: "media", slideId });
@@ -361,12 +348,21 @@ export function SlideEditor(props: SlideEditorProps) {
       aria-label="Slide editor"
       className={styles.root}
       data-media-selected={selection?.element === "media" && !selection.id ? "" : undefined}
-      data-slide-selected={props.selected ? "" : undefined}
+      data-slide-selected={props.wholeSelected ? "" : undefined}
       data-posta-editor=""
       onDragOver={(event) => {
         if (!acceptsLogo(event)) return;
         event.preventDefault();
         event.dataTransfer.dropEffect = "copy";
+      }}
+      onContextMenu={event => {
+        const node = (event.target as HTMLElement).closest<HTMLElement>("[data-text-box-id], [data-posta-vector], [data-posta-media-frame], [data-posta-logo]");
+        if (!node) return;
+        event.preventDefault(); event.stopPropagation();
+        const ref: ElementRef = node.dataset.textBoxId ? {element: "text", id: node.dataset.textBoxId} : node.dataset.postaVector ? {element: "vector", id: node.dataset.postaVector} : node.dataset.postaLogo ? {element: "logo", id: node.dataset.postaLogo} : {element: "media", id: node.dataset.postaMediaFrame!};
+        select(selectionFromRefs(slideId, [ref]));
+        const rect = rootRef.current!.getBoundingClientRect();
+        setMenu({ref, x: clamp((event.clientX - rect.left) * screenScale(), 0, Math.max(0, frame.width - 180 * screenScale())), y: clamp((event.clientY - rect.top) * screenScale(), 0, Math.max(0, frame.height - 90 * screenScale()))});
       }}
       onDrop={onDrop}
       onKeyDown={onKeyDown}
@@ -382,7 +378,7 @@ export function SlideEditor(props: SlideEditorProps) {
         const ref = { element: "media", id: item.id } as const;
         return <div key={item.id}
           className={styles.box} data-posta-media-frame={item.id} data-selected={isSelected(ref) ? "" : undefined}
-          style={boxStyle(item, frame)}
+          style={layerStyle(item, ref)}
           onPointerDown={(event) => onElementDown(event, ref, { kind: "frame-move", frame: item })}>
           {single && isSelected(ref) ? <div className={styles.handle} aria-label="Resize media frame"
             onPointerDown={(event) => startDrag(event, { kind: "frame-resize", frame: item })} /> : null}
@@ -392,7 +388,7 @@ export function SlideEditor(props: SlideEditorProps) {
         const ref = { element: "vector", id: vector.id } as const;
         return <div key={vector.id} className={styles.box}
           data-posta-vector={vector.id} data-selected={isSelected(ref) ? "" : undefined}
-          style={boxStyle(vector, frame)}
+          style={layerStyle(vector, ref)}
           onPointerDown={(event) => onElementDown(event, ref, { kind: "vector-move", vector })}
           onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp}>
           {single && isSelected(ref) ? <div className={styles.handle} aria-label="Resize element"
@@ -425,7 +421,7 @@ export function SlideEditor(props: SlideEditorProps) {
             }}
             onPointerMove={onPointerMove}
             onPointerUp={onPointerUp}
-            style={boxStyle(box, frame)}
+            style={{ ...layerStyle(box, ref), ...(isEditing ? {opacity: layout.opacity?.[`text:${box.id}`] ?? 1} : {}) }}
           >
             {isEditing ? (
               <TextBoxInput
@@ -502,15 +498,51 @@ export function SlideEditor(props: SlideEditorProps) {
       {(layout.logos ?? []).map((logo) => {
         const ref = { element: "logo", id: logo.id } as const;
         return <div className={styles.box} data-posta-logo={logo.id} data-selected={isSelected(ref) ? "" : undefined} key={logo.id}
-          style={boxStyle(logo, frame)}
+          style={layerStyle(logo, ref)}
           onPointerDown={(event) => onElementDown(event, ref, { kind: "logo-move", logo })}>
           {single && isSelected(ref) ? <div className={styles.handle} aria-label="Resize logo"
             onPointerDown={(event) => startDrag(event, { kind: "logo-resize", logo })} /> : null}
         </div>;
       })}
+      {shiftHeld && refs.length > 0 && !editingId ? <SpacingRulers layout={layout} refs={refs} frame={frame} zoom={props.zoom} /> : null}
+      {menu ? <div className={styles.contextMenu} role="menu" aria-label="Arrange element"
+        style={{left: menu.x, top: menu.y}} onPointerDown={event => event.stopPropagation()}>
+        {([-1, 1] as const).map(direction => <button type="button" role="menuitem" key={direction}
+          disabled={order.findIndex(item => sameRef(item, menu.ref)) === (direction === -1 ? 0 : order.length - 1)}
+          onClick={() => { write(moveLayer(layout, menu.ref, direction), "Arrange element"); setMenu(null); rootRef.current?.focus(); }}>
+          {direction === -1 ? "Move backwards" : "Move forward"}
+        </button>)}
+      </div> : null}
       {multiBounds ? <div aria-hidden className={styles.groupBox} data-posta-group="" style={boxStyle(multiBounds, frame)} /> : null}
     </div>
   );
+}
+
+function SpacingRulers({layout, refs, frame, zoom}: {layout: SlideLayout; refs: readonly ElementRef[]; frame: Frame; zoom: number}) {
+  const box = boundsOf(layout, refs);
+  if (!box) return null;
+  let left = 0, top = 0, right = frame.width, bottom = frame.height;
+  for (const ref of orderedElements(layout).filter(item => !refs.some(selected => sameRef(item, selected)))) {
+    const other = boundsOf(layout, [ref]);
+    if (!other) continue;
+    if (other.y < box.y + box.height && other.y + other.height > box.y) {
+      if (other.x + other.width <= box.x) left = Math.max(left, other.x + other.width);
+      if (other.x >= box.x + box.width) right = Math.min(right, other.x);
+    }
+    if (other.x < box.x + box.width && other.x + other.width > box.x) {
+      if (other.y + other.height <= box.y) top = Math.max(top, other.y + other.height);
+      if (other.y >= box.y + box.height) bottom = Math.min(bottom, other.y);
+    }
+  }
+  const cx = box.x + box.width / 2, cy = box.y + box.height / 2;
+  const lines = [[left, cy, box.x, cy], [box.x + box.width, cy, right, cy], [cx, top, cx, box.y], [cx, box.y + box.height, cx, bottom]];
+  const scale = 100 / Math.max(1, zoom);
+  return <svg className={styles.spacing} viewBox={`0 0 ${frame.width} ${frame.height}`} data-posta-spacing="" aria-label="Element spacing">
+    {lines.map(([x1, y1, x2, y2], index) => <g key={index}>
+      <line x1={x1} y1={y1} x2={x2} y2={y2} stroke="#ff5277" strokeWidth={scale} />
+      <text x={(x1! + x2!) / 2} y={(y1! + y2!) / 2 - 5 * scale} textAnchor="middle" fontSize={11 * scale} fill="#ff5277" stroke="#111" strokeWidth={3 * scale} paintOrder="stroke">{Math.round(Math.hypot(x2! - x1!, y2! - y1!))} px</text>
+    </g>)}
+  </svg>;
 }
 
 function TextBoxInput({

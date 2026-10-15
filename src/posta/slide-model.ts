@@ -38,9 +38,10 @@ export type LogoAnchor =
 
 // --- Formats ----------------------------------------------------------------
 
-export type SlideFormat = "reel" | "story" | "carousel";
+export type SlideFormat = "reel" | "story" | "carousel" | "custom";
 
 export const slideFormats: Readonly<Record<SlideFormat, Readonly<{ height: number; label: string; width: number }>>> = {
+  custom: { height: 1350, label: "Custom", width: 1080 },
   carousel: { height: 1350, label: "Carousel", width: 1080 },
   reel: { height: 1920, label: "Reel", width: 1080 },
   story: { height: 1920, label: "Story", width: 1080 },
@@ -96,7 +97,7 @@ export const slideDefaults: Omit<DeckSlide, "id"> = {
   logo: false,
   media: null,
   mediaKind: "image",
-  shade: 40,
+  shade: 0,
   zoom: 100,
 };
 
@@ -125,7 +126,7 @@ function record(value: unknown): Readonly<Record<string, unknown>> {
 }
 
 export function readHexColor(value: unknown): string | null {
-  return typeof value === "string" && /^#[0-9a-f]{6}$/iu.test(value) ? value.toUpperCase() : null;
+  return typeof value === "string" && /^#[0-9a-f]{6}(?:[0-9a-f]{2})?$/iu.test(value) ? value.toUpperCase() : null;
 }
 
 export function readDeckSlide(value: unknown): DeckSlide | null {
@@ -181,7 +182,7 @@ export function readDeck(
   if (slides.length > 0) {
     return {
       background: readHexColor(item.background) ?? defaultBackground,
-      format: oneOf(item.format, ["reel", "story", "carousel"], "carousel"),
+      format: oneOf(item.format, ["reel", "story", "carousel", "custom"], "carousel"),
       slides: slides.slice(0, maxSlides),
     };
   }
@@ -200,7 +201,8 @@ export function readDeck(
       const settings = readDeckSlide({ ...legacyRecords.get(asset.id), id: asset.id })!;
       return { ...settings, media: { assetId: asset.id }, mediaKind: getMediaKind(asset) };
     });
-  return { background: defaultBackground, format: "carousel", slides: legacy.length > 0 ? legacy : [firstSlide] };
+  // A new workspace starts as a Reel; slides uploaded before formats existed were carousel-sized.
+  return { background: defaultBackground, format: legacy.length > 0 ? "carousel" : "reel", slides: legacy.length > 0 ? legacy : [firstSlide] };
 }
 
 export function setSlideCount(deck: Deck, count: number): Deck {
@@ -301,4 +303,9 @@ export function readBrand(values: Readonly<Record<string, unknown>>): BrandSetti
 
 export function findUploadedAsset(mediaAssets: readonly MediaAsset[], sourceTarget: string): MediaAsset | null {
   return mediaAssets.find((asset) => asset.sourceTarget === sourceTarget && asset.lifecycle !== "unavailable") ?? null;
+}
+
+export function colorOpacity(hex: string): number { return hex.length === 9 ? Math.round(parseInt(hex.slice(7), 16) / 255 * 100) : 100; }
+export function withColorOpacity(hex: string, opacity: number): string {
+  return hex.slice(0, 7) + (opacity >= 100 ? "" : Math.round(Math.max(0, opacity) / 100 * 255).toString(16).padStart(2, "0"));
 }

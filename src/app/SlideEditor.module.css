@@ -90,3 +90,11 @@
 
 /* The visible corner handle stays on top of the corner zone. */
 .handle { z-index: 2; }
+
+.spacing { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 10000; overflow: visible; }
+.contextMenu { position: absolute; z-index: 10001; transform: scale(var(--posta-ui)); transform-origin: top left; background: var(--popover, #222); color: var(--foreground, white); padding: 6px; border-radius: 8px; box-shadow: 0 3px 16px #0005; min-width: 160px; }
+.contextMenu button { display: block; padding: 8px 12px; width: 100%; text-align: left; cursor: pointer; }
+.contextMenu button:hover { background: #8883; }
+.contextMenu button:disabled { opacity: .4; cursor: default; }
+.root[data-slide-selected] { box-shadow: 0 0 0 calc(3px * var(--posta-ui, 1)) #4c9dff; }
+.groupBox { z-index: 9999; }

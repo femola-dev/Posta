@@ -32,7 +32,7 @@ export async function openPosta(page: Page): Promise<void> {
   // Saved defaults ("Save State as Default") may start sections collapsed.
   const collapsed = page.locator("[data-toolcraft-controls-panel-shell]").getByRole("button", { name: /^Expand .+ section$/u });
   while (await collapsed.count()) await collapsed.first().click();
-  // Fit the whole 1080x1350 slide inside the viewport.
+  // Fit the whole 1080x1920 slide inside the viewport.
   for (let i = 0; i < 6; i += 1) {
     await page.getByRole("button", { name: "Zoom out", exact: true }).click();
   }
@@ -121,6 +121,10 @@ export async function mockIconify(page: Page): Promise<string[]> {
   await page.route(/^https:\/\/api\.(iconify\.design|simplesvg\.com|unisvg\.com)\//u, async (route) => {
     const url = new URL(route.request().url());
     requests.push(url.pathname + url.search);
+    if (url.pathname === "/collection") {
+      await route.fulfill({ json: { uncategorized: ["heart", "arrow-right"], info: {name: "Lucide", license: {title: "ISC"}} } });
+      return;
+    }
     if (url.pathname === "/search") {
       await route.fulfill({
         contentType: "application/json",

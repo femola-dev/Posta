@@ -12,7 +12,7 @@ import { AlignCenterHorizontal, AlignCenterVertical, AlignEndHorizontal, AlignEn
 import { useEffect, useState } from "react";
 
 import type { ToolcraftCustomControlRendererProps } from "@/toolcraft/runtime/react";
-import { AnchorGrid, Button, Color, InputGroup, InputGroupAddon, InputGroupInput, InputGroupText } from "@/toolcraft/ui";
+import { AnchorGrid, Button, ColorOpacity, InputGroup, InputGroupAddon, InputGroupInput, InputGroupText } from "@/toolcraft/ui";
 
 import type { MediaFrame } from "../posta/media-frame";
 import { alignElements, boundsOf, describeRefs, moveElements, removeElements, scaleElements, type AlignEdge } from "../posta/elements";
@@ -30,7 +30,7 @@ import {
   type ElementRef,
   type SlideLayout,
 } from "../posta/layout";
-import { readBrand, readHexColor, updateDeckSlide } from "../posta/slide-model";
+import { colorOpacity, readBrand, readHexColor, updateDeckSlide, withColorOpacity } from "../posta/slide-model";
 import { readEditorContext } from "./editor-context";
 import { gestureGroup, writeDeck, writeSelection, writeSlideLayout } from "./layout-commands";
 import styles from "./PanelControls.module.css";
@@ -186,12 +186,13 @@ export function MovementControl({ dispatch, state }: ToolcraftCustomControlRende
         <Header title={prefix} />
         <div className={styles.row}>
           <div className={styles.grow}>
-            <Color
-              hex={slide.background}
+            <ColorOpacity
+              hex={slide.background.slice(0, 7)}
+              opacity={colorOpacity(slide.background)}
               name={`${prefix} background`}
               showLabel
               onValueChange={(value, meta) => {
-                const background = readHexColor(value.hex);
+                const background = readHexColor(withColorOpacity(value.hex, value.opacity));
                 if (background) {
                   writeDeck(dispatch, updateDeckSlide(deck, slideId, { background }), {
                     historyGroup: gestureGroup(meta, `posta-slide-background-${slideId}`),

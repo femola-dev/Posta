@@ -9,13 +9,13 @@ import { Pipette } from "lucide-react";
 import { useRef, useState } from "react";
 
 import type { ToolcraftCustomControlRendererProps } from "@/toolcraft/runtime/react";
-import { Button, StyleGuideColorPicker } from "@/toolcraft/ui";
+import { Button, Slider, StyleGuideColorPicker } from "@/toolcraft/ui";
 
-import { selectionRefs } from "../posta/elements";
+import { opacityKey, selectionRefs } from "../posta/elements";
 import { isTextColorRole, updateTextBox, updateVector, type ElementRef, type SlideLayout, type TextColorRole } from "../posta/layout";
 import { readBrand, readHexColor } from "../posta/slide-model";
 import { readEditorContext } from "./editor-context";
-import { writeSlideLayout } from "./layout-commands";
+import { gestureGroup, writeSlideLayout } from "./layout-commands";
 import styles from "./PanelControls.module.css";
 
 type EyeDropperWindow = Window & { EyeDropper?: new () => { open: () => Promise<{ sRGBHex: string }> } };
@@ -142,6 +142,11 @@ export function ColorControl({ dispatch, state }: ToolcraftCustomControlRenderer
         );
       })}
     </div>
+    <Slider name="Opacity" min={0} max={100} step={1} unit="%"
+      value={Math.round((layout.opacity?.[refs[0] ? opacityKey(refs[0]) : "media:background"] ?? 1) * 100)}
+      onValueChange={(value, meta) => write({ ...layout, opacity: { ...layout.opacity,
+        ...Object.fromEntries((refs.length ? refs.map(opacityKey) : ["media:background"]).map(key => [key, value / 100]))
+      } }, "Change opacity", gestureGroup(meta, "posta-opacity"))} />
     <div className={styles.inlinePicker} data-posta-color-picker="">
       <StyleGuideColorPicker
         defaultFormatMode="hex"

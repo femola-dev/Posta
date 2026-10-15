@@ -71,6 +71,7 @@ export function FontPicker({
       result.push({ kind: "note", label: "Needs Chrome or Edge to read installed fonts." });
     } else if (installed.status === "loading") {
       result.push({ kind: "note", label: "Reading installed fonts…" });
+      result.push({ kind: "note", label: "With many fonts, the first read takes a few seconds." });
     } else if (installed.status === "denied") {
       result.push({ kind: "note", label: "Permission was blocked. Allow fonts in Chrome's site settings." });
       result.push({ kind: "action", label: "Try again" });

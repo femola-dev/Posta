@@ -160,3 +160,34 @@ export function resizeFromEdge(rect: Rect, edge: FrameEdge, dx: number, dy: numb
   }
   return { height, width, x, y };
 }
+
+/** Stable back-to-front order, preserving old projects and appending new elements. */
+export function orderedElements(layout: SlideLayout): ElementRef[] {
+  const all: ElementRef[] = [
+    ...(layout.mediaFrames ?? []).map(({id}) => ({ element: "media" as const, id })),
+    ...layout.texts.map(({id}) => ({ element: "text" as const, id })),
+    ...(layout.vectors ?? []).map(({id}) => ({ element: "vector" as const, id })),
+    ...(layout.logos ?? []).map(({id}) => ({ element: "logo" as const, id })),
+  ];
+  const result: ElementRef[] = [];
+  for (const ref of [...(layout.order ?? []), ...all]) {
+    if (all.some(item => sameRef(item, ref)) && !result.some(item => sameRef(item, ref))) result.push(ref);
+  }
+  return result;
+}
+export function moveLayer(layout: SlideLayout, ref: ElementRef, direction: -1 | 1): SlideLayout {
+  const order = orderedElements(layout);
+  const index = order.findIndex(item => sameRef(item, ref));
+  const next = index + direction;
+  if (index < 0 || next < 0 || next >= order.length) return layout;
+  [order[index], order[next]] = [order[next]!, order[index]!];
+  return { ...layout, order };
+}
+export const opacityKey = (ref: ElementRef) => `${ref.element}:${ref.id}`;
+
+/** Shift resizing preserves the starting proportions, including portrait media. */
+export function proportionalSize(frame: Rect, dx: number, dy: number): Pick<Rect, "width" | "height"> {
+  const delta = Math.abs(dx / frame.width) >= Math.abs(dy / frame.height) ? dx / frame.width : dy / frame.height;
+  const scale = Math.max(16 / frame.width, 16 / frame.height, 1 + delta);
+  return { width: frame.width * scale, height: frame.height * scale };
+}

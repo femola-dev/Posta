@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
 
 import {
+  chooseFormat,
   commitField,
   field,
   insertVector,
@@ -49,13 +50,16 @@ test("Settings holds Canvas settings and one Export settings dropdown; the foote
   await expect(settings.locator("[data-toolcraft-controls-subsection]").first()).toBeHidden();
 });
 
-test("Export GIF saves every slide, in order, as one animated GIF", async ({ page }) => {
+test("Export GIF saves every selected slide, in order, as one animated GIF", async ({ page }) => {
   await openPosta(page);
+  await chooseFormat(page, "Carousel");
   await setGuides(page, false);
   await setSlideCount(page, 3);
   // Give slide 2 its own background so the frames differ.
   await selectSlide(page, 2);
   await commitField(page, selectionPanel(page), "Slide 2 background hex", "#FF0000");
+  await page.getByRole("button", {name:"Select slide 1",exact:true}).click();
+  await page.keyboard.press("ControlOrMeta+A");
   await chooseExportFormat(page, "GIF");
   await setChoice(page, "export.gif.width", "540 px");
   const downloading = page.waitForEvent("download");
@@ -102,7 +106,7 @@ test("Selection: Position grid, and Alignment against the slide or the group", a
   await selection.getByRole("button", { exact: true, name: "Align top edges" }).click();
   await expect(selection.getByRole("textbox", { exact: true, name: "Y" })).toHaveValue("0");
   await selection.getByRole("button", { exact: true, name: "Align vertical centers" }).click();
-  await expect(selection.getByRole("textbox", { exact: true, name: "Y" })).toHaveValue("585");
+  await expect(selection.getByRole("textbox", { exact: true, name: "Y" })).toHaveValue("870");
 
   // Several line up with each other.
   await insertVector(page, "Shapes", "Ellipse");

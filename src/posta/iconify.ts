@@ -206,3 +206,26 @@ export function matchesIconStyle(full: string, style: IconStyle): boolean {
   if (duotoneWords.test(name)) return false;
   return style === "fill" ? !lineWords.test(name) : !fillWords.test(name);
 }
+
+/** Browse a family before typing a search (Iconify collection endpoint). */
+export async function browseIconSet(prefix: string, limit: number, signal?: AbortSignal): Promise<IconSearch> {
+  const response = await iconifyFetch(`/collection?prefix=${encodeURIComponent(prefix)}&info=true`, signal);
+  if (!response.ok) throw new Error("Couldn't load this icon family.");
+  const body = await response.json();
+  const names: unknown[] = [...(body.uncategorized ?? []), ...Object.values(body.categories ?? {}).flat()];
+  const icons = [...new Set(names.filter((name): name is string => typeof name === "string"))].map(name => `${prefix}:${name}`);
+  const info = body.info ?? {};
+  return { icons: icons.slice(0, limit), more: icons.length > limit, sets: { [prefix]: {
+    name: info.name ?? prefix, license: info.license?.title ?? null, palette: info.palette === true,
+  } } };
+}
+
+const svgCache = new Map<string, Promise<string>>();
+export function cachedIconSvg(full: string): Promise<string> {
+  let promise = svgCache.get(full);
+  if (!promise) {
+    promise = fetchIconSvg(full).catch(error => { svgCache.delete(full); throw error; });
+    svgCache.set(full, promise);
+  }
+  return promise;
+}

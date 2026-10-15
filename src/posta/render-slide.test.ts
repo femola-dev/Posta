@@ -83,9 +83,9 @@ describe("slide deck", () => {
     sourceTarget: postaTargets.media,
   });
 
-  it("starts with one empty carousel slide on a black background", () => {
+  it("starts with one empty reel slide on a black background", () => {
     const deck = readDeck({});
-    expect(deck.format).toBe("carousel");
+    expect(deck.format).toBe("reel");
     expect(deck.background).toBe("#000000");
     expect(deck.slides).toHaveLength(1);
     expect(resolveSlides(deck, [])[0]).toMatchObject({ asset: null, background: "#000000", kind: null });

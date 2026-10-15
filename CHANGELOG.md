@@ -32,7 +32,7 @@ Releases before 2026-10-14 used patch numbers such as 1.2.1 for new features. Th
 2. Add it to `postaVersions` in `src/posta/versions.ts` (a string such as `"3"` or `"3.1"`, with a one-line summary).
 3. Add an entry below, newest first.
 4. Run `npm run version:archive` to freeze the build.
-5. Commit and push to `main`. GitHub keeps every frozen copy; Cloudflare Pages deploys only the latest app (`npm run build:deploy`, see "Deploying" in `AGENTS.md`).
+5. Commit and push to `main`. GitHub keeps every frozen copy; Cloudflare deploys only the latest app (`npm run build:deploy` + `npx wrangler deploy`, see "Deploying" in `AGENTS.md`).
 
 ## v4.6 — 2026-10-15
 

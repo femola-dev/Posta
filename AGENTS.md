@@ -25,11 +25,11 @@ Prefer reusing the runtime and UI kit where they fit. When they don't, change th
 
 ## Deploying
 
-GitHub holds every version: `public/builds/` (the frozen copies) is committed. Cloudflare Pages serves only the latest build:
+GitHub holds every version: `public/builds/` (the frozen copies) is committed. Cloudflare serves only the latest build, as a Worker with static assets (`wrangler.jsonc`: `./dist`, single-page app):
 
-- Cloudflare Pages project connected to `femola-dev/Posta`, production branch `main`.
-- Build command `npm run build:deploy`, build output directory `dist`, environment variable `NODE_VERSION=22`.
-- Every push to `main` deploys the latest version. Without the Git connection: `npm run build:deploy && npx wrangler pages deploy dist --project-name posta`.
+- Cloudflare Workers project `posta` connected to `femola-dev/Posta`, branch `main`.
+- Build command `npm run build:deploy`; deploy command `npx wrangler deploy`. Node comes from `.node-version` (22).
+- Every push to `main` deploys the latest version. From this Mac instead: `npm run build:deploy && npx wrangler deploy`.
 
 `VITE_POSTA_DEPLOY=1` (set by `build:deploy`) is the only difference from a local build: frozen copies aren't shipped, so the version menu doesn't link to them and old `/builds/…` URLs open the current app. Saved work lives in each visitor's browser, so the deployed site starts empty on a new device.
 

@@ -8,5 +8,14 @@
     "directory": "./dist",
     // Posta is a single-page app: unknown paths serve index.html.
     "not_found_handling": "single-page-application"
+  },
+  // Matches Settings > Observability in the dashboard; without it the next
+  // deploy from GitHub would switch the logs back off.
+  "observability": {
+    "logs": {
+      "enabled": true,
+      "invocation_logs": true,
+      "persist": true
+    }
   }
 }

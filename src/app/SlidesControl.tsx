@@ -16,6 +16,7 @@ import {
 } from "../posta/slide-model";
 import { readEditorContext } from "./editor-context";
 import { gestureGroup, writeDeck, writeSelection } from "./layout-commands";
+import { fitWholeDeckNext } from "./canvas-fit";
 import { NumberField } from "./MovementControl";
 import styles from "./PanelControls.module.css";
 
@@ -33,6 +34,7 @@ export function SlidesControl({ dispatch, state }: ToolcraftCustomControlRendere
       dispatch({ label: "Change format", mode: state.canvas.mode, size: { height, unit: "px", width }, type: "canvas.applySettings" });
     }
     if (deck.format !== format) writeDeck(dispatch, { ...deck, format }, { label: "Change format" });
+    fitWholeDeckNext();
     dispatch({ type: "canvas.center" });
   };
 
@@ -40,6 +42,7 @@ export function SlidesControl({ dispatch, state }: ToolcraftCustomControlRendere
     const next = setSlideCount(deck, count);
     if (next === deck) return;
     writeDeck(dispatch, next, { label: "Change slide count" });
+    fitWholeDeckNext();
     dispatch({ type: "canvas.center" });
     // Keep the selection on a slide that still exists.
     if (slide && !next.slides.some((item) => item.id === slide.id)) {
@@ -64,42 +67,45 @@ export function SlidesControl({ dispatch, state }: ToolcraftCustomControlRendere
           : `${size.width} × ${size.height} px (custom size). Pick a format to reset it.`}
       </p>
 
-      <div className={styles.field}>
-        <span className={styles.label}>Number of slides</span>
-        <div className={styles.stepper}>
-          <Button
-            aria-label="Fewer slides"
-            disabled={slides.length <= 1}
-            onClick={() => setCount(slides.length - 1)}
-            size="icon"
-            type="button"
-            variant="outline"
-          >
-            <Minus />
-          </Button>
-          <NumberField ariaLabel="Number of slides" onCommit={setCount} value={slides.length} />
-          <Button
-            aria-label="More slides"
-            disabled={slides.length >= maxSlides}
-            onClick={() => setCount(slides.length + 1)}
-            size="icon"
-            type="button"
-            variant="outline"
-          >
-            <Plus />
-          </Button>
+      {/* Slide count and the default background share one row. */}
+      <div className={styles.slidesRow}>
+        <div className={styles.field}>
+          <span className={`${styles.label} ${styles.nowrap}`}>Number of slides</span>
+          <div className={styles.stepper}>
+            <Button
+              aria-label="Fewer slides"
+              disabled={slides.length <= 1}
+              onClick={() => setCount(slides.length - 1)}
+              size="icon"
+              type="button"
+              variant="outline"
+            >
+              <Minus />
+            </Button>
+            <NumberField ariaLabel="Number of slides" onCommit={setCount} value={slides.length} />
+            <Button
+              aria-label="More slides"
+              disabled={slides.length >= maxSlides}
+              onClick={() => setCount(slides.length + 1)}
+              size="icon"
+              type="button"
+              variant="outline"
+            >
+              <Plus />
+            </Button>
+          </div>
         </div>
-      </div>
 
-      <Color
-        hex={deck.background}
-        name="Background"
-        showLabel
-        onValueChange={(value, meta) => {
-          const background = readHexColor(value.hex);
-          if (background) writeDeck(dispatch, { ...deck, background }, { historyGroup: gestureGroup(meta, "posta-deck-background"), label: "Change background" });
-        }}
-      />
+        <Color
+          hex={deck.background}
+          name="Background"
+          showLabel
+          onValueChange={(value, meta) => {
+            const background = readHexColor(value.hex);
+            if (background) writeDeck(dispatch, { ...deck, background }, { historyGroup: gestureGroup(meta, "posta-deck-background"), label: "Change background" });
+          }}
+        />
+      </div>
     </div>
   );
 }

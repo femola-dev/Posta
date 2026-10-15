@@ -12,7 +12,11 @@ export const fixtures = {
   clip: join(process.cwd(), "e2e/fixtures/posta-clip-h264.mp4"),
   clipHevc: join(process.cwd(), "e2e/fixtures/posta-clip-hevc.mov"),
   clipRotated: join(process.cwd(), "e2e/fixtures/posta-clip-rotated.mp4"),
+  // Fragmented MP4 (moof boxes), like most downloads and screen recordings.
+  clipFragmented: join(process.cwd(), "e2e/fixtures/posta-clip-fragmented.mp4"),
   logo: join(process.cwd(), "e2e/fixtures/posta-logo.svg"),
+  logo2: join(process.cwd(), "e2e/fixtures/posta-logo-2.svg"),
+  customSvg: join(process.cwd(), "e2e/fixtures/custom-shape.svg"),
   photo: join(process.cwd(), "e2e/fixtures/posta-photo.png"),
 } as const;
 
@@ -25,6 +29,9 @@ export async function openPosta(page: Page): Promise<void> {
   await page.locator(postaCanvas).waitFor({ state: "attached" });
   const pause = page.getByRole("button", { name: "Pause playback", exact: true });
   if (await pause.isVisible()) await pause.click();
+  // Saved defaults ("Save State as Default") may start sections collapsed.
+  const collapsed = page.locator("[data-toolcraft-controls-panel-shell]").getByRole("button", { name: /^Expand .+ section$/u });
+  while (await collapsed.count()) await collapsed.first().click();
   // Fit the whole 1080x1350 slide inside the viewport.
   for (let i = 0; i < 6; i += 1) {
     await page.getByRole("button", { name: "Zoom out", exact: true }).click();
@@ -41,11 +48,12 @@ export const slideEditor = (page: Page, number: number): Locator => page.locator
 /** Clicks an empty corner of slide `number` to select it (or its media). */
 export async function selectSlide(page: Page, number: number): Promise<void> {
   // Zoom out until the slide is clear of the controls panel on the right.
+  // (Slide-count changes already fit the row; Center canvas would frame the
+  // currently selected slide instead.)
   const viewport = page.viewportSize()!;
   let box = await slideEditor(page, number).boundingBox();
   for (let i = 0; i < 8 && box && box.x + box.width > viewport.width - 380; i += 1) {
     await page.getByRole("button", { name: "Zoom out", exact: true }).click();
-    await page.getByRole("button", { name: "Center canvas", exact: true }).click();
     box = await slideEditor(page, number).boundingBox();
   }
   if (!box || box.x < 0) throw new Error(`Slide ${number} is not on screen.`);
@@ -61,7 +69,8 @@ export async function uploadSlide(page: Page, number: number, path: string): Pro
   if ((await page.locator("[data-posta-slide]").count()) < number) await setSlideCount(page, number);
   await selectSlide(page, number);
   await page.locator("input[data-posta-media-input]").setInputFiles(path);
-  await expect(mediaPanel(page)).toContainText(path.split("/").pop()!);
+  // Videos are opened and decoded once before they are added.
+  await expect(mediaPanel(page)).toContainText(path.split("/").pop()!, { timeout: 15_000 });
   await page.getByRole("button", { name: "Close media library" }).click();
 }
 
@@ -75,6 +84,63 @@ export const selectionPanel = (page: Page): Locator =>
 /** Insert > Text: adds a text box to the selected slide and starts typing. */
 export async function addText(page: Page): Promise<void> {
   await insertPanel(page).getByRole("button", { exact: true, name: "Add text" }).click();
+}
+
+/** Insert > Shapes or Icons: opens the popover and inserts one (e.g. "Rectangle", "Heart"). */
+export async function insertVector(page: Page, group: "Shapes" | "Icons", label: string): Promise<void> {
+  await insertPanel(page).getByRole("button", { exact: true, name: group }).click();
+  await page.getByRole("button", { exact: true, name: `Insert ${label}` }).click();
+}
+
+/** Insert > Brand: opens the logo and fonts popover. */
+export async function openBrand(page: Page): Promise<Locator> {
+  await insertPanel(page).getByRole("button", { exact: true, name: "Brand: logo and fonts" }).click();
+  const brand = page.locator("[data-posta-brand]");
+  await expect(brand).toBeVisible();
+  return brand;
+}
+
+/** Uploads logo files through Brand's file input. */
+export async function uploadLogo(page: Page, path: string | string[]): Promise<void> {
+  await page.locator("input[data-posta-logo-input]").setInputFiles(path);
+}
+
+/** Insert > Brand: clicks a logo file's tile, adding it to the selected slide. */
+export async function addLogo(page: Page, fileName = "posta-logo.svg"): Promise<void> {
+  const brand = await openBrand(page);
+  await brand.getByRole("button", { name: new RegExp(`^Add ${fileName.replace(".", "\\.")}`, "u") }).click();
+  await page.keyboard.press("Escape");
+}
+
+/**
+ * Stands in for the Iconify API (no network in tests): searches return
+ * Material Design hearts, and every icon is a currentColor square.
+ */
+export async function mockIconify(page: Page): Promise<string[]> {
+  const requests: string[] = [];
+  await page.route(/^https:\/\/api\.(iconify\.design|simplesvg\.com|unisvg\.com)\//u, async (route) => {
+    const url = new URL(route.request().url());
+    requests.push(url.pathname + url.search);
+    if (url.pathname === "/search") {
+      await route.fulfill({
+        contentType: "application/json",
+        headers: { "access-control-allow-origin": "*" },
+        json: {
+          collections: { mdi: { license: { title: "Apache 2.0" }, name: "Material Design Icons", palette: false } },
+          icons: ["mdi:heart", "mdi:heart-outline", "mdi:heart-pulse"],
+          limit: 64,
+          total: 3,
+        },
+      });
+      return;
+    }
+    await route.fulfill({
+      body: '<svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24"><path fill="currentColor" d="M2 2h20v20H2z"/></svg>',
+      contentType: "image/svg+xml",
+      headers: { "access-control-allow-origin": "*" },
+    });
+  });
+  return requests;
 }
 
 export async function openMediaLibrary(page: Page): Promise<void> {

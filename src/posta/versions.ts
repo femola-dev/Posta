@@ -54,6 +54,46 @@ export const postaVersions: readonly PostaVersion[] = [
     summary: "A context-sensitive panel: Slides, Insert, Selection and Brand, one Position & size and one Color block, and slides that fit the screen.",
     version: "3",
   },
+  {
+    date: "2026-10-14",
+    summary: "Toolcraft's color picker in Selection, Brand inside Insert, separate Shapes and Icons, glass Insert buttons, and Selection that opens for what you add.",
+    version: "3.1",
+  },
+  {
+    date: "2026-10-14",
+    summary: "Shift-click multi-select, Center canvas on your slide, many drag-and-drop brand logos, custom SVG shapes, and Iconify icon search.",
+    version: "4",
+  },
+  {
+    date: "2026-10-14",
+    summary: "Position and Alignment in Selection, one Settings section with GIF settings, Export GIF of every slide, and slides on the pixel grid.",
+    version: "4.1",
+  },
+  {
+    date: "2026-10-14",
+    summary: "One Export settings dropdown (Image, Video or GIF) under Canvas settings.",
+    version: "4.2",
+  },
+  {
+    date: "2026-10-14",
+    summary: "Text boxes resize from any edge and hug their text on double-click; icons in Fill, Line and Duotone, in categories.",
+    version: "4.3",
+  },
+  {
+    date: "2026-10-14",
+    summary: "Videos play again: fragmented MP4, WebM and MKV decode through Mediabunny, with clear reasons instead of black frames.",
+    version: "4.4",
+  },
+  {
+    date: "2026-10-14",
+    summary: "Stock and camera footage (H.264 10-bit, 4:2:2, 4:4:4) decodes in software, with a software fallback for any video the hardware decoder can't run.",
+    version: "4.5",
+  },
+  {
+    date: "2026-10-15",
+    summary: "Toolcraft's color picker shown inline in Selection, with an eyedropper that samples any color on screen.",
+    version: "4.6",
+  },
 ];
 
 export const latestPostaVersion = postaVersions[postaVersions.length - 1]!.version;

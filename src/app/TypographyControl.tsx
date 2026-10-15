@@ -1,7 +1,7 @@
 // Text inspector: shown in Selection when a text box is selected. Font,
 // weight, size, line height, letter spacing and alignment. Color lives in the
-// shared Color block (ColorControl.tsx); font files live in Brand
-// (FontsControl.tsx). `addTextBox` is shared with Insert > Text and font
+// shared Color block (ColorControl.tsx); font files live in Insert > Brand
+// (BrandKit.tsx). `addTextBox` is shared with Insert > Text and font
 // uploads.
 
 import {
@@ -37,6 +37,7 @@ import { describeFontWeight } from "../posta/font-files";
 import { getFontCatalog, useFontCatalog, type FontFamilyEntry } from "../posta/font-library";
 import { getInstalledFonts, inspectInstalledFamily, useInstalledFonts, type InstalledFontsState } from "../posta/installed-fonts";
 import { FontPicker, type FontChoice } from "./FontPicker";
+import { selectionRefs } from "../posta/elements";
 import {
   createTextBox,
   defaultTextStyle,
@@ -159,14 +160,17 @@ export function addTextBox(dispatch: React.Dispatch<ToolcraftCommand>, state: To
   setEditingTextId(next.id);
 }
 
-/** Applies a font to the selected text box (font uploads use it too). */
+/** Applies a font to the selected text boxes (font uploads use it too). */
 export function applyFontToSelection(dispatch: React.Dispatch<ToolcraftCommand>, state: ToolcraftState, family: string): boolean {
   const { layout, layoutValue, selection, slide } = readEditorContext(state);
-  const box = selection?.element === "text" ? layout.texts.find((item) => item.id === selection.id) : undefined;
-  if (!slide || !box) return false;
+  const textIds = selectionRefs(selection).filter((ref) => ref.element === "text").map((ref) => ref.id);
+  const boxes = layout.texts.filter((item) => textIds.includes(item.id));
+  if (!slide || boxes.length === 0) return false;
   const patch = { family, fontFace: null, fontSource: "uploaded" as const };
-  lastStyle = styleOf({ ...box, ...patch });
-  writeSlideLayout(dispatch, layoutValue, slide.id, updateTextBox(layout, box.id, patch), { label: "Change font" });
+  lastStyle = styleOf({ ...boxes[0]!, ...patch });
+  let next = layout;
+  for (const item of boxes) next = updateTextBox(next, item.id, patch);
+  writeSlideLayout(dispatch, layoutValue, slide.id, next, { label: "Change font" });
   return true;
 }
 
@@ -235,7 +239,11 @@ export function TypographyControl({ dispatch, state }: ToolcraftCustomControlRen
   const installed = useInstalledFonts();
   const { layout, layoutValue, selection, slide } = readEditorContext(state);
   const slideId = slide?.id ?? null;
-  const box = selection?.element === "text" ? (layout.texts.find((item) => item.id === selection.id) ?? null) : null;
+  // Every selected text box (one, or several from a shift-click selection);
+  // the controls show the first and change them all.
+  const textIds = selectionRefs(selection).filter((ref) => ref.element === "text").map((ref) => ref.id);
+  const boxes = layout.texts.filter((item) => textIds.includes(item.id));
+  const box = boxes[0] ?? null;
 
   // Read the real weights of the selected box's installed family.
   const inspectFamily = box?.fontSource === "installed" && installed.status === "ready" ? box.family : null;
@@ -246,9 +254,10 @@ export function TypographyControl({ dispatch, state }: ToolcraftCustomControlRen
   if (!box || !slideId) return null;
 
   const applyStyle = (patch: Partial<TextStyle>, label: string) => {
-    const next = { ...box, ...patch };
-    lastStyle = styleOf(next);
-    writeSlideLayout(dispatch, layoutValue, slideId, updateTextBox(layout, box.id, patch), { label });
+    lastStyle = styleOf({ ...box, ...patch });
+    let next = layout;
+    for (const item of boxes) next = updateTextBox(next, item.id, patch);
+    writeSlideLayout(dispatch, layoutValue, slideId, next, { label });
   };
 
   const boxFont: FontChoice = { family: box.family, source: box.fontSource };
@@ -262,7 +271,7 @@ export function TypographyControl({ dispatch, state }: ToolcraftCustomControlRen
 
   return (
     <div className={`${styles.stack} ${styles.group}`} data-posta-typography="text">
-      <span className={styles.groupTitle}>Text</span>
+      <span className={styles.groupTitle}>{boxes.length > 1 ? `Text · ${boxes.length} boxes` : "Text"}</span>
       <FontPicker
         onPick={(choice) => {
           if (choice.source === "installed" && choice.family) void inspectInstalledFamily(choice.family);
@@ -348,7 +357,7 @@ export function TypographyControl({ dispatch, state }: ToolcraftCustomControlRen
         <p className={styles.hint}>
           {box.fontSource === "installed"
             ? `This box uses "${box.family}", which isn't installed on this Mac. Pick another font.`
-            : `This box uses "${box.family}", which isn't uploaded. Upload it in Brand, or pick another font.`}
+            : `This box uses "${box.family}", which isn't uploaded. Upload it in Insert > Brand, or pick another font.`}
         </p>
       ) : null}
     </div>

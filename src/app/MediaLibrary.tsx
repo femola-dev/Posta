@@ -14,16 +14,18 @@ import { useToolcraftStore } from "@/toolcraft/runtime/react/app-shell/toolcraft
 import type { ToolcraftControlSchema } from "@/toolcraft/runtime/schema/types";
 import { Button } from "@/toolcraft/ui";
 
+import { ClipDecoder } from "../posta/clip-decoder";
 import { initialMediaFrame, type MediaItem } from "../posta/media-frame";
 import { getPresentationUrl } from "../posta/media-resources";
 import { readSlideLayout, withSlideLayout } from "../posta/layout";
 import { getMediaKind, postaTargets, readDeck, type MediaAsset, type MediaKind } from "../posta/slide-model";
 import { readEditorContext } from "./editor-context";
 import { writeDeck, writeSelection, writeSlideLayout } from "./layout-commands";
+import { markSelectionIntent } from "./selection-intent";
 import styles from "./PanelControls.module.css";
 import libraryStyles from "./MediaLibrary.module.css";
 
-const accept = ".jpg,.jpeg,.png,.webp,.mp4,.m4v,.mov,image/jpeg,image/png,image/webp,video/mp4,video/quicktime";
+const accept = ".jpg,.jpeg,.png,.webp,.mp4,.m4v,.mov,.webm,.mkv,image/jpeg,image/png,image/webp,video/mp4,video/quicktime,video/webm,video/x-matroska";
 const mediaUploadControl = {
   accept, applicability: { mode: "always" }, assetKind: "file", defaultValue: [],
   label: "Slide media", multiple: true, target: postaTargets.media, type: "fileDrop",
@@ -67,27 +69,41 @@ export function slideMediaAssets(mediaAssets: readonly MediaAsset[]): MediaAsset
   return mediaAssets.filter((asset) => asset.sourceTarget === postaTargets.media && asset.lifecycle !== "unavailable");
 }
 
+const videoFile = /\.(mp4|m4v|mov|webm|mkv)$/iu;
+export const isVideoFile = (file: File) => file.type.startsWith("video/") || videoFile.test(file.name);
+
+// The browser keeps uploads in its own storage and reads them whole when
+// saving; past about 2 GB Chrome can't, so larger files are refused up front.
+const maxMediaBytes = 1024 ** 3;
+
+/**
+ * The size to frame an upload at. Videos are opened with the same decoder
+ * preview and export use, so a file that can't play is refused here with the
+ * reason instead of becoming a black frame.
+ */
 async function dimensions(file: File): Promise<{ width: number; height: number }> {
+  if (file.size > maxMediaBytes) {
+    const gb = (file.size / 1024 ** 3).toFixed(1);
+    throw new Error(`"${file.name}" is ${gb} GB; Posta takes files up to 1 GB. Trim it or export it smaller (QuickTime: File > Export As > 1080p) and upload it again.`);
+  }
+  if (isVideoFile(file)) {
+    const clip = await ClipDecoder.open(file).catch((error: unknown) => {
+      throw new Error(`"${file.name}": ${error instanceof Error ? error.message : String(error)}`);
+    });
+    try {
+      // Show the first frame now, so a broken file fails here, not on the slide.
+      await clip.seek(0);
+      return { width: clip.info.width, height: clip.info.height };
+    } finally {
+      clip.close();
+    }
+  }
   const url = URL.createObjectURL(file);
   try {
-    if (!file.type.startsWith("video/") && !/\.(mp4|m4v|mov)$/iu.test(file.name)) {
-      const image = new Image(); image.src = url; await image.decode();
-      return { width: image.naturalWidth, height: image.naturalHeight };
-    }
-    return await new Promise((resolve, reject) => {
-      const video = document.createElement("video");
-      const timer = window.setTimeout(() => finish(new Error("Video metadata took too long to load.")), 15000);
-      const finish = (error?: Error) => {
-        clearTimeout(timer);
-        const size = { width: video.videoWidth, height: video.videoHeight };
-        video.onloadedmetadata = null; video.onerror = null; video.removeAttribute("src"); video.load();
-        if (error || !size.width || !size.height) reject(error ?? new Error("This video has no readable dimensions."));
-        else resolve(size);
-      };
-      video.onloadedmetadata = () => finish();
-      video.onerror = () => finish(new Error("This video could not be opened."));
-      video.preload = "metadata"; video.src = url;
-    });
+    const image = new Image(); image.src = url; await image.decode();
+    return { width: image.naturalWidth, height: image.naturalHeight };
+  } catch {
+    throw new Error(`"${file.name}" could not be opened as an image.`);
   } finally { URL.revokeObjectURL(url); }
 }
 
@@ -149,9 +165,10 @@ export function MediaLibraryHost() {
       for (const file of replacing ? files.slice(0, 1) : files) {
         const source = await dimensions(file);
         const result = await coordinator.importBatch({ files: [file], origin: "panel", target: postaTargets.media }, mediaUploadControl);
+        if (result.kind === "rejected") throw new Error(`Could not upload ${file.name}: ${result.feedback.message}`);
         if (result.kind !== "committed" || !result.assetIds[0]) throw new Error(`Could not upload ${file.name}.`);
         const assetId = result.assetIds[0];
-        const kind: MediaKind = file.type.startsWith("video/") || /\.(mp4|m4v|mov)$/iu.test(file.name) ? "video" : "image";
+        const kind: MediaKind = isVideoFile(file) ? "video" : "image";
         if (replacing) changeReferences(replacing, assetId, kind);
         else {
           const current = store.getState();
@@ -162,6 +179,8 @@ export function MediaLibraryHost() {
           const stagger = ((currentLayout.mediaFrames?.length ?? 0) % 5) * 24;
           const item: MediaItem = { ...frame, x: frame.x + stagger, y: frame.y + stagger, id, assetId, fit: "fit", zoom: 100, clipStart: 0 };
           writeSlideLayout(dispatch, current.values[postaTargets.layout], targetSlide, { ...currentLayout, mediaFrames: [...(currentLayout.mediaFrames ?? []), item] }, { label: "Add media frame" });
+          // The upload the user started is done: open Selection for it.
+          markSelectionIntent();
           writeSelection(dispatch, { element: "media", id, slideId: targetSlide });
         }
       }

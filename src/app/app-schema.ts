@@ -8,7 +8,7 @@ import {
 
 import appDefaults from "./app-defaults.json" with { type: "json" };
 import { appIdentity } from "./app-identity";
-import { insertSection, logoSection, selectionSection, slidesSection } from "./posta-controls";
+import { gifActionSection, gifSettingsSection, insertSection, selectionSection, slidesSection } from "./posta-controls";
 
 export const appSchema = defineToolcraft({
   defaults: appDefaults,
@@ -25,11 +25,11 @@ export const appSchema = defineToolcraft({
     identity: appIdentity,
     // Keep existing text colors and legacy logo placement in saved workspaces
     // and settings files even though their old panel controls are gone.
-    persistence: { additionalValueTargets: ["colors.light", "colors.dark", "colors.accent", "logo.anchor"] },
-    settingsTransfer: { additionalValueTargets: ["colors.light", "colors.dark", "colors.accent", "logo.anchor"] },
+    persistence: { additionalValueTargets: ["colors.light", "colors.dark", "colors.accent", "logo.anchor", "logo.width"] },
+    settingsTransfer: { additionalValueTargets: ["colors.light", "colors.dark", "colors.accent", "logo.anchor", "logo.width"] },
     panels: {
       controls: {
-        sections: [slidesSection, insertSection, selectionSection, logoSection],
+        sections: [slidesSection, insertSection, selectionSection, gifSettingsSection, gifActionSection],
         // The version shows in the top-left version menu (VersionMenu.tsx).
         title: "Posta",
       },

@@ -1,5 +1,7 @@
 // The version dropdown pinned to the top-left corner of the app. It shows the
-// running build and opens any frozen release (or the latest build).
+// running build and opens any frozen release (or the latest build). The
+// deployed site (npm run build:deploy) ships only the latest build, so there
+// the list is a read-only release history.
 
 import { Check, ChevronDown } from "lucide-react";
 
@@ -18,6 +20,9 @@ import { openPostaBuild } from "../posta/build-navigation";
 import { compareVersions, latestPostaVersion, postaVersions, readRunningBuild } from "../posta/versions";
 import styles from "./VersionMenu.module.css";
 
+// Set by `npm run build:deploy`: the frozen copies (public/builds) are left out.
+const frozenBuildsShipped = import.meta.env.VITE_POSTA_DEPLOY !== "1";
+
 export function VersionMenu() {
   const running = readRunningBuild(import.meta.env.BASE_URL);
   const runningVersion = running === "latest" ? latestPostaVersion : running;
@@ -35,7 +40,7 @@ export function VersionMenu() {
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className={styles.menu}>
         <DropdownMenuGroup>
-        <DropdownMenuLabel>Versions</DropdownMenuLabel>
+        <DropdownMenuLabel>{frozenBuildsShipped ? "Versions" : "Release history"}</DropdownMenuLabel>
         {running === "latest" ? null : (
           <>
             <DropdownMenuItem onClick={() => openPostaBuild("latest")}>
@@ -54,7 +59,7 @@ export function VersionMenu() {
           return (
             <DropdownMenuItem
               data-posta-version={entry.version}
-              disabled={isRunning}
+              disabled={isRunning || !frozenBuildsShipped}
               key={entry.version}
               onClick={() => openPostaBuild(entry.version)}
             >

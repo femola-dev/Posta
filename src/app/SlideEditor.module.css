@@ -59,3 +59,34 @@
   overflow-wrap: anywhere;
   white-space: pre-wrap;
 }
+
+/* A multi-selection: a dashed box around the whole group. */
+.groupBox {
+  outline: calc(1px * var(--posta-ui, 1)) dashed #4c9dff;
+  pointer-events: none;
+  position: absolute;
+}
+
+
+/* Text box edge zones: a resize cursor on each side and corner, about 8px
+   wide on screen at any zoom, straddling the box's outline. */
+.edge {
+  --zone: calc(8px * var(--posta-ui, 1));
+  position: absolute;
+  z-index: 1;
+}
+
+.edge[data-edge="n"], .edge[data-edge="s"] { cursor: ns-resize; height: var(--zone); left: var(--zone); right: var(--zone); }
+.edge[data-edge="e"], .edge[data-edge="w"] { bottom: var(--zone); cursor: ew-resize; top: var(--zone); width: var(--zone); }
+.edge[data-edge="n"] { top: calc(var(--zone) / -2); }
+.edge[data-edge="s"] { bottom: calc(var(--zone) / -2); }
+.edge[data-edge="e"] { right: calc(var(--zone) / -2); }
+.edge[data-edge="w"] { left: calc(var(--zone) / -2); }
+.edge[data-edge="ne"], .edge[data-edge="nw"], .edge[data-edge="se"], .edge[data-edge="sw"] { height: var(--zone); width: var(--zone); }
+.edge[data-edge="ne"] { cursor: nesw-resize; right: calc(var(--zone) / -2); top: calc(var(--zone) / -2); }
+.edge[data-edge="sw"] { bottom: calc(var(--zone) / -2); cursor: nesw-resize; left: calc(var(--zone) / -2); }
+.edge[data-edge="nw"] { cursor: nwse-resize; left: calc(var(--zone) / -2); top: calc(var(--zone) / -2); }
+.edge[data-edge="se"] { bottom: calc(var(--zone) / -2); cursor: nwse-resize; right: calc(var(--zone) / -2); }
+
+/* The visible corner handle stays on top of the corner zone. */
+.handle { z-index: 2; }

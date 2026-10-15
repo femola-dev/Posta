@@ -32,6 +32,60 @@ Releases before 2026-10-14 used patch numbers such as 1.2.1 for new features. Th
 2. Add it to `postaVersions` in `src/posta/versions.ts` (a string such as `"3"` or `"3.1"`, with a one-line summary).
 3. Add an entry below, newest first.
 4. Run `npm run version:archive` to freeze the build.
+5. Commit and push to `main`. GitHub keeps every frozen copy; Cloudflare Pages deploys only the latest app (`npm run build:deploy`, see "Deploying" in `AGENTS.md`).
+
+## v4.6 — 2026-10-15
+
+- **The color picker, right in Selection.** The Color/Tint block now shows Toolcraft's color picker itself instead of a swatch and hex code: a color area, a hue bar and a HEX field (switchable to RGB or HSL), under the Light/Dark/Accent brand swatches. It works for one element or a whole multi-selection.
+- **Eyedropper.** A pipette button in the Color header samples any color on screen (Chrome and Edge; Escape cancels) and applies it to what's selected.
+- Fix: typing a hex code into the picker and pressing Enter now applies it (it used to be ignored).
+
+## v4.5 — 2026-10-14
+
+- **Stock and camera footage plays.** H.264 video in High 10, 4:2:2 or 4:4:4 profiles (common in stock footage, such as Vecteezy's 2560×1440 10-bit 4:2:2 clips) now decodes in software. On a Mac, Chrome picked the hardware decoder for these files, which can't handle them, and failed with "Unsupported configuration". If any other file's decoder fails the same way, Posta now switches it to software decoding and carries on.
+
+## v4.4 — 2026-10-14
+
+- **Videos play again.** Video decoding now uses Mediabunny (already used for MP4 export) instead of Posta's own MP4 reader. Fragmented MP4s (most downloaded videos and screen recordings) used to load as a black frame and never play; they now show and play, as do WebM and MKV. Videos are read from the file a piece at a time instead of loaded whole.
+- **Clear reasons instead of black frames.** Uploading a video first checks that this browser can decode it; if not, the media library says why (for example an unsupported codec) and suggests re-exporting as H.264 MP4. A video that fails to play later says so under Selection. Files over 1 GB are refused with a message, since the browser can't store them.
+
+## v4.3 — 2026-10-14
+
+- **Text boxes hug their text.** Hover a text box's edge or corner for a resize cursor; drag it to resize from that side (the opposite side stays put), or double-click it to fit the box to its text: sides and corners make it hug the text, top and bottom fit the height to the wrapped lines.
+- **Icon styles.** Insert > Icons has a Fill / Line / Duotone switch. It changes every icon shown, and searches only that style.
+- **Icons in categories.** Icons opens on 50 icons in ten clusters (Popular, Social, Arrows, Shapes, Business, Communication, Media, Nature & weather, Food & drink, Travel & places). Pick a category to see all of it, or search Iconify for more; search results are grouped by icon set.
+- Fixes: text boxes, shapes and icons now show the move cursor (a global cursor reset hid it), and their corner handles the resize cursor.
+
+## v4.2 — 2026-10-14
+
+- **One Export settings dropdown.** Settings now holds Canvas settings and **Export settings**: pick Image, Video or GIF from the dropdown to see that format's options (format and resolution, or seconds per slide, width and loop). Export PNG, Export GIF and Export MP4 all stay in the footer.
+
+## v4.1 — 2026-10-14
+
+- **Position and Alignment.** In Selection, the nine-spot grid is now called **Position** (it places the element inside the safe margins). A new **Alignment** row lines one element up with the slide's left, center or right and top, middle or bottom, or a multi-selection with each other (like Figma's align buttons).
+- **One Settings section.** Settings, Image Export and Video Export are one **Settings** section with subheadings: Canvas settings, Image settings, Video settings and the new GIF settings. One header collapses and resets them all.
+- **Export GIF.** A new footer button saves every slide on the canvas, in order, as one animated GIF (video slides use their clip-start frame). GIF settings set the seconds per slide, the width (1080, 720 or 540 px) and whether it loops. The footer now reads Export PNG and Export GIF, then Export MP4.
+- **Slides sit on the pixel grid.** The grid is now measured from slide 1's top-left corner at its true 16px scale at every zoom (it used to keep a minimum cell size and drift away from the slides), and slides are spaced 104px apart so every slide starts on a grid line.
+
+## v4 — 2026-10-14
+
+Major: Iconify icons, and logos as placed elements.
+
+
+- **Multi-select.** Shift-click elements on a slide (text, shapes, icons, media frames, logos) to select several; shift-click again to take one out. Drag any of them to move the group, nudge with the arrow keys, or press Delete to remove them all. Selection edits them together: Position & size works on the group's box (W/H scale it), Text styles every selected text box, Media sets Fit/Zoom/Clip start on every frame, and Color recolors or tints everything selected.
+- **Center canvas frames your slide.** With several slides, the toolbar's Center canvas fits and centers the slide you're working on. Changing the format or slide count still fits the whole row.
+- **Many brand logos.** Insert > Brand holds any number of logo files. Drag one onto any slide (or click it to add it to the selected slide); a slide can hold several, each moved, resized and tinted on its own. Removing a logo file removes it from every slide. The "Logo on this slide" switch is gone; a logo is on a slide when you've put it there. Logos from earlier versions are converted in place.
+- **Custom SVG.** Insert > Shapes has a Custom SVG button: upload an SVG file and it becomes a shape in its own proportions. Its own colors are kept; parts drawn in currentColor follow the color picker. Scripts and links in the file are stripped.
+- **Iconify icons.** Insert > Icons searches more than 200,000 open-source icons from Iconify, across all sets or one (Material Design, Lucide, Tabler, Phosphor, Font Awesome, Simple Icons brands, Twemoji…), with suggestions before you type. Hover shows each icon's set and license. An inserted icon's SVG is saved with the project, so it renders and exports offline.
+
+## v3.1 — 2026-10-14
+
+- **Toolcraft's color picker in Selection.** The Color/Tint block now uses Toolcraft's own color control (the same one as Background), replacing the outside `react-colorful` picker. Brand swatches and Remove tint stay.
+- **Brand moves into Insert.** The Brand section is gone; Insert's Logo button is now **Brand**, a popover with the logo (upload, replace, remove, show on the selected slide) and the brand font files.
+- **Separate Shapes and Icons.** Insert is one row: Text, Media, Shapes, Icons, Brand. Shapes and Icons each open their own popover beside the panel, and Icons offers twelve icons.
+- **Glass Insert buttons.** The Insert row and its popovers use Toolcraft's buttons and the panel's frosted-glass surface.
+- **Selection opens for what you add.** Inserting something (or selecting it on the canvas) expands a collapsed Selection section and scrolls to it.
+- **Slides row.** A narrower slide-count stepper with the Background color beside it.
 
 ## v3 — 2026-10-14
 

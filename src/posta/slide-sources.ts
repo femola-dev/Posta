@@ -43,6 +43,23 @@ export async function resolveLogo(
   return imageDrawable(await loadImage(requireUrl(asset, "Logo")));
 }
 
+/** Every logo file the slide's placed logos use, by asset id. */
+export async function resolveLogos(
+  mediaAssets: readonly PostaMediaAsset[],
+  layout: SlideLayout,
+): Promise<ReadonlyMap<string, DrawableSource>> {
+  const ids = [...new Set((layout.logos ?? []).map((item) => item.assetId))];
+  const entries = await Promise.all(ids.map(async (id) => {
+    const asset = mediaAssets.find((item) => item.id === id && item.lifecycle !== "unavailable");
+    // A placed logo whose file was removed is skipped, like in the editor.
+    if (!asset) return null;
+    const source = imageDrawable(await loadImage(requireUrl(asset, "Logo")));
+    if (!source) throw new Error(`Logo "${asset.fileName}" could not be decoded.`);
+    return [id, source] as const;
+  }));
+  return new Map(entries.filter((entry): entry is NonNullable<typeof entry> => entry !== null));
+}
+
 export async function resolveSlideMedia(
   slide: Slide,
   timelineSeconds: number,

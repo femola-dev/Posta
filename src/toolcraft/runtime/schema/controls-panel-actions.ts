@@ -57,6 +57,14 @@ function isPrimaryPanelAction(action: ToolcraftControlActionSchema): boolean {
 function orderPanelActions(
   actions: readonly ToolcraftControlActionSchema[],
 ): ToolcraftControlActionSchema[] {
+  // Posta: with more than two footer actions (Export PNG, Export MP4 and
+  // Posta's Export GIF), the image export comes first, then the other
+  // secondary actions, then the primary one, which spans the last row.
+  if (actions.length > 2) {
+    const rank = (action: ToolcraftControlActionSchema) =>
+      typeof action !== "string" && action.role === "export-image" ? 0 : isPrimaryPanelAction(action) ? 2 : 1;
+    return [...actions].sort((left, right) => rank(left) - rank(right));
+  }
   if (actions.length !== 2) {
     return [...actions];
   }

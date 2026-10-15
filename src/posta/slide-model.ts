@@ -47,8 +47,20 @@ export const slideFormats: Readonly<Record<SlideFormat, Readonly<{ height: numbe
 };
 
 export const maxSlides = 20;
-// Space between slides on the canvas, in slide pixels.
-export const slideGap = 96;
+// Space between slides on the canvas, in slide pixels: at least 96, rounded
+// up so every slide's left edge lands on the 16px pixel grid (1080-wide
+// slides get a 104px gap, so they start at 0, 1184, 2368, …).
+export const minSlideGap = 96;
+export const slideGridSize = 16;
+
+export function slideGap(slideWidth: number): number {
+  return Math.ceil((slideWidth + minSlideGap) / slideGridSize) * slideGridSize - slideWidth;
+}
+
+/** Distance from one slide's left edge to the next one's. */
+export function slideStride(slideWidth: number): number {
+  return slideWidth + slideGap(slideWidth);
+}
 
 // --- Deck -------------------------------------------------------------------
 
@@ -58,6 +70,8 @@ export type DeckSlide = Readonly<{
   clipStart: number;
   fit: MediaFit;
   id: string;
+  // Pre-v4: this slide shows the one logo file. Converted to placed logos
+  // (layout.logos) on load, then false; new slides start without it.
   logo: boolean;
   media: Readonly<{ assetId: string }> | null;
   // Which kind the Media section uploads next.
@@ -79,7 +93,7 @@ export const slideDefaults: Omit<DeckSlide, "id"> = {
   background: null,
   clipStart: 0,
   fit: "fill",
-  logo: true,
+  logo: false,
   media: null,
   mediaKind: "image",
   shade: 40,
@@ -124,7 +138,8 @@ export function readDeckSlide(value: unknown): DeckSlide | null {
     clipStart: Math.max(0, finiteNumber(item.clipStart, d.clipStart)),
     fit: oneOf(item.fit, ["fill", "fit"], d.fit),
     id: item.id,
-    logo: typeof item.logo === "boolean" ? item.logo : d.logo,
+    // Slides saved without the flag predate it and showed the logo.
+    logo: typeof item.logo === "boolean" ? item.logo : true,
     media: typeof media.assetId === "string" ? { assetId: media.assetId } : null,
     mediaKind: oneOf(item.mediaKind, ["image", "video"], d.mediaKind),
     shade: clamp(finiteNumber(item.shade, d.shade), 0, 100),
@@ -212,7 +227,7 @@ export type Slide = Readonly<{
   settings: DeckSlide;
 }>;
 
-const videoExtensions = /\.(mp4|m4v|mov|webm)$/iu;
+const videoExtensions = /\.(mp4|m4v|mov|webm|mkv)$/iu;
 
 export function getMediaKind(asset: MediaAsset): MediaKind {
   if (asset.mimeType.startsWith("video/")) return "video";

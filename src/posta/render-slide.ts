@@ -87,6 +87,10 @@ export type SlideRenderInput = Readonly<{
   // instead, so it is not drawn twice.
   hiddenTextId?: string | null;
   layout: SlideLayout;
+  // Placed logos (layout.logos) by logo file id.
+  logos?: ReadonlyMap<string, DrawableSource>;
+  // The first logo file: draws a pre-v4 slide logo not yet converted to
+  // layout.logos (DeckSlide.logo).
   logo: DrawableSource | null;
   media: DrawableSource | null;
   framedMedia?: readonly Readonly<{ item: MediaItem; source: DrawableSource }>[];
@@ -244,7 +248,7 @@ function drawVector(ctx: CanvasRenderingContext2D, vector: VectorElement, source
   ctx.strokeStyle = vector.color;
   ctx.lineWidth = Math.max(2, vector.width * 0.035);
   const { x, y, width, height } = vector;
-  if (vector.kind === "icon") {
+  if (vector.kind !== "shape") {
     if (source) ctx.drawImage(source.source, x, y, width, height);
     ctx.restore();
     return;
@@ -352,6 +356,10 @@ export function renderSlide(
       }
       drawTextBoxes(ctx, input.layout, input.brand, input.hiddenTextId ?? null);
       for (const vector of input.layout.vectors ?? []) drawVector(ctx, vector, input.vectorSources?.get(vector.id));
+      for (const item of input.layout.logos ?? []) {
+        const source = input.logos?.get(item.assetId);
+        if (source) drawSource(ctx, source, item.x, item.y, item.width, item.height, item.tint);
+      }
       if (slide.settings.logo && input.logo) {
         const placed = input.layout.logoFrame ?? getLogoPlacement(width, height, input.logo, input.brand);
         drawSource(ctx, input.logo, placed.x, placed.y, placed.width, placed.height, input.layout.logoTint);

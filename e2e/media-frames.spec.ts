@@ -10,7 +10,8 @@ test('uploads create multiple frames, library replaces and deletes, exports pres
   const library = page.getByRole('dialog', { name: 'Uploaded media' });
   await expect(library).toBeVisible();
   const frames = page.locator('[data-posta-media-frame]');
-  await expect(frames).toHaveCount(2);
+  // Each video is opened and decoded once before it is added; allow for it.
+  await expect(frames).toHaveCount(2, { timeout: 15_000 });
   await expect(library.locator('[data-media-library-item]')).toHaveCount(2);
   await expect(mediaPanel(page)).toContainText('Clip start');
   await library.getByRole('button', { name: 'Close media library' }).click();

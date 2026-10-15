@@ -3,33 +3,33 @@ import {
   getToolcraftTimelinePlaybackTime,
 } from "@/toolcraft/runtime";
 import { composeToolcraftApp } from "@/toolcraft/runtime/react";
+import { setToolcraftControlsSectionGroups } from "@/toolcraft/runtime/react/controls-panel/layout/controls-panel-section-group";
 import { setToolcraftCanvasCenterResolver } from "@/toolcraft/runtime/state/canvas-reducer";
 
 import { renderSlide } from "../posta/render-slide";
 import {
   resolveLogo,
+  resolveLogos,
   resolveFramedMedia,
   resolveSlideFonts,
   resolveVectorSources,
   resolveSlideMedia,
 } from "../posta/slide-sources";
 import { emptySlideLayout, readSlideLayout } from "../posta/layout";
-import { postaTargets, readBrand, readDeck, readSelectedSlide, slideGap, type PostaMediaAsset } from "../posta/slide-model";
+import { postaTargets, readBrand, readDeck, readSelectedSlide, slideGap, slideStride, type PostaMediaAsset } from "../posta/slide-model";
 import { returnToArchivedBuild } from "../posta/build-navigation";
 import { appSchema } from "./app-schema";
 import { CanvasRulers } from "./CanvasRulers";
 import { PostaCanvas } from "./PostaCanvas";
 import { EditorHosts } from "./EditorHosts";
-import { FontsControl } from "./FontsControl";
 import { InsertControl } from "./InsertControl";
-import { LogoControl } from "./LogoControl";
 import { MovementControl } from "./MovementControl";
 import { MediaControl } from "./MediaControl";
 import {
   colorControlType,
-  fontsControlType,
+  gifExportActionValue,
+  gifSettingsSection,
   insertControlType,
-  logoControlType,
   mediaControlType,
   movementControlType,
   slidesControlType,
@@ -39,24 +39,33 @@ import { SlidesControl } from "./SlidesControl";
 import { TypographyControl } from "./TypographyControl";
 import { ColorControl } from "./ColorControl";
 import { VersionMenu } from "./VersionMenu";
+import { takeWholeDeckFit } from "./canvas-fit";
+import { exportDeckGif } from "./gif-export";
 import { postaPipeline } from "./posta-pipeline";
 
 returnToArchivedBuild();
 
-// "Center canvas" fits the whole row of slides into the part of the screen
+// "Center canvas" fits the slide being worked on into the part of the screen
 // the rulers, the floating controls panel and the toolbar leave free, and
-// centers it there. Format and slide-count changes and a fresh workspace use
-// it too, so whatever gets added is on screen. Reads the viewport and panel
+// centers it there. Format and slide-count changes and a fresh workspace fit
+// the whole row of slides the same way (canvas-fit.ts). Reads the viewport and panel
 // size from the DOM; outside a browser it falls back to the old fixed
 // allowance and keeps the zoom.
 const controlsPanelAllowance = 320;
 const rulerSize = 24;
 const fitPadding = 32;
 setToolcraftCanvasCenterResolver((state) => {
-  const count = readDeck(state.values, state.mediaAssets as readonly PostaMediaAsset[]).slides.length;
+  const assets = state.mediaAssets as readonly PostaMediaAsset[];
+  const count = readDeck(state.values, assets).slides.length;
   const { height, width } = state.canvas.size;
-  const rowWidth = count * width + (count - 1) * slideGap;
-  const shift = ((count - 1) * (width + slideGap)) / 2;
+  // With several slides, Center canvas frames the slide being worked on;
+  // format and slide-count changes ask for the whole row (canvas-fit.ts).
+  const wholeDeck = takeWholeDeckFit() || count === 1;
+  const index = wholeDeck ? 0 : (readSelectedSlide(state.values, assets)?.index ?? 0);
+  const rowWidth = wholeDeck ? count * width + (count - 1) * slideGap(width) : width;
+  // How far the framed area's center sits right of the row's center.
+  const rowCenter = ((count - 1) * slideStride(width)) / 2;
+  const shift = wholeDeck ? rowCenter : index * slideStride(width);
   const viewport = typeof document === "undefined"
     ? null
     : document.querySelector('[data-slot="toolcraft-runtime-canvas"]')?.getBoundingClientRect();
@@ -81,16 +90,38 @@ setToolcraftCanvasCenterResolver((state) => {
   };
 });
 
+// The runtime's Settings, Image Export and Video Export sections and Posta's
+// GIF settings show as one "Settings" section: Canvas settings, then Export
+// settings with a dropdown that shows the chosen format's options.
+setToolcraftControlsSectionGroups([{
+  id: "settings",
+  members: [
+    { sectionId: "runtime.setup", subtitle: "Canvas settings" },
+    {
+      label: "Export format",
+      options: [
+        { label: "Image", sectionId: "runtime.image-export" },
+        { label: "Video", sectionId: "runtime.video-export" },
+        { label: "GIF", sectionId: gifSettingsSection.id },
+      ],
+      subtitle: "Export settings",
+    },
+  ],
+  title: "Settings",
+}]);
+
 export const appComposition = composeToolcraftApp(appSchema, {
+  // Export GIF (panel footer) saves every slide as one animated GIF.
+  actions: {
+    onPanelAction: (context) => (context.action.value === gifExportActionValue ? exportDeckGif(context) : undefined),
+  },
   // The version menu, plus the always-mounted media library and logo
   // placement (kept outside the canvas so its pointer handlers never see them).
   chrome: { topLeft: <><VersionMenu /><EditorHosts /></> },
   controls: {
     renderers: {
       [colorControlType]: ColorControl,
-      [fontsControlType]: FontsControl,
       [insertControlType]: InsertControl,
-      [logoControlType]: LogoControl,
       [mediaControlType]: MediaControl,
       [movementControlType]: MovementControl,
       [slidesControlType]: SlidesControl,
@@ -108,9 +139,10 @@ export const appComposition = composeToolcraftApp(appSchema, {
         // Export saves the selected slide (the first one when nothing is selected).
         const slide = readSelectedSlide(state.values, mediaAssets);
         const layout = slide ? readSlideLayout(state.values[postaTargets.layout], slide.id) : emptySlideLayout;
-        const [, logo, media, framedMedia, vectorSources] = await Promise.all([
+        const [, logo, logos, media, framedMedia, vectorSources] = await Promise.all([
           resolveSlideFonts(mediaAssets, layout),
-          resolveLogo(mediaAssets),
+          slide?.settings.logo ? resolveLogo(mediaAssets) : null,
+          resolveLogos(mediaAssets, layout),
           slide
             ? resolveSlideMedia(
                 slide,
@@ -134,6 +166,7 @@ export const appComposition = composeToolcraftApp(appSchema, {
             framedMedia,
             layout,
             logo,
+            logos,
             media,
             vectorSources,
             slide,
@@ -150,7 +183,7 @@ export const appComposition = composeToolcraftApp(appSchema, {
     sceneBoundsProvider: ({ state }) => {
       const artboard = getToolcraftFiniteArtboardRect(state.canvas.size);
       const count = readDeck(state.values, state.mediaAssets as readonly PostaMediaAsset[]).slides.length;
-      return [{ ...artboard, width: count * artboard.width + (count - 1) * slideGap }];
+      return [{ ...artboard, width: count * artboard.width + (count - 1) * slideGap(artboard.width) }];
     },
   },
 });

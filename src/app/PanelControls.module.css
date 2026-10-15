@@ -90,39 +90,158 @@
   min-width: 0;
 }
 
-/* Insert: three labelled add buttons, then a row of shape and icon tiles. */
-.addGrid {
+/* Insert: one row of Toolcraft outline buttons with the panel's glass look
+   (translucent fill, blurred backdrop, a faint top highlight). */
+.insertBar {
   display: grid;
   gap: 6px;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+
+.insertTile {
+  -webkit-backdrop-filter: blur(16px) saturate(150%);
+  backdrop-filter: blur(16px) saturate(150%);
+  box-shadow: inset 0 1px 0 color-mix(in oklab, var(--foreground) 7%, transparent);
+  flex-direction: column;
+  gap: 5px;
+  height: 56px;
+  min-width: 0;
+  padding: 6px 2px;
+}
+
+.insertTile span {
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 14px;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.insertTile svg { height: 16px; width: 16px; }
+
+/* Shapes, Icons and Brand popovers: the controls panel's glass surface. */
+.glassPopover {
+  -webkit-backdrop-filter: blur(40px) saturate(150%);
+  backdrop-filter: blur(40px) saturate(150%);
+  box-shadow: 0 12px 32px color-mix(in oklab, black 28%, transparent);
+  padding: 10px;
 }
 
 .shapeGrid {
   display: grid;
   gap: 4px;
-  grid-template-columns: repeat(9, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
-.insertButton {
-  align-items: center;
-  background: color-mix(in oklab, var(--input) 5%, transparent);
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  color: var(--foreground);
-  cursor: pointer;
+.pickTile {
+  flex-direction: column;
+  gap: 6px;
+  height: 60px;
+}
+
+.pickTile span:last-child { font-size: 11px; line-height: 14px; }
+
+.wideTile {
+  flex-direction: row;
+  grid-column: span 2;
+  height: 36px;
+}
+
+/* Icons: clusters (a category or an icon set) in one scrolling list. */
+.iconResults {
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  justify-content: center;
-  min-height: 52px;
-  padding: 6px 3px;
+  gap: 10px;
+  margin: 0 -2px;
+  max-height: 320px;
+  overflow-y: auto;
+  padding: 2px;
 }
 
-.shapeGrid .insertButton { border-radius: 6px; min-height: 28px; padding: 0; }
-.insertButton:hover { background: color-mix(in oklab, var(--input) 12%, transparent); }
-.insertButton:focus-visible { outline: 2px solid var(--ring); outline-offset: 1px; }
-.insertButton span { font-size: 11px; line-height: 14px; }
-.insertButton svg { height: 16px; width: 16px; }
+.iconCluster { display: flex; flex-direction: column; gap: 4px; }
+
+.iconGrid {
+  display: grid;
+  gap: 2px;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+
+.iconTile { height: 40px; width: 100%; }
+
+.iconPreview {
+  display: block;
+  height: 22px;
+  object-fit: contain;
+  width: 22px;
+}
+
+/* Monotone icons: the SVG as a mask over the text color. */
+.iconPreview[data-mask] {
+  background: currentColor;
+  -webkit-mask: var(--icon) center / contain no-repeat;
+  mask: var(--icon) center / contain no-repeat;
+}
+
+.spin { animation: posta-spin 0.9s linear infinite; }
+
+@keyframes posta-spin { to { transform: rotate(360deg); } }
+
+/* Brand: logo files as draggable tiles on a checkerboard. */
+.logoGrid {
+  display: grid;
+  gap: 6px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.logoTile { position: relative; }
+
+.logoThumb {
+  align-items: center;
+  aspect-ratio: 1;
+  background: repeating-conic-gradient(color-mix(in oklab, var(--foreground) 10%, transparent) 0 25%, transparent 0 50%) 0 0 / 8px 8px;
+  border: 1px solid color-mix(in oklab, var(--border) 12%, transparent);
+  border-radius: 8px;
+  color: var(--muted-foreground);
+  cursor: grab;
+  display: flex;
+  justify-content: center;
+  overflow: hidden;
+  padding: 6px;
+  width: 100%;
+}
+
+.logoThumb:hover { border-color: color-mix(in oklab, var(--border) 45%, transparent); }
+.logoThumb:focus-visible { outline: 2px solid var(--ring); outline-offset: 1px; }
+.logoThumb:active { cursor: grabbing; }
+.logoThumb img { max-height: 100%; max-width: 100%; object-fit: contain; pointer-events: none; }
+.logoAdd { background: color-mix(in oklab, var(--input) 10%, transparent); cursor: pointer; }
+.logoAdd svg { height: 16px; width: 16px; }
+
+.logoRemove {
+  opacity: 0;
+  position: absolute;
+  right: 2px;
+  top: 2px;
+}
+
+.logoTile:hover .logoRemove,
+.logoRemove:focus-visible { opacity: 1; }
+
+/* Slides: the slide count beside the default background. */
+.slidesRow {
+  align-items: end;
+  display: grid;
+  gap: 10px;
+  grid-template-columns: auto minmax(0, 1fr);
+}
+
+.slidesRow .stepper { grid-template-columns: 28px 40px 28px; }
+
+.nowrap { white-space: nowrap; }
 
 /* Selection: each block after the first gets a divider and a small title. */
 .group {
@@ -163,19 +282,10 @@
 .trianglePreview { border-bottom: 13px solid currentColor; border-left: 8px solid transparent; border-right: 8px solid transparent; height: 0; width: 0; }
 .linePreview { background: currentColor; height: 1.5px; width: 16px; }
 
-.colorPicker { width: 100% !important; height: 140px !important; }
-.colorInput { background: transparent; border: 0; cursor: pointer; flex: none; height: 28px; padding: 0; width: 32px; }
-.hexInput {
-  background: color-mix(in oklab, var(--input) 5%, transparent);
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  color: var(--foreground);
-  flex: 1 1 auto;
-  font: inherit;
-  font-size: 13px;
-  height: 28px;
-  min-width: 0;
-  padding: 0 8px;
-  text-transform: uppercase;
+/* Selection > Color: Toolcraft's picker shown inline, framed like a popover. */
+.inlinePicker {
+  border: 1px solid color-mix(in oklab, var(--border) 12%, transparent);
+  border-radius: 10px;
+  display: flex;
+  overflow: hidden;
 }
-.hexInput:focus-visible { outline: 2px solid var(--ring); outline-offset: 1px; }

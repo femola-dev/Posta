@@ -1,7 +1,9 @@
-// The on-canvas editor for one slide: click to select the photo/video or a
-// text box, drag to move it, drag the corner to resize a text box, and
-// double-click a text box to type into it live. Everything here is editor
-// chrome laid over the canvas; exports never include it.
+// The on-canvas editor for one slide: click to select the photo/video, a text
+// box, a shape, a media frame or a logo; shift-click to select several and
+// move them together; drag the corner to resize one; double-click a text box
+// to type into it live. Logos dragged from Insert > Brand drop here.
+// Everything here is editor chrome laid over the canvas; exports never
+// include it.
 
 import { type CSSProperties, type PointerEvent as ReactPointerEvent, useEffect, useLayoutEffect, useRef } from "react";
 
@@ -9,6 +11,17 @@ import type { ToolcraftCommand } from "@/toolcraft/runtime/state/types";
 
 import type { MediaFrame, MediaItem } from "../posta/media-frame";
 import { setEditingTextId } from "../posta/editor-ui";
+import {
+  boundsOf,
+  moveElements,
+  resizeFromEdge,
+  type FrameEdge,
+  removeElements,
+  sameRef,
+  selectionFromRefs,
+  selectionRefs,
+  toggleInSelection,
+} from "../posta/elements";
 import { cssFontFamily } from "../posta/font-library";
 import {
   clamp,
@@ -18,7 +31,8 @@ import {
   resolveLetterSpacing,
   resolveLineHeight,
   updateTextBox,
-  updateVector,
+  type ElementRef,
+  type LogoItem,
   type Selection,
   type SlideLayout,
   type TextBox,
@@ -26,6 +40,7 @@ import {
   type VectorElement,
 } from "../posta/layout";
 import { textBoxFont, wrapText } from "../posta/render-slide";
+import { logoDragType } from "./logo-placement";
 import { writeSelection, writeSlideLayout } from "./layout-commands";
 import styles from "./SlideEditor.module.css";
 
@@ -39,10 +54,11 @@ export type SlideEditorProps = Readonly<{
   // Whether this slide holds a photo or video (clicking it selects the media).
   hasMedia: boolean;
   layout: SlideLayout;
-  logoFrame: MediaFrame | null;
   layoutValue: unknown;
   // Placed size of the photo/video in slide pixels, for dragging it.
   mediaSize: Readonly<{ height: number; width: number }> | null;
+  // A logo file dragged from Insert > Brand was dropped at this point (slide pixels).
+  onDropLogo: (assetId: string, point: Readonly<{ x: number; y: number }>) => void;
   // This slide is the selected one (what export saves and the panel edits).
   selected: boolean;
   selection: Selection;
@@ -53,11 +69,22 @@ export type SlideEditorProps = Readonly<{
 }>;
 
 type Drag =
-  | Readonly<{ kind: "logo-move" | "logo-resize"; frame: MediaFrame }>
+  | Readonly<{ kind: "logo-move" | "logo-resize"; logo: LogoItem }>
   | Readonly<{ kind: "frame-move" | "frame-resize"; frame: MediaItem }>
   | Readonly<{ kind: "media"; origin: { x: number; y: number } }>
   | Readonly<{ box: TextBox; kind: "move" | "resize" }>
-  | Readonly<{ kind: "vector-move" | "vector-resize"; vector: VectorElement }>;
+  // A text box's side or corner, dragged from its edge zone.
+  | Readonly<{ box: TextBox; edge: FrameEdge; kind: "text-edge" }>
+  | Readonly<{ kind: "vector-move" | "vector-resize"; vector: VectorElement }>
+  // Several selected elements moving together, from where they started.
+  | Readonly<{ kind: "group"; layout: SlideLayout; refs: readonly ElementRef[] }>;
+
+const nudgeKeys: Readonly<Record<string, readonly [number, number]>> = {
+  ArrowDown: [0, 1],
+  ArrowLeft: [-1, 0],
+  ArrowRight: [1, 0],
+  ArrowUp: [0, -1],
+};
 
 const dragThreshold = 3;
 let gestureCounter = 0;
@@ -73,6 +100,29 @@ function boxStyle(box: MediaFrame, frame: Frame): CSSProperties {
   };
 }
 
+/** Auto height: keeps the width, and the height fits the wrapped lines. */
+function fitTextHeight(box: TextBox): Pick<TextBox, "height" | "y"> {
+  const ctx = document.createElement("canvas").getContext("2d");
+  if (!ctx) return { height: box.height, y: box.y };
+  ctx.font = textBoxFont(box);
+  ctx.letterSpacing = `${resolveLetterSpacing(box)}px`;
+  const lines = wrapText((line) => ctx.measureText(line).width, box.text, box.width);
+  const height = Math.max(16, Math.ceil(Math.max(1, lines.length) * resolveLineHeight(box)));
+  return {
+    height,
+    y: box.verticalAlign === "middle" ? box.y + (box.height - height) / 2 : box.verticalAlign === "bottom" ? box.y + box.height - height : box.y,
+  };
+}
+
+// Text box edge zones: hover for a resize cursor, drag to resize from that
+// side, double-click to make the box hug its text (sides and corners: auto
+// width; top and bottom: auto height), like Figma.
+const textEdges: readonly FrameEdge[] = ["n", "s", "e", "w", "ne", "nw", "se", "sw"];
+const edgeNames: Readonly<Record<FrameEdge, string>> = {
+  e: "right", n: "top", ne: "top-right", nw: "top-left", s: "bottom", se: "bottom-right", sw: "bottom-left", w: "left",
+};
+
+/** Auto width: unwrapped lines (up to the slide edge) and their height. */
 function fitTextDimensions(box: TextBox, text: string, frame: Frame): Pick<TextBox, "height" | "width" | "x" | "y"> {
   const ctx = document.createElement("canvas").getContext("2d");
   if (!ctx) return { height: box.height, width: box.width, x: box.x, y: box.y };
@@ -90,6 +140,7 @@ function fitTextDimensions(box: TextBox, text: string, frame: Frame): Pick<TextB
   };
 }
 
+
 export function SlideEditor(props: SlideEditorProps) {
   const { dispatch, editingId, frame, layout, selection, slideId } = props;
   const rootRef = useRef<HTMLDivElement | null>(null);
@@ -105,6 +156,10 @@ export function SlideEditor(props: SlideEditorProps) {
     startY: number;
   } | null>(null);
   const snap = (value: number) => props.snapToGrid ? Math.round(value / pixelGridSize) * pixelGridSize : Math.round(value);
+  const refs = selectionRefs(selection);
+  const isSelected = (ref: ElementRef) => refs.some((item) => sameRef(item, ref));
+  // Resize handles only for a single selection; a group resizes in Selection.
+  const single = refs.length === 1;
 
   // Slide pixels per screen pixel, including canvas zoom.
   const screenScale = () => {
@@ -144,12 +199,20 @@ export function SlideEditor(props: SlideEditorProps) {
     const dy = dyScreen * state.scale;
     const current = latest.current;
     const { drag } = state;
+    if (drag.kind === "group") {
+      // The group's box snaps to the grid; everything keeps its spacing.
+      const start = boundsOf(drag.layout, drag.refs);
+      const offsetX = start ? snap(start.x + dx) - start.x : Math.round(dx);
+      const offsetY = start ? snap(start.y + dy) - start.y : Math.round(dy);
+      write(moveElements(drag.layout, drag.refs, offsetX, offsetY), "Move elements", state.group);
+      return;
+    }
     if (drag.kind === "logo-move" || drag.kind === "logo-resize") {
-      const width = Math.max(16, snap(drag.frame.width + dx));
+      const width = Math.max(16, snap(drag.logo.width + dx));
       const next = drag.kind === "logo-move"
-        ? { ...drag.frame, x: snap(drag.frame.x + dx), y: snap(drag.frame.y + dy) }
-        : { ...drag.frame, width, height: width * drag.frame.height / drag.frame.width };
-      write({ ...current.layout, logoFrame: next }, drag.kind === "logo-move" ? "Move logo" : "Resize logo", state.group);
+        ? { ...drag.logo, x: snap(drag.logo.x + dx), y: snap(drag.logo.y + dy) }
+        : { ...drag.logo, width, height: width * drag.logo.height / drag.logo.width };
+      write({ ...current.layout, logos: current.layout.logos?.map((item) => item.id === next.id ? next : item) }, drag.kind === "logo-move" ? "Move logo" : "Resize logo", state.group);
       return;
     }
     if (drag.kind === "frame-move" || drag.kind === "frame-resize") {
@@ -184,6 +247,11 @@ export function SlideEditor(props: SlideEditorProps) {
       write({ ...current.layout, vectors: (current.layout.vectors ?? []).map((item) => item.id === next.id ? next : item) }, drag.kind === "vector-move" ? "Move element" : "Resize element", state.group);
       return;
     }
+    if (drag.kind === "text-edge") {
+      const next = resizeFromEdge(drag.box, drag.edge, dx, dy, snap);
+      write(updateTextBox(current.layout, drag.box.id, next), "Resize text", state.group);
+      return;
+    }
     if (!("box" in drag)) return;
     const patch =
       drag.kind === "move"
@@ -202,18 +270,46 @@ export function SlideEditor(props: SlideEditorProps) {
   };
 
   const select = (next: Selection) => {
-    const current = latest.current.selection;
-    const same =
-      current?.element === next?.element &&
-      current?.slideId === next?.slideId &&
-      ((current?.element !== "text" && current?.element !== "media" && current?.element !== "vector") || ((next?.element === "text" || next?.element === "media" || next?.element === "vector") && next.id === current.id));
-    if (!same) writeSelection(dispatch, next);
+    if (JSON.stringify(next) !== JSON.stringify(latest.current.selection)) writeSelection(dispatch, next);
+  };
+
+  /**
+   * Pointer down on an element. Shift adds it to the selection (or takes it
+   * out); pressing an element of a multi-selection drags the whole group;
+   * otherwise it is selected alone and `drag` moves it.
+   */
+  const onElementDown = (event: ReactPointerEvent<HTMLElement>, ref: ElementRef, drag: Drag) => {
+    if (event.button !== 0) return;
+    setEditingTextId(null);
+    rootRef.current?.focus({ preventScroll: true });
+    const current = latest.current;
+    if (event.shiftKey) {
+      const next = toggleInSelection(current.selection, ref, slideId);
+      select(next);
+      const nextRefs = selectionRefs(next);
+      if (!nextRefs.some((item) => sameRef(item, ref))) {
+        // Taken out of the selection: no drag, and the slide keeps the rest.
+        event.stopPropagation();
+        return;
+      }
+      startDrag(event, nextRefs.length > 1 ? { kind: "group", layout: current.layout, refs: nextRefs } : drag);
+      return;
+    }
+    const currentRefs = selectionRefs(current.selection);
+    if (currentRefs.length > 1 && currentRefs.some((item) => sameRef(item, ref))) {
+      startDrag(event, { kind: "group", layout: current.layout, refs: currentRefs });
+      return;
+    }
+    select(selectionFromRefs(slideId, [ref]));
+    startDrag(event, drag);
   };
 
   const onBackgroundDown = (event: ReactPointerEvent<HTMLDivElement>) => {
     if (event.button !== 0) return;
     setEditingTextId(null);
     rootRef.current?.focus({ preventScroll: true });
+    // Shift-clicking empty slide space keeps a multi-selection.
+    if (event.shiftKey && refs.length > 0) return;
     if (!props.hasMedia) {
       select({ element: "slide", slideId });
       return;
@@ -222,87 +318,43 @@ export function SlideEditor(props: SlideEditorProps) {
     startDrag(event, { kind: "media", origin: layout.media });
   };
 
-  const onBoxDown = (event: ReactPointerEvent<HTMLDivElement>, box: TextBox) => {
-    if (editingId === box.id) {
-      event.stopPropagation();
-      return;
-    }
-    setEditingTextId(null);
-    rootRef.current?.focus({ preventScroll: true });
-    select({ element: "text", id: box.id, slideId });
-    startDrag(event, { box, kind: "move" });
-  };
-
   const onKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
-    if (editingId) return;
-    if (selection?.element === "logo" && props.logoFrame) {
-      const step = props.snapToGrid ? pixelGridSize : event.shiftKey ? 10 : 1;
-      const delta = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[event.key];
-      if (delta) {
-        event.preventDefault(); event.stopPropagation();
-        write({ ...layout, logoFrame: { ...props.logoFrame, x: props.logoFrame.x + delta[0]!, y: props.logoFrame.y + delta[1]! } }, "Nudge logo", `logo-nudge-${slideId}`);
-      }
-      return;
-    }
-    if (selection?.element === "media" && selection.id) {
-      const item = layout.mediaFrames?.find((media) => media.id === selection.id);
-      if (!item) return;
-      const step = props.snapToGrid ? pixelGridSize : event.shiftKey ? 10 : 1;
-      const delta = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[event.key];
-      if (event.key === "Delete" || event.key === "Backspace") {
-        event.preventDefault(); event.stopPropagation();
-        write({ ...layout, mediaFrames: layout.mediaFrames?.filter((media) => media.id !== item.id) }, "Delete media frame");
-        select({ element: "slide", slideId });
-      } else if (delta) {
-        event.preventDefault(); event.stopPropagation();
-        write({ ...layout, mediaFrames: layout.mediaFrames?.map((media) => media.id === item.id ? { ...media, x: media.x + delta[0]!, y: media.y + delta[1]! } : media) }, "Move media frame");
-      }
-      return;
-    }
-    if (selection?.element === "vector") {
-      const vector = layout.vectors?.find((item) => item.id === selection.id);
-      if (!vector) return;
-      const step = props.snapToGrid ? pixelGridSize : event.shiftKey ? 10 : 1;
-      const delta = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[event.key];
-      if (event.key === "Delete" || event.key === "Backspace") {
-        event.preventDefault(); event.stopPropagation();
-        write({ ...layout, vectors: layout.vectors?.filter((item) => item.id !== vector.id) }, "Delete element");
-        select({ element: "slide", slideId });
-      } else if (delta) {
-        event.preventDefault(); event.stopPropagation();
-        write({ ...layout, vectors: layout.vectors?.map((item) => item.id === vector.id ? { ...item, x: item.x + delta[0]!, y: item.y + delta[1]! } : item) }, "Move element");
-      }
-      return;
-    }
-    if (selection?.element !== "text") return;
-    const box = layout.texts.find((item) => item.id === selection.id);
-    if (!box) return;
+    if (editingId || refs.length === 0) return;
     if (event.key === "Delete" || event.key === "Backspace") {
       event.preventDefault();
-      write(removeTextBox(layout, box.id), "Delete text");
-      select(null);
+      event.stopPropagation();
+      write(removeElements(layout, refs), refs.length > 1 ? "Delete elements" : refs[0]!.element === "text" ? "Delete text" : "Delete element");
+      select({ element: "slide", slideId });
       return;
     }
-    if (event.key === "Enter") {
+    if (event.key === "Enter" && single && refs[0]!.element === "text") {
       event.preventDefault();
-      setEditingTextId(box.id);
+      setEditingTextId(refs[0]!.id);
       return;
     }
+    const direction = nudgeKeys[event.key];
+    if (!direction) return;
+    event.preventDefault();
+    event.stopPropagation();
     const step = props.snapToGrid ? pixelGridSize : event.shiftKey ? 10 : 1;
-    const nudge: Record<string, [number, number]> = {
-      ArrowDown: [0, step],
-      ArrowLeft: [-step, 0],
-      ArrowRight: [step, 0],
-      ArrowUp: [0, -step],
-    };
-    const delta = nudge[event.key];
-    if (delta) {
-      event.preventDefault();
-      write(updateTextBox(layout, box.id, { x: box.x + delta[0], y: box.y + delta[1] }), "Nudge text", `posta-nudge-${box.id}`);
-    }
+    // Consecutive nudges of the same selection undo as one step.
+    const group = `posta-nudge-${slideId}-${refs.map((ref) => ref.id).join(",")}`;
+    write(moveElements(layout, refs, direction[0] * step, direction[1] * step), refs.length > 1 ? "Nudge elements" : "Nudge element", group);
   };
 
-  const selectedTextId = selection?.element === "text" ? selection.id : null;
+  // Drop a logo file dragged from Insert > Brand.
+  const acceptsLogo = (event: React.DragEvent) => event.dataTransfer.types.includes(logoDragType);
+  const onDrop = (event: React.DragEvent<HTMLDivElement>) => {
+    if (!acceptsLogo(event)) return;
+    event.preventDefault();
+    const assetId = event.dataTransfer.getData(logoDragType);
+    const rect = rootRef.current?.getBoundingClientRect();
+    if (!assetId || !rect || rect.width === 0) return;
+    const scale = frame.width / rect.width;
+    props.onDropLogo(assetId, { x: (event.clientX - rect.left) * scale, y: (event.clientY - rect.top) * scale });
+  };
+
+  const multiBounds = refs.length > 1 ? boundsOf(layout, refs) : null;
 
   return (
     <div
@@ -311,6 +363,12 @@ export function SlideEditor(props: SlideEditorProps) {
       data-media-selected={selection?.element === "media" && !selection.id ? "" : undefined}
       data-slide-selected={props.selected ? "" : undefined}
       data-posta-editor=""
+      onDragOver={(event) => {
+        if (!acceptsLogo(event)) return;
+        event.preventDefault();
+        event.dataTransfer.dropEffect = "copy";
+      }}
+      onDrop={onDrop}
       onKeyDown={onKeyDown}
       onPointerCancel={onPointerUp}
       onPointerDown={onBackgroundDown}
@@ -320,42 +378,51 @@ export function SlideEditor(props: SlideEditorProps) {
       style={{ "--posta-ui": 100 / Math.max(1, props.zoom) } as CSSProperties}
       tabIndex={-1}
     >
-      {(layout.mediaFrames ?? []).map((item) => <div key={item.id}
-        className={styles.box} data-posta-media-frame={item.id} data-selected={selection?.element === "media" && selection.id === item.id ? "" : undefined}
-        style={boxStyle(item, frame)}
-        onPointerDown={(event) => {
-          setEditingTextId(null);
-          rootRef.current?.focus({ preventScroll: true });
-          select({ element: "media", id: item.id, slideId });
-          startDrag(event, { kind: "frame-move", frame: item });
-        }}>
-        {selection?.element === "media" && selection.id === item.id ? <div className={styles.handle} aria-label="Resize media frame"
-          onPointerDown={(event) => startDrag(event, { kind: "frame-resize", frame: item })} /> : null}
-      </div>)}
-      {(layout.vectors ?? []).map((vector) => <div key={vector.id} className={styles.box}
-        data-posta-vector={vector.id} data-selected={selection?.element === "vector" && selection.id === vector.id ? "" : undefined}
-        style={boxStyle(vector, frame)}
-        onPointerDown={(event) => { setEditingTextId(null); rootRef.current?.focus({ preventScroll: true }); select({ element: "vector", id: vector.id, slideId }); startDrag(event, { kind: "vector-move", vector }); }}
-        onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp}>
-        {selection?.element === "vector" && selection.id === vector.id ? <div className={styles.handle} aria-label="Resize element"
-          onPointerDown={(event) => { event.stopPropagation(); startDrag(event, { kind: "vector-resize", vector }); }} onPointerMove={onPointerMove} onPointerUp={onPointerUp} role="presentation" /> : null}
-      </div>)}
+      {(layout.mediaFrames ?? []).map((item) => {
+        const ref = { element: "media", id: item.id } as const;
+        return <div key={item.id}
+          className={styles.box} data-posta-media-frame={item.id} data-selected={isSelected(ref) ? "" : undefined}
+          style={boxStyle(item, frame)}
+          onPointerDown={(event) => onElementDown(event, ref, { kind: "frame-move", frame: item })}>
+          {single && isSelected(ref) ? <div className={styles.handle} aria-label="Resize media frame"
+            onPointerDown={(event) => startDrag(event, { kind: "frame-resize", frame: item })} /> : null}
+        </div>;
+      })}
+      {(layout.vectors ?? []).map((vector) => {
+        const ref = { element: "vector", id: vector.id } as const;
+        return <div key={vector.id} className={styles.box}
+          data-posta-vector={vector.id} data-selected={isSelected(ref) ? "" : undefined}
+          style={boxStyle(vector, frame)}
+          onPointerDown={(event) => onElementDown(event, ref, { kind: "vector-move", vector })}
+          onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp}>
+          {single && isSelected(ref) ? <div className={styles.handle} aria-label="Resize element"
+            onPointerDown={(event) => { event.stopPropagation(); startDrag(event, { kind: "vector-resize", vector }); }} onPointerMove={onPointerMove} onPointerUp={onPointerUp} role="presentation" /> : null}
+        </div>;
+      })}
       {layout.texts.map((box) => {
-        const isSelected = box.id === selectedTextId;
+        const ref = { element: "text", id: box.id } as const;
+        const boxSelected = isSelected(ref);
         const isEditing = box.id === editingId;
         return (
           <div
             className={styles.box}
             data-editing={isEditing ? "" : undefined}
-            data-selected={isSelected ? "" : undefined}
+            data-selected={boxSelected ? "" : undefined}
             data-text-box-id={box.id}
             key={box.id}
             onDoubleClick={(event) => {
               event.stopPropagation();
+              select(selectionFromRefs(slideId, [ref]));
               setEditingTextId(box.id);
             }}
             onPointerCancel={onPointerUp}
-            onPointerDown={(event) => onBoxDown(event, box)}
+            onPointerDown={(event) => {
+              if (isEditing) {
+                event.stopPropagation();
+                return;
+              }
+              onElementDown(event, ref, { box, kind: "move" });
+            }}
             onPointerMove={onPointerMove}
             onPointerUp={onPointerUp}
             style={boxStyle(box, frame)}
@@ -386,10 +453,40 @@ export function SlideEditor(props: SlideEditorProps) {
                 rootRef={rootRef}
               />
             ) : null}
-            {isSelected && !isEditing ? (
+            {!isEditing ? textEdges.map((edge) => (
+              <div
+                aria-label={`Resize text box from the ${edgeNames[edge]}; double-click to fit the text`}
+                className={styles.edge}
+                data-edge={edge}
+                key={edge}
+                onDoubleClick={(event) => {
+                  event.stopPropagation();
+                  const current = latest.current.layout.texts.find((item) => item.id === box.id) ?? box;
+                  const hug = edge === "n" || edge === "s" ? fitTextHeight(current) : fitTextDimensions(current, current.text, frame);
+                  write(updateTextBox(latest.current.layout, box.id, hug), edge === "n" || edge === "s" ? "Fit text height" : "Fit text to content");
+                }}
+                onPointerDown={(event) => {
+                  if (event.button !== 0) return;
+                  event.stopPropagation();
+                  setEditingTextId(null);
+                  rootRef.current?.focus({ preventScroll: true });
+                  // Select it (alone) and resize from this side.
+                  if (!boxSelected || !single) select(selectionFromRefs(slideId, [ref]));
+                  startDrag(event, { box, edge, kind: "text-edge" });
+                }}
+                role="presentation"
+              />
+            )) : null}
+            {single && boxSelected && !isEditing ? (
               <div
                 aria-label="Resize text box"
                 className={styles.handle}
+                onDoubleClick={(event) => {
+                  // Like the corner zone under it: hug the text.
+                  event.stopPropagation();
+                  const current = latest.current.layout.texts.find((item) => item.id === box.id) ?? box;
+                  write(updateTextBox(latest.current.layout, box.id, fitTextDimensions(current, current.text, frame)), "Fit text to content");
+                }}
                 onPointerDown={(event) => {
                   event.stopPropagation();
                   startDrag(event, { box, kind: "resize" });
@@ -402,17 +499,16 @@ export function SlideEditor(props: SlideEditorProps) {
           </div>
         );
       })}
-      {props.logoFrame ? <div className={styles.box} data-posta-logo="" data-selected={selection?.element === "logo" ? "" : undefined}
-        style={boxStyle(props.logoFrame, frame)}
-        onPointerDown={(event) => {
-          if (event.button !== 0) return;
-          setEditingTextId(null); rootRef.current?.focus({ preventScroll: true });
-          select({ element: "logo", slideId });
-          startDrag(event, { kind: "logo-move", frame: props.logoFrame! });
-        }}>
-        {selection?.element === "logo" ? <div className={styles.handle} aria-label="Resize logo"
-          onPointerDown={(event) => startDrag(event, { kind: "logo-resize", frame: props.logoFrame! })} /> : null}
-      </div> : null}
+      {(layout.logos ?? []).map((logo) => {
+        const ref = { element: "logo", id: logo.id } as const;
+        return <div className={styles.box} data-posta-logo={logo.id} data-selected={isSelected(ref) ? "" : undefined} key={logo.id}
+          style={boxStyle(logo, frame)}
+          onPointerDown={(event) => onElementDown(event, ref, { kind: "logo-move", logo })}>
+          {single && isSelected(ref) ? <div className={styles.handle} aria-label="Resize logo"
+            onPointerDown={(event) => startDrag(event, { kind: "logo-resize", logo })} /> : null}
+        </div>;
+      })}
+      {multiBounds ? <div aria-hidden className={styles.groupBox} data-posta-group="" style={boxStyle(multiBounds, frame)} /> : null}
     </div>
   );
 }

@@ -1,16 +1,20 @@
-// Frame-accurate video decoding for slide clips: mp4-demux reads the MP4/MOV,
-// WebCodecs VideoDecoder decodes, and frameAt(t) returns the exact frame shown
-// at time t. Preview playback and every exported MP4 frame use it, so both see
-// the same pixels. Sequential requests (playback, export) keep decoding forward
-// from the current position instead of restarting at a keyframe.
+// Frame-accurate video decoding for slide clips, built on Mediabunny (already
+// used for MP4 export). It reads MP4, fragmented MP4 (most downloads and
+// screen recorders), MOV, WebM and MKV straight from the uploaded file, a
+// piece at a time, so long or large videos never load into memory whole.
+// WebCodecs decodes, and frameAt(t) returns the exact frame shown at time t.
+// Preview playback and every exported frame use it, so both see the same
+// pixels. Sequential requests (playback, export) keep decoding forward from
+// the current frame instead of restarting at a keyframe.
 
-import { demuxMp4, Mp4DemuxError } from "./mp4-demux";
+import { ALL_FORMATS, BlobSource, Input, VideoSampleSink, type InputVideoTrack, type VideoSample } from "mediabunny";
 
 export type ClipRotation = 0 | 90 | 180 | 270;
 
 export type ClipInfo = Readonly<{
   codec: string;
   durationSeconds: number;
+  // Display size, after rotation.
   height: number;
   rotation: ClipRotation;
   width: number;
@@ -18,90 +22,104 @@ export type ClipInfo = Readonly<{
 
 export class ClipDecodeError extends Error {}
 
-type EncodedSample = Readonly<{
-  data: Uint8Array;
-  durationUs: number;
-  isKey: boolean;
-  timestampUs: number;
-}>;
+// Seeks further ahead than this restart at the target instead of decoding
+// every frame in between.
+const maxForwardDecodeSeconds = 2;
+const epsilon = 1e-6;
 
-type Demuxed = Readonly<{
-  config: VideoDecoderConfig;
-  info: ClipInfo;
-  // Decode order, as stored in the file.
-  samples: readonly EncodedSample[];
-}>;
+const codecNames: Readonly<Record<string, string>> = {
+  av1: "AV1",
+  avc: "H.264",
+  hevc: "HEVC (H.265)",
+  vp8: "VP8",
+  vp9: "VP9",
+};
 
-const timestampTolerance = 500;
+// H.264 profiles Mac and PC hardware decoders handle: Baseline, Main, Extended
+// and High (8-bit 4:2:0). High 10, 4:2:2 and 4:4:4 (stock and camera footage)
+// decode in software; on a Mac, Chrome would otherwise pick the hardware
+// decoder and fail with "Unsupported configuration".
+const hardwareAvcProfiles = new Set([66, 77, 88, 100]);
 
-function demux(bytes: ArrayBuffer): Demuxed {
-  let track;
-  try {
-    track = demuxMp4(bytes);
-  } catch (error) {
-    if (error instanceof Mp4DemuxError) throw new ClipDecodeError(error.message);
-    throw new ClipDecodeError("This video file could not be read. Re-export it as H.264 MP4.");
-  }
-  return {
-    config: {
-      codec: track.codec,
-      codedHeight: track.height,
-      codedWidth: track.width,
-      description: track.description,
-      optimizeForLatency: true,
-    },
-    info: {
-      codec: track.codec,
-      durationSeconds: track.durationSeconds,
-      height: track.height,
-      rotation: track.rotation,
-      width: track.width,
-    },
-    samples: track.samples.map((sample) => ({
-      data: new Uint8Array(bytes, sample.byteOffset, sample.byteLength),
-      durationUs: sample.durationUs,
-      isKey: sample.isKey,
-      timestampUs: sample.timestampUs,
-    })),
-  };
+type Acceleration = "no-preference" | "prefer-software";
+
+export function initialAcceleration(codecString: string | null): Acceleration {
+  const avc = /^avc[13]\.([0-9a-f]{2})/iu.exec(codecString ?? "");
+  return avc && !hardwareAvcProfiles.has(Number.parseInt(avc[1]!, 16)) ? "prefer-software" : "no-preference";
+}
+
+// A decoder that can't run this file (a hardware decoder given a profile it
+// lacks) reports it like this; software decoding is then tried instead.
+function isUnsupportedDecoder(error: unknown): boolean {
+  return /unsupported configuration|not supported|NotSupportedError/iu.test(error instanceof Error ? `${error.name} ${error.message}` : String(error));
+}
+
+function describeError(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
 }
 
 export class ClipDecoder {
   readonly info: ClipInfo;
-  readonly #config: VideoDecoderConfig;
-  readonly #samples: readonly EncodedSample[];
-  // Presentation timestamps, ascending, for mapping a time to its frame.
-  readonly #presentation: readonly number[];
-  #decoder: VideoDecoder | null = null;
-  #nextIndex = 0;
-  #pending: VideoFrame[] = [];
+  readonly #input: Input;
+  readonly #track: InputVideoTrack;
+  #sink: VideoSampleSink;
+  #acceleration: Acceleration;
+  // The track's first timestamp: clip time 0.
+  readonly #start: number;
   #current: VideoFrame | null = null;
-  #error: Error | null = null;
-  #wake: (() => void) | null = null;
+  // Clip-time span the current frame covers.
+  #currentStart = Number.NEGATIVE_INFINITY;
+  #currentEnd = Number.NEGATIVE_INFINITY;
+  // Sequential decoding from the current frame on.
+  #iterator: AsyncGenerator<VideoSample, void, unknown> | null = null;
+  #lookahead: VideoSample | null = null;
+  #ended = false;
   #queue: Promise<void> = Promise.resolve();
   #closed = false;
-  // Set after an end-of-file flush: the decoder then needs a fresh keyframe.
-  #exhausted = false;
 
-  private constructor(demuxed: Demuxed) {
-    this.info = demuxed.info;
-    this.#config = demuxed.config;
-    this.#samples = demuxed.samples;
-    this.#presentation = demuxed.samples.map((s) => s.timestampUs).sort((a, b) => a - b);
+  private constructor(input: Input, track: InputVideoTrack, acceleration: Acceleration, start: number, info: ClipInfo) {
+    this.#input = input;
+    this.#track = track;
+    this.#acceleration = acceleration;
+    this.#sink = new VideoSampleSink(track, { hardwareAcceleration: acceleration });
+    this.#start = start;
+    this.info = info;
   }
 
-  static async open(bytes: ArrayBuffer): Promise<ClipDecoder> {
+  static async open(file: Blob): Promise<ClipDecoder> {
     if (typeof VideoDecoder === "undefined") {
       throw new ClipDecodeError("This browser cannot decode video. Use Google Chrome.");
     }
-    const demuxed = demux(bytes);
-    const support = await VideoDecoder.isConfigSupported(demuxed.config);
-    if (!support.supported) {
-      throw new ClipDecodeError(
-        `This browser cannot decode ${demuxed.info.codec} video. Re-export the clip as H.264 (Most Compatible) and upload it again.`,
-      );
+    const input = new Input({ formats: ALL_FORMATS, source: new BlobSource(file) });
+    try {
+      const track = await input.getPrimaryVideoTrack();
+      if (!track) throw new ClipDecodeError("This file has no video in it.");
+      const codec = (await track.getCodec()) ?? "unknown";
+      if (!(await track.canDecode())) {
+        throw new ClipDecodeError(
+          `This browser can't decode ${codecNames[codec] ?? codec} video. Re-export the clip as H.264 MP4 (for example QuickTime > File > Export As > 1080p) and upload it again.`,
+        );
+      }
+      const [start, end, width, height, rotation, codecString] = await Promise.all([
+        track.getFirstTimestamp(),
+        track.computeDuration(),
+        track.getDisplayWidth(),
+        track.getDisplayHeight(),
+        track.getRotation(),
+        track.getCodecParameterString(),
+      ]);
+      return new ClipDecoder(input, track, initialAcceleration(codecString), start, {
+        codec,
+        durationSeconds: Math.max(0, end - start),
+        height,
+        rotation: rotation as ClipRotation,
+        width,
+      });
+    } catch (error) {
+      input.dispose();
+      if (error instanceof ClipDecodeError) throw error;
+      throw new ClipDecodeError(`This video file could not be read (${describeError(error)}). Re-export it as H.264 MP4 and upload it again.`);
     }
-    return new ClipDecoder(demuxed);
   }
 
   // The decoded frame from the latest completed seek. It stays owned by the
@@ -121,134 +139,116 @@ export class ClipDecoder {
   }
 
   close(): void {
+    if (this.#closed) return;
     this.#closed = true;
-    this.#reset(null);
+    void this.#stopIterator();
     this.#current?.close();
     this.#current = null;
+    this.#input.dispose();
   }
 
-  #targetTimestamp(timeSeconds: number): number {
-    const t = Math.max(0, timeSeconds) * 1e6;
-    const times = this.#presentation;
-    let lo = 0;
-    let hi = times.length - 1;
-    while (lo < hi) {
-      const mid = (lo + hi + 1) >> 1;
-      if (times[mid]! <= t + timestampTolerance) lo = mid;
-      else hi = mid - 1;
+  #show(sample: VideoSample): void {
+    const frame = sample.toVideoFrame();
+    this.#currentStart = sample.timestamp - this.#start;
+    this.#currentEnd = this.#currentStart + Math.max(sample.duration, epsilon);
+    sample.close();
+    this.#current?.close();
+    this.#current = frame;
+  }
+
+  async #stopIterator(): Promise<void> {
+    this.#lookahead?.close();
+    this.#lookahead = null;
+    const iterator = this.#iterator;
+    this.#iterator = null;
+    this.#ended = false;
+    await iterator?.return(undefined).catch(() => undefined);
+  }
+
+  async #next(): Promise<VideoSample | null> {
+    if (this.#lookahead) {
+      const sample = this.#lookahead;
+      this.#lookahead = null;
+      return sample;
     }
-    return times[lo]!;
-  }
-
-  #keyIndexFor(timestampUs: number): number {
-    const decodeIndex = this.#samples.findIndex(
-      (s) => Math.abs(s.timestampUs - timestampUs) < timestampTolerance,
-    );
-    for (let i = Math.max(0, decodeIndex); i >= 0; i -= 1) {
-      if (this.#samples[i]!.isKey) return i;
+    if (!this.#iterator || this.#ended) return null;
+    const result = await this.#iterator.next();
+    if (result.done) {
+      this.#ended = true;
+      return null;
     }
-    return 0;
-  }
-
-  #reset(startIndex: number | null): void {
-    for (const frame of this.#pending) frame.close();
-    this.#pending = [];
-    if (this.#decoder && this.#decoder.state !== "closed") this.#decoder.close();
-    this.#decoder = null;
-    this.#error = null;
-    if (startIndex === null || this.#closed) return;
-    const decoder = new VideoDecoder({
-      error: (error) => {
-        this.#error = new ClipDecodeError(`Video decoding failed: ${error.message}`);
-        this.#wake?.();
-      },
-      output: (frame) => {
-        if (this.#decoder !== decoder) {
-          frame.close();
-          return;
-        }
-        this.#pending.push(frame);
-        this.#wake?.();
-      },
-    });
-    decoder.configure(this.#config);
-    this.#decoder = decoder;
-    this.#nextIndex = startIndex;
-    this.#exhausted = false;
-  }
-
-  #waitForDecoder(): Promise<void> {
-    return new Promise((resolve) => {
-      const timer = setTimeout(done, 50);
-      function done() {
-        clearTimeout(timer);
-        resolve();
-      }
-      this.#wake = done;
-    });
+    return result.value;
   }
 
   async #seek(timeSeconds: number, signal?: AbortSignal): Promise<void> {
+    try {
+      await this.#seekWith(timeSeconds, signal);
+    } catch (error) {
+      if (signal?.aborted || this.#closed || this.#acceleration === "prefer-software" || !isUnsupportedDecoder(error)) throw error;
+      // The browser's first-choice decoder can't run this file: decode it in
+      // software from here on.
+      this.#acceleration = "prefer-software";
+      await this.#stopIterator();
+      this.#sink = new VideoSampleSink(this.#track, { hardwareAcceleration: "prefer-software" });
+      await this.#seekWith(timeSeconds, signal);
+    }
+  }
+
+  async #seekWith(timeSeconds: number, signal?: AbortSignal): Promise<void> {
     if (this.#closed) throw new ClipDecodeError("The clip was closed.");
-    const target = this.#targetTimestamp(timeSeconds);
-    const current = this.#current;
-    if (current && Math.abs(current.timestamp - target) < timestampTolerance) return;
+    // Past the end, the last frame stays on screen.
+    const target = Math.min(Math.max(0, timeSeconds), Math.max(0, this.info.durationSeconds - epsilon));
+    if (this.#current && target >= this.#currentStart && target < this.#currentEnd) return;
 
-    const keyIndex = this.#keyIndexFor(target);
-    const behind = current !== null && target < current.timestamp;
-    const farAhead = this.#nextIndex <= keyIndex;
-    if (!this.#decoder || this.#exhausted || behind || farAhead) this.#reset(keyIndex);
-
-    let flushed = false;
-    for (;;) {
-      signal?.throwIfAborted();
-      if (this.#error) throw this.#error;
-      // Drop frames that are already in the past.
-      while (this.#pending.length > 1 && this.#pending[1]!.timestamp <= target + timestampTolerance) {
-        this.#pending.shift()!.close();
-      }
-      const reached = this.#pending.find((f) => f.timestamp >= target - timestampTolerance);
-      if (reached || (flushed && this.#pending.length > 0)) {
-        const index = this.#pending.findIndex((f) => f.timestamp > target + timestampTolerance);
-        const take = index === -1 ? this.#pending.length - 1 : Math.max(0, index - 1);
-        const frame = this.#pending[take]!;
-        for (const stale of this.#pending.splice(0, take + 1)) {
-          if (stale !== frame) stale.close();
+    try {
+      // Playback and export step forward a frame at a time: keep decoding on.
+      const forward = this.#current !== null && this.#iterator !== null
+        && target >= this.#currentStart && target - this.#currentEnd < maxForwardDecodeSeconds;
+      if (forward) {
+        for (;;) {
+          signal?.throwIfAborted();
+          const sample = await this.#next();
+          if (!sample) return; // End of the clip: keep the last frame.
+          const start = sample.timestamp - this.#start;
+          if (start > target + epsilon) {
+            // Not on screen yet: keep it for the next seek.
+            this.#lookahead = sample;
+            return;
+          }
+          this.#show(sample);
+          if (target < this.#currentEnd) return;
         }
-        this.#current?.close();
-        this.#current = frame;
+      }
+
+      // Anywhere else: decode the frame at the target, then continue from it.
+      await this.#stopIterator();
+      signal?.throwIfAborted();
+      const sample = await this.#sink.getSample(this.#start + target);
+      if (!sample) {
+        if (!this.#current) throw new ClipDecodeError("This video has no frame to show.");
         return;
       }
-      const decoder = this.#decoder!;
-      if (flushed) {
-        throw new ClipDecodeError("The requested video frame could not be decoded.");
-      }
-      if (this.#nextIndex < this.#samples.length) {
-        if (decoder.decodeQueueSize < 6 && this.#pending.length < 6) {
-          const sample = this.#samples[this.#nextIndex]!;
-          this.#nextIndex += 1;
-          decoder.decode(
-            new EncodedVideoChunk({
-              data: sample.data,
-              duration: sample.durationUs,
-              timestamp: sample.timestampUs,
-              type: sample.isKey ? "key" : "delta",
-            }),
-          );
-          continue;
-        }
-        await this.#waitForDecoder();
-        continue;
-      }
-      // End of the file: flush out the frames still held for reordering.
-      await decoder.flush();
-      flushed = true;
-      this.#exhausted = true;
+      this.#show(sample);
+      this.#iterator = this.#sink.samples(this.#start + this.#currentEnd - epsilon);
+      // The iterator may repeat the frame now on screen; skip it.
+      const following = await this.#next();
+      if (following && following.timestamp - this.#start > this.#currentStart + epsilon) this.#lookahead = following;
+      else following?.close();
+    } catch (error) {
+      if (signal?.aborted || error instanceof ClipDecodeError) throw error;
+      throw new ClipDecodeError(`Video decoding failed: ${describeError(error)}`);
     }
   }
 }
 
 const clipCache = new Map<string, Promise<ClipDecoder>>();
+// Why a file's clip couldn't open, by URL, so Selection can say so instead
+// of leaving a silent black frame.
+const clipErrors = new Map<string, string>();
+
+export function readClipError(url: string | null | undefined): string | null {
+  return url ? (clipErrors.get(url) ?? null) : null;
+}
 
 // One decoder per purpose and file, so export seeking never disturbs preview
 // playback position.
@@ -256,10 +256,17 @@ export function openClip(url: string, purpose: "export" | "preview"): Promise<Cl
   const key = `${purpose}|${url}`;
   let clip = clipCache.get(key);
   if (!clip) {
+    // A Blob, not its bytes: Mediabunny reads only the parts it needs.
     clip = fetch(url)
-      .then((response) => response.arrayBuffer())
-      .then((bytes) => ClipDecoder.open(bytes));
-    clip.catch(() => clipCache.delete(key));
+      .then((response) => response.blob())
+      .then((blob) => ClipDecoder.open(blob));
+    clip.then(
+      () => clipErrors.delete(url),
+      (error: unknown) => {
+        clipCache.delete(key);
+        clipErrors.set(url, error instanceof Error ? error.message : String(error));
+      },
+    );
     clipCache.set(key, clip);
   }
   return clip;
@@ -270,6 +277,7 @@ export function closeClipsExcept(activeUrls: ReadonlySet<string>): void {
     const url = key.slice(key.indexOf("|") + 1);
     if (!activeUrls.has(url)) {
       clipCache.delete(key);
+      clipErrors.delete(url);
       void clip.then((decoder) => decoder.close(), () => undefined);
     }
   }

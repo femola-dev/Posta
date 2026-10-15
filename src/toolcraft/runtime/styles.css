@@ -92,6 +92,25 @@
 [data-toolcraft-theme][data-toolcraft-theme] [aria-label="Resize logo"],
 [data-toolcraft-theme][data-toolcraft-theme] [aria-label="Resize media frame"] { cursor: nwse-resize !important; }
 
+/* Posta text boxes, shapes and icons move like media frames; a text box
+   being typed into shows the text cursor; corner handles resize. */
+[data-toolcraft-theme][data-toolcraft-theme] [data-text-box-id],
+[data-toolcraft-theme][data-toolcraft-theme] [data-posta-vector] { cursor: move !important; }
+[data-toolcraft-theme][data-toolcraft-theme] [data-text-box-id][data-editing],
+[data-toolcraft-theme][data-toolcraft-theme] [data-text-box-id][data-editing] * { cursor: text !important; }
+[data-toolcraft-theme][data-toolcraft-theme] [aria-label="Resize text box"],
+[data-toolcraft-theme][data-toolcraft-theme] [aria-label="Resize element"] { cursor: nwse-resize !important; }
+
+/* Posta text box edge zones: a resize cursor per side and corner. */
+[data-toolcraft-theme][data-toolcraft-theme] [data-edge="n"],
+[data-toolcraft-theme][data-toolcraft-theme] [data-edge="s"] { cursor: ns-resize !important; }
+[data-toolcraft-theme][data-toolcraft-theme] [data-edge="e"],
+[data-toolcraft-theme][data-toolcraft-theme] [data-edge="w"] { cursor: ew-resize !important; }
+[data-toolcraft-theme][data-toolcraft-theme] [data-edge="ne"],
+[data-toolcraft-theme][data-toolcraft-theme] [data-edge="sw"] { cursor: nesw-resize !important; }
+[data-toolcraft-theme][data-toolcraft-theme] [data-edge="nw"],
+[data-toolcraft-theme][data-toolcraft-theme] [data-edge="se"] { cursor: nwse-resize !important; }
+
 /* Posta: guides must advertise their drag direction despite the default cursor
    reset above. Keep hand-tool overrides below these rules. */
 [data-toolcraft-theme][data-toolcraft-theme] [data-posta-guide="x"],

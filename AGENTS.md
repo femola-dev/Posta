@@ -21,6 +21,17 @@ Prefer reusing the runtime and UI kit where they fit. When they don't, change th
 - `npm run dev` — dev server on http://localhost:3002
 - `npm run typecheck`, `npm test` (Vitest), `npm run test:e2e` (Playwright), `npm run build`
 - `npm run version:archive` — freeze the newest version (see `CHANGELOG.md`)
+- `npm run build:deploy` — the build Cloudflare deploys: the latest app only (no `public/builds`), with the version menu as a read-only release history
+
+## Deploying
+
+GitHub holds every version: `public/builds/` (the frozen copies) is committed. Cloudflare Pages serves only the latest build:
+
+- Cloudflare Pages project connected to `femola-dev/Posta`, production branch `main`.
+- Build command `npm run build:deploy`, build output directory `dist`, environment variable `NODE_VERSION=22`.
+- Every push to `main` deploys the latest version. Without the Git connection: `npm run build:deploy && npx wrangler pages deploy dist --project-name posta`.
+
+`VITE_POSTA_DEPLOY=1` (set by `build:deploy`) is the only difference from a local build: frozen copies aren't shipped, so the version menu doesn't link to them and old `/builds/…` URLs open the current app. Saved work lives in each visitor's browser, so the deployed site starts empty on a new device.
 
 ## Working rules
 

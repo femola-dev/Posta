@@ -50,6 +50,7 @@ import {
   isControlsPanelRenderableControl,
 } from "./layout/controls-panel-layout";
 import { ControlsPanelSection } from "./layout/controls-panel-section";
+import { ControlsPanelSectionGroup, getToolcraftControlsSectionGroup, getToolcraftControlsSectionGroupIds } from "./layout/controls-panel-section-group";
 
 export type {
   ToolcraftPanelActionContext,
@@ -298,10 +299,17 @@ export function ControlsPanel({
       sectionCollapseKey: section.id,
     }));
   const navigationItems = renderedSections.flatMap(
-    ({ navigationId, section }) =>
-      section.actionGroup === undefined && section.title
+    ({ navigationId, section }) => {
+      // Posta: a section group is one navigation item, under its title.
+      const group = getToolcraftControlsSectionGroup(section.id);
+      if (group) {
+        const first = getToolcraftControlsSectionGroupIds(group).find((id) => renderedSections.some((item) => item.section.id === id));
+        return first === section.id ? [{ id: navigationId, title: group.title }] : [];
+      }
+      return section.actionGroup === undefined && section.title
         ? [{ id: navigationId, title: section.title }]
-        : [],
+        : [];
+    },
   );
   const panel = (
     <div
@@ -341,7 +349,36 @@ export function ControlsPanel({
             navigationId,
             section,
             sectionCollapseKey,
-          }) => (
+          }) => {
+            // Posta: grouped sections render once, together, where the
+            // group's first visible member would be.
+            const group = getToolcraftControlsSectionGroup(section.id);
+            if (group) {
+              const sections = new Map(getToolcraftControlsSectionGroupIds(group).flatMap((id) => {
+                const found = renderedSections.find((item) => item.section.id === id);
+                return found ? [[id, { entries: found.entries, section: found.section }] as const] : [];
+              }));
+              if (sections.keys().next().value !== section.id) return null;
+              return (
+                <ControlsPanelSectionGroup
+                  collapseKey={section.id}
+                  collapsed={collapsedSectionByKey[section.id] === true}
+                  controlRenderers={controlRenderers}
+                  dispatch={dispatch}
+                  dispatchCommand={dispatchCommand}
+                  group={group}
+                  key={`group-${group.id}`}
+                  keyframesSupported={keyframesSupported}
+                  navigationId={navigationId}
+                  onCollapsedChange={handleSectionCollapsedChange}
+                  runAction={stableRunAction}
+                  sections={sections}
+                  setControlValue={setControlValue}
+                  vectorPadShape={selection.vectorPadShape}
+                />
+              );
+            }
+            return (
             <ControlsPanelSection
               data-toolcraft-panel-section=""
               actionGroup={section.actionGroup}
@@ -360,7 +397,8 @@ export function ControlsPanel({
               setControlValue={setControlValue}
               vectorPadShape={selection.vectorPadShape}
             />
-          ),
+            );
+          },
         )}
       </Panel>
       <PanelActionFeedback feedback={panelActionFeedback} />

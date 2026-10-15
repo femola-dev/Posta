@@ -18,6 +18,9 @@ import type {
 
 export type StyleGuideColorPickerProps = {
   value: string;
+  // Posta: the format the picker opens in (HSL by default); Posta's inline
+  // Selection picker opens in HEX so the hex code stays visible.
+  defaultFormatMode?: ColorFormatMode;
   disabled?: boolean;
   hexInputId?: string;
   hexInputLabel?: string;

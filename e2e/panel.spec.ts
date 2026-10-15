@@ -3,7 +3,11 @@ import { expect, test } from "@playwright/test";
 import {
   chooseFormat,
   fixtures,
+  addLogo,
   insertPanel,
+  insertVector,
+  mockIconify,
+  openBrand,
   openPosta,
   readSlideHash,
   selectionPanel,
@@ -16,18 +20,20 @@ import {
 const sectionTitles = (page: import("@playwright/test").Page) =>
   page.locator("[data-toolcraft-controls-panel-shell] [data-slot=control-section-header]").allInnerTexts();
 
-test("the panel reads Slides, Insert, Selection, Brand, with runtime settings last", async ({ page }) => {
+test("the panel reads Slides, Insert, Selection, with runtime settings last", async ({ page }) => {
   await openPosta(page);
   const titles = (await sectionTitles(page)).map((title) => title.trim().toUpperCase());
   const at = (title: string) => titles.findIndex((entry) => entry.startsWith(title));
   expect(at("SLIDES")).toBe(0);
   expect(at("INSERT")).toBe(1);
   expect(at("SELECTION")).toBe(2);
-  expect(at("BRAND")).toBe(3);
-  expect(at("SETTINGS")).toBeGreaterThan(3);
-  for (const old of ["MOVEMENT", "SHAPES & ICONS", "COLOR", "MEDIA", "TYPOGRAPHY", "LOGO FILE"]) expect(at(old)).toBe(-1);
+  expect(at("SETTINGS")).toBeGreaterThan(2);
+  for (const old of ["BRAND", "MOVEMENT", "SHAPES & ICONS", "COLOR", "MEDIA", "TYPOGRAPHY", "LOGO FILE"]) expect(at(old)).toBe(-1);
+  // Insert is one row: Text, Media, Shapes, Icons, Brand.
+  const tiles = insertPanel(page).getByRole("group", { exact: true, name: "Insert" }).getByRole("button");
+  await expect(tiles).toHaveText(["Text", "Media", "Shapes", "Icons", "Brand"]);
   // Posta sections have no header Reset: it would wipe every slide.
-  for (const title of ["Slides", "Insert", "Selection", "Brand"]) {
+  for (const title of ["Slides", "Insert", "Selection"]) {
     await expect(page.getByRole("button", { exact: true, name: `Reset ${title} section` })).toHaveCount(0);
   }
   // Format is on screen without scrolling the panel.
@@ -62,13 +68,14 @@ test("Selection follows what is selected: one Position & size, one Color, a Dele
   await expect(selection.getByRole("textbox", { exact: true, name: "X" })).toHaveCount(0);
 
   // A shape: title, position and size, color; no text controls.
-  await insertPanel(page).getByRole("button", { exact: true, name: "Insert Rectangle" }).click();
+  await insertVector(page, "Shapes", "Rectangle");
   await expect(selection).toContainText("Slide 1 · Shape · Rectangle");
   await expect(selection.getByRole("textbox", { exact: true, name: "Width" })).toHaveValue("240");
   await expect(selection.getByRole("combobox", { name: "Font" })).toHaveCount(0);
   await settledCanvasHash(page);
   let hash = await readSlideHash(page, 1);
-  const hex = selection.getByRole("textbox", { exact: true, name: "Hex color" });
+  // Toolcraft's own color control.
+  const hex = selection.getByRole("textbox", { exact: true, name: "Color hex" });
   await hex.fill("#00ff00");
   await hex.press("Enter");
   await expect.poll(() => readSlideHash(page, 1)).not.toBe(hash);
@@ -76,12 +83,15 @@ test("Selection follows what is selected: one Position & size, one Color, a Dele
   await expect(selection.getByRole("button", { exact: true, name: "Light" })).toHaveAttribute("aria-pressed", "true");
   await selection.getByRole("button", { exact: true, name: "Delete shape" }).click();
   await expect(page.locator("[data-posta-slide='1'] [data-posta-editor] [aria-label='Resize element']")).toHaveCount(0);
-  await expect(selection).toContainText("Click text, media");
+  await expect(selection).toContainText("Click something on the slide");
 
-  // The logo: Insert uploads it the first time; W keeps its proportions; tint can be removed.
+  // A logo: Insert > Brand uploads it, a click adds it to the slide; W keeps
+  // its proportions; tint can be removed.
   const chooser = page.waitForEvent("filechooser");
-  await insertPanel(page).getByRole("button", { exact: true, name: "Upload logo" }).click();
+  await (await openBrand(page)).getByRole("button", { exact: true, name: "Upload logos" }).click();
   await (await chooser).setFiles(fixtures.logo);
+  await page.keyboard.press("Escape");
+  await addLogo(page);
   await expect(selection).toContainText("Slide 1 · Logo");
   const width = selection.getByRole("textbox", { exact: true, name: "Width" });
   const height = selection.getByRole("textbox", { exact: true, name: "Height" });
@@ -95,9 +105,128 @@ test("Selection follows what is selected: one Position & size, one Color, a Dele
   await expect.poll(() => readSlideHash(page, 1)).not.toBe(hash);
   await selection.getByRole("button", { exact: true, name: "Remove tint" }).click();
   await expect.poll(() => readSlideHash(page, 1)).toBe(hash);
-  // Removing the logo hides it on this slide only; Insert > Logo brings it back.
+  // Removing it takes it off this slide; the file stays in Brand to add again.
   await selection.getByRole("button", { exact: true, name: "Remove logo from this slide" }).click();
   await expect(page.locator("[data-posta-slide='1'] [data-posta-logo]")).toHaveCount(0);
-  await insertPanel(page).getByRole("button", { exact: true, name: "Add logo" }).click();
+  await addLogo(page);
   await expect(page.locator("[data-posta-slide='1'] [data-posta-logo]")).toHaveAttribute("data-selected", "");
+});
+
+test("Shapes and Icons are separate popovers, and inserting opens a collapsed Selection", async ({ page }) => {
+  const iconify = await mockIconify(page);
+  await openPosta(page);
+  await setGuides(page, false);
+  await page.getByRole("button", { exact: true, name: "Collapse Selection section" }).click();
+  await expect(page.locator("[data-posta-selection-title]")).toHaveCount(0);
+
+  await insertPanel(page).getByRole("button", { exact: true, name: "Shapes" }).click();
+  // Four shapes and Custom SVG; no icons here.
+  await expect(page.getByRole("group", { exact: true, name: "Shapes" }).getByRole("button")).toHaveCount(5);
+  await expect(page.getByRole("button", { exact: true, name: "Insert ph:heart" })).toHaveCount(0);
+  await page.keyboard.press("Escape");
+
+  // Icons come from Iconify: 50 in categories first, then a search.
+  await insertPanel(page).getByRole("button", { exact: true, name: "Icons" }).click();
+  await expect(page.getByRole("button", { exact: true, name: "Insert ph:heart" })).toBeVisible();
+  await page.getByRole("textbox", { exact: true, name: "Search icons" }).fill("heart");
+  await expect(page.getByRole("button", { exact: true, name: "Insert mdi:heart-pulse" })).toBeVisible();
+  expect(iconify.some((request) => request.startsWith("/search?") && request.includes("query=heart+style%3Astroke"))).toBe(true);
+  await page.getByRole("button", { exact: true, name: "Insert mdi:heart-pulse" }).click();
+  await expect(page.locator("[data-posta-icons]")).toHaveCount(0);
+  await expect(selectionPanel(page)).toContainText("Slide 1 · Icon · Heart pulse");
+  expect(iconify).toContain("/mdi/heart-pulse.svg");
+  // A square icon stays square.
+  await expect(selectionPanel(page).getByRole("textbox", { exact: true, name: "Height" })).toHaveValue("240");
+  await expect(selectionPanel(page).getByRole("textbox", { exact: true, name: "Color hex" })).toBeVisible();
+});
+
+test("Shapes > Custom SVG inserts an uploaded SVG, cleaned and in its own proportions", async ({ page }) => {
+  await openPosta(page);
+  await setGuides(page, false);
+  await insertPanel(page).getByRole("button", { exact: true, name: "Shapes" }).click();
+  const chooser = page.waitForEvent("filechooser");
+  await page.getByRole("button", { exact: true, name: "Custom SVG" }).click();
+  await (await chooser).setFiles(fixtures.customSvg);
+  await expect(selectionPanel(page)).toContainText("Slide 1 · SVG · Custom shape");
+  await expect(selectionPanel(page).getByRole("textbox", { exact: true, name: "Width" })).toHaveValue("240");
+  await expect(selectionPanel(page).getByRole("textbox", { exact: true, name: "Height" })).toHaveValue("120");
+  // Scripts and event handlers are not saved.
+  await expect.poll(() => page.evaluate(() => localStorage.getItem("toolcraft:posta:state:v2") ?? "")).toContain("viewBox");
+  const saved = await page.evaluate(() => localStorage.getItem("toolcraft:posta:state:v2") ?? "");
+  expect(saved).not.toContain("alert(");
+});
+
+test("Brand holds the logos and fonts", async ({ page }) => {
+  await openPosta(page);
+  const brand = await openBrand(page);
+  await expect(brand.getByRole("button", { exact: true, name: "Upload logos" })).toBeVisible();
+  await expect(brand.getByRole("button", { exact: true, name: "Upload font" })).toBeVisible();
+});
+
+test("Icons: 50 to start in category clusters, a style switch, one category at a time, and style-filtered search", async ({ page }) => {
+  const iconify = await mockIconify(page);
+  await openPosta(page);
+  await insertPanel(page).getByRole("button", { exact: true, name: "Icons" }).click();
+  const picker = page.locator("[data-posta-icons]");
+  const tiles = picker.getByRole("button", { name: /^Insert / });
+  const clusters = picker.locator("[data-posta-icon-cluster]");
+  await expect(tiles).toHaveCount(50);
+  await expect(clusters).toHaveCount(10);
+  await expect(clusters.first().locator("span").first()).toHaveText("Popular");
+
+  // The style switch changes every icon: line by default, then fill, duotone.
+  await expect(tiles.first()).toHaveAccessibleName("Insert ph:heart");
+  await picker.getByRole("radio", { name: "Fill" }).or(picker.getByRole("button", { exact: true, name: "Fill" })).first().click();
+  await expect(tiles.first()).toHaveAccessibleName("Insert ph:heart-fill");
+  await picker.getByRole("radio", { name: "Duotone" }).or(picker.getByRole("button", { exact: true, name: "Duotone" })).first().click();
+  await expect(tiles.first()).toHaveAccessibleName("Insert ph:heart-duotone");
+
+  // One category shows all of its icons.
+  await picker.getByRole("combobox", { name: "Icon category" }).click();
+  await page.getByRole("option", { exact: true, name: "Arrows" }).click();
+  await expect(clusters).toHaveCount(1);
+  await expect(tiles).toHaveCount(20);
+  await expect(tiles.first()).toHaveAccessibleName("Insert ph:arrow-right-duotone");
+
+  // Searching in duotone asks Iconify for duotone icons and keeps only those,
+  // grouped by icon set.
+  await picker.getByRole("radio", { name: "Fill" }).or(picker.getByRole("button", { exact: true, name: "Fill" })).first().click();
+  await picker.getByRole("textbox", { exact: true, name: "Search icons" }).fill("heart");
+  await expect(picker.getByRole("button", { exact: true, name: "Insert mdi:heart" })).toBeVisible();
+  // Fill drops the outline icon from the results.
+  await expect(picker.getByRole("button", { exact: true, name: "Insert mdi:heart-outline" })).toHaveCount(0);
+  expect(iconify.some((request) => request.includes("query=heart+style%3Afill"))).toBe(true);
+  await expect(clusters).toHaveCount(1);
+  await expect(clusters.first()).toContainText("Material Design Icons");
+  await picker.getByRole("radio", { name: "Duotone" }).or(picker.getByRole("button", { exact: true, name: "Duotone" })).first().click();
+  await expect(picker).toContainText('No duotone icons match "heart"');
+  expect(iconify.some((request) => request.includes("query=heart+duotone"))).toBe(true);
+});
+
+test("Selection's color block shows the picker itself, and the eyedropper samples the screen", async ({ page }) => {
+  // Chrome's eyedropper opens a native picker; stand in for it.
+  await page.addInitScript(() => {
+    (window as unknown as { EyeDropper: unknown }).EyeDropper = class {
+      open() { return Promise.resolve({ sRGBHex: "#12ab34" }); }
+    };
+  });
+  await openPosta(page);
+  await setGuides(page, false);
+  await insertVector(page, "Shapes", "Rectangle");
+  const selection = selectionPanel(page);
+  const picker = selection.locator("[data-posta-color-picker]");
+  // Let the panel finish scrolling to Selection before clicking in it.
+  await page.waitForTimeout(600);
+  // The color area, hue bar and HEX field are on show, not behind a swatch.
+  await expect(picker.getByLabel("Color saturation and brightness", { exact: true })).toBeVisible();
+  await expect(picker.getByRole("textbox", { exact: true, name: "Color hex" })).toBeVisible();
+  await settledCanvasHash(page);
+  const before = await readSlideHash(page, 1);
+  // Clicking in the color area recolors the shape.
+  const area = (await picker.getByLabel("Color saturation and brightness", { exact: true }).boundingBox())!;
+  await page.mouse.click(area.x + area.width * 0.2, area.y + area.height * 0.8);
+  await expect.poll(() => readSlideHash(page, 1)).not.toBe(before);
+  // The eyedropper's color lands in the HEX field and on the shape.
+  await selection.getByRole("button", { exact: true, name: "Pick a color from the screen" }).click();
+  await expect(picker.getByRole("textbox", { exact: true, name: "Color hex" })).toHaveValue(/12AB34/iu);
 });

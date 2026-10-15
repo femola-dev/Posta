@@ -63,7 +63,10 @@ export function useHexInputHandlers({
     if (!normalizedDraft) return setDraftHexValue(hsvToHex(latestHsvRef.current).toUpperCase());
 
     setDraftHexValue(normalizedDraft.toUpperCase());
-    if (normalizedDraft !== hsvToHex(latestHsvRef.current)) {
+    // Posta: compare with the color the picker was given, not the live one.
+    // Typing already moved the live color to the draft, so a typed hex was
+    // never reported (seen once the picker is shown inline in Selection).
+    if (normalizedDraft.toLowerCase() !== normalizedHex.toLowerCase()) {
       applyOptimisticHex(normalizedDraft);
       emitChange(normalizedDraft);
     }
@@ -74,6 +77,7 @@ export function useHexInputHandlers({
     emitChange,
     isHexInputFocusedRef,
     latestHsvRef,
+    normalizedHex,
     onCommit,
     setDraftHexValue,
     setInteractionSourceState,

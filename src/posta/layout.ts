@@ -52,7 +52,10 @@ export type VectorElement = Readonly<{
   color: string;
   height: number;
   id: string;
-  kind: "shape" | "icon";
+  // "icon": an Iconify (or older Lucide) icon; "svg": a file the user
+  // uploaded. Both draw `svg`, with currentColor set to `color`.
+  kind: "shape" | "icon" | "svg";
+  // The shape name, the icon name ("mdi:heart") or the SVG's file name.
   shape: "rectangle" | "ellipse" | "triangle" | "line" | "star" | "heart" | string;
   svg?: string;
   width: number;
@@ -62,10 +65,22 @@ export type VectorElement = Readonly<{
 
 export type MediaPosition = Readonly<{ x: number; y: number }>;
 
+// A brand logo placed on a slide: any uploaded logo file (Insert > Brand),
+// freely positioned and sized with its proportions kept. A slide can hold
+// several.
+export type LogoItem = MediaFrame & Readonly<{ assetId: string; id: string; tint?: string }>;
+
+// Something on a slide that can be selected, moved and resized on its own.
+export type ElementKind = "text" | "vector" | "media" | "logo";
+export type ElementRef = Readonly<{ element: ElementKind; id: string }>;
+
 export type SlideLayout = Readonly<{
   // -1..1 within the media's overflow; 0 is centered.
   media: MediaPosition;
   mediaFrames?: readonly MediaItem[];
+  logos?: readonly LogoItem[];
+  // Before v4 a slide showed the one logo file at one frame (DeckSlide.logo
+  // switched it on). Kept only so old workspaces can be converted to `logos`.
   logoFrame?: MediaFrame;
   logoTint?: string;
   texts: readonly TextBox[];
@@ -76,7 +91,9 @@ export type SlideLayout = Readonly<{
 export type LayoutValue = Readonly<Record<string, SlideLayout>>;
 
 export type Selection =
-  | Readonly<{ element: "logo"; slideId: string }>
+  | Readonly<{ element: "logo"; id: string; slideId: string }>
+  // Shift-click: several elements of one slide, edited together.
+  | Readonly<{ element: "multi"; items: readonly ElementRef[]; slideId: string }>
   | Readonly<{ element: "slide"; slideId: string }>
   | Readonly<{ element: "media"; id?: string; slideId: string }>
   | Readonly<{ element: "text"; id: string; slideId: string }>
@@ -151,7 +168,7 @@ export function readSlideLayout(layout: unknown, slideId: string): SlideLayout {
           color: typeof vector.color === "string" && /^#[0-9a-f]{6}$/iu.test(vector.color) ? vector.color : "#e11d48",
           height: clamp(num(vector.height, 180), 8, 10_000),
           id: vector.id,
-          kind: oneOf(vector.kind, ["shape", "icon"], "shape"),
+          kind: oneOf(vector.kind, ["shape", "icon", "svg"], "shape"),
           shape: typeof vector.shape === "string" ? vector.shape : "rectangle",
           ...(typeof vector.svg === "string" ? { svg: vector.svg } : {}),
           width: clamp(num(vector.width, 240), 8, 10_000),
@@ -161,6 +178,7 @@ export function readSlideLayout(layout: unknown, slideId: string): SlideLayout {
       })
     : [];
   return {
+    ...(Array.isArray(item.logos) ? { logos: readLogoItems(item.logos) } : {}),
     ...(readMediaFrame(item.logoFrame) ? { logoFrame: readMediaFrame(item.logoFrame)! } : {}),
     ...(typeof item.logoTint === "string" && /^#[0-9a-f]{6}$/iu.test(item.logoTint) ? { logoTint: item.logoTint } : {}),
     ...(typeof item.mediaTint === "string" && /^#[0-9a-f]{6}$/iu.test(item.mediaTint) ? { mediaTint: item.mediaTint } : {}),
@@ -171,11 +189,42 @@ export function readSlideLayout(layout: unknown, slideId: string): SlideLayout {
   };
 }
 
+export function readLogoItems(value: unknown): LogoItem[] {
+  if (!Array.isArray(value)) return [];
+  const seen = new Set<string>();
+  return value.flatMap((raw) => {
+    const item = record(raw);
+    const frame = readMediaFrame(item);
+    if (!frame || typeof item.id !== "string" || typeof item.assetId !== "string" || seen.has(item.id)) return [];
+    seen.add(item.id);
+    return [{
+      ...frame,
+      assetId: item.assetId,
+      id: item.id,
+      ...(typeof item.tint === "string" && /^#[0-9a-f]{6}$/iu.test(item.tint) ? { tint: item.tint } : {}),
+    }];
+  });
+}
+
+const elementKinds: readonly ElementKind[] = ["text", "vector", "media", "logo"];
+
+function readElementRef(value: unknown): ElementRef | null {
+  const item = record(value);
+  return typeof item.id === "string" && elementKinds.includes(item.element as ElementKind)
+    ? { element: item.element as ElementKind, id: item.id }
+    : null;
+}
+
 export function readSelection(value: unknown): Selection {
   const item = record(value);
   if (typeof item.slideId !== "string") return null;
   if (item.element === "media") return { element: "media", ...(typeof item.id === "string" ? { id: item.id } : {}), slideId: item.slideId };
-  if (item.element === "logo") return { element: "logo", slideId: item.slideId };
+  // A pre-v4 logo selection has no id; it falls back to the slide.
+  if (item.element === "logo") return typeof item.id === "string" ? { element: "logo", id: item.id, slideId: item.slideId } : { element: "slide", slideId: item.slideId };
+  if (item.element === "multi" && Array.isArray(item.items)) {
+    const items = item.items.map(readElementRef).filter((ref): ref is ElementRef => ref !== null);
+    return items.length > 0 ? { element: "multi", items, slideId: item.slideId } : { element: "slide", slideId: item.slideId };
+  }
   if (item.element === "slide") return { element: "slide", slideId: item.slideId };
   if (item.element === "text" && typeof item.id === "string") {
     return { element: "text", id: item.id, slideId: item.slideId };
@@ -191,7 +240,25 @@ export function readSelectionOnSlide(value: unknown, slideId: string | null, lay
   if (selection.element === "media" && selection.id && !layout.mediaFrames?.some((frame) => frame.id === selection.id)) return null;
   if (selection.element === "text" && !layout.texts.some((box) => box.id === selection.id)) return null;
   if (selection.element === "vector" && !layout.vectors?.some((vector) => vector.id === selection.id)) return null;
+  if (selection.element === "logo" && !layout.logos?.some((logo) => logo.id === selection.id)) return null;
+  if (selection.element === "multi") {
+    // Drop elements deleted since; one left is a plain selection again.
+    const items = selection.items.filter((ref) => hasElement(layout, ref));
+    if (items.length === 0) return null;
+    if (items.length === 1) return { ...items[0]!, slideId: selection.slideId } as Selection;
+    return items.length === selection.items.length ? selection : { ...selection, items };
+  }
   return selection;
+}
+
+/** Whether the element still exists on this slide. */
+export function hasElement(layout: SlideLayout, ref: ElementRef): boolean {
+  switch (ref.element) {
+    case "text": return layout.texts.some((box) => box.id === ref.id);
+    case "vector": return !!layout.vectors?.some((vector) => vector.id === ref.id);
+    case "media": return !!layout.mediaFrames?.some((frame) => frame.id === ref.id);
+    case "logo": return !!layout.logos?.some((logo) => logo.id === ref.id);
+  }
 }
 
 export function withSlideLayout(layout: unknown, slideId: string, next: SlideLayout): LayoutValue {
@@ -208,6 +275,11 @@ export function updateTextBox(
 
 export function updateVector(slide: SlideLayout, id: string, patch: Partial<Omit<VectorElement, "id">>): SlideLayout {
   return { ...slide, vectors: (slide.vectors ?? []).map((vector) => vector.id === id ? { ...vector, ...patch } : vector) };
+}
+
+export function newLogoId(): string {
+  idCounter += 1;
+  return `logo-${Date.now().toString(36)}-${idCounter.toString(36)}`;
 }
 
 export function newVectorId(): string {

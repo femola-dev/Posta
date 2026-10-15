@@ -11,6 +11,7 @@ import {
   useToolcraftProductSceneFrame,
   useToolcraftSelector,
 } from "@/toolcraft/runtime/react";
+import { useToolcraftStore } from "@/toolcraft/runtime/react/app-shell/toolcraft-store-context";
 
 import { closeClipsExcept, openClip, type ClipDecoder } from "../posta/clip-decoder";
 import { setEditingTextId, useEditingTextId } from "../posta/editor-ui";
@@ -24,7 +25,7 @@ import {
   loadImage,
   publishPresentationUrls,
 } from "../posta/media-resources";
-import { getLogoPlacement, getMediaPlacement, renderSlide, type DrawableSource } from "../posta/render-slide";
+import { getMediaPlacement, renderSlide, type DrawableSource } from "../posta/render-slide";
 import { vectorImageUrl } from "../posta/vector-image";
 import {
   findUploadedAsset,
@@ -32,7 +33,7 @@ import {
   readBrand,
   readDeck,
   resolveSlides,
-  slideGap,
+  slideStride,
   getMediaKind,
   type BrandSettings,
   type PostaMediaAsset,
@@ -42,6 +43,8 @@ import {
 import type { MediaItem } from "../posta/media-frame";
 import styles from "./PostaCanvas.module.css";
 import { postaPipeline } from "./posta-pipeline";
+import { fitWholeDeckNext } from "./canvas-fit";
+import { placeLogo } from "./logo-placement";
 import { SlideEditor } from "./SlideEditor";
 
 const previewTargets = [...Object.values(postaTargets), "canvas.renderScale", "canvas.workspaceBackground"] as const;
@@ -147,7 +150,10 @@ export function PostaCanvas() {
     if (!fitOnMount.current) return;
     let inner = 0;
     const outer = requestAnimationFrame(() => {
-      inner = requestAnimationFrame(() => dispatch({ type: "canvas.center" }));
+      inner = requestAnimationFrame(() => {
+        fitWholeDeckNext();
+        dispatch({ type: "canvas.center" });
+      });
     });
     return () => {
       cancelAnimationFrame(outer);
@@ -198,9 +204,16 @@ export function PostaCanvas() {
       : null) ?? slides[0]?.id;
   const logoAsset = findUploadedAsset(assets, postaTargets.logo);
   const logoUrl = logoAsset ? urls.get(logoAsset.id) : undefined;
+  // Every brand logo file, by asset id, for the placed logos.
+  const logoUrlsKey = JSON.stringify(assets
+    .filter((asset) => asset.sourceTarget === postaTargets.logo && asset.lifecycle !== "unavailable")
+    .flatMap((asset) => (urls.get(asset.id) ? [[asset.id, urls.get(asset.id)!]] : [])));
+  const logoUrls = useMemo(() => new Map(JSON.parse(logoUrlsKey) as [string, string][]), [logoUrlsKey]);
   useEffect(() => {
-    if (logoUrl && !getLoadedImage(logoUrl)) loadImage(logoUrl).then(redraw, () => undefined);
-  }, [logoUrl]);
+    for (const url of [logoUrl, ...logoUrls.values()]) {
+      if (url && !getLoadedImage(url)) loadImage(url).then(redraw, () => undefined);
+    }
+  }, [logoUrl, logoUrls]);
 
   if (frame.kind !== "ready") return null;
   const dpr = window.devicePixelRatio || 1;
@@ -223,8 +236,9 @@ export function PostaCanvas() {
           guides={values[postaTargets.guides] !== false}
           key={slide.id}
           layoutValue={values[postaTargets.layout]}
-          left={slide.index * (size.width + slideGap)}
+          left={slide.index * slideStride(size.width)}
           logoUrl={logoUrl}
+          logoUrls={logoUrls}
           pipeline={pipeline}
           selected={slide.id === selectedSlideId}
           selectionValue={selectionValue}
@@ -252,6 +266,7 @@ type SlideViewProps = Readonly<{
   layoutValue: unknown;
   left: number;
   logoUrl: string | undefined;
+  logoUrls: ReadonlyMap<string, string>;
   pipeline: ReturnType<typeof useToolcraftPipeline>;
   selected: boolean;
   selectionValue: unknown;
@@ -266,6 +281,7 @@ type SlideViewProps = Readonly<{
 /** One slide on the canvas: its own canvas plus the editor overlay. */
 function SlideView(props: SlideViewProps) {
   const { backingScale, brand, size, slide, url } = props;
+  const store = useToolcraftStore();
   const [, redraw] = useReducer((n: number) => n + 1, 0);
   const framedSources = useRef(new Map<string, DrawableSource>());
   const vectorSources = useRef(new Map<string, { url: string; source: DrawableSource }>());
@@ -333,7 +349,14 @@ function SlideView(props: SlideViewProps) {
         const decoded = drawable?.source as VideoFrame | undefined;
         media = drawable && decoded && decoded.displayWidth > 0 ? drawable : null;
       }
-      const logoImage = props.logoUrl ? getLoadedImage(props.logoUrl) : null;
+      // The pre-v4 slide logo, until LogoMigrationHost converts it.
+      const logoImage = slide.settings.logo && props.logoUrl ? getLoadedImage(props.logoUrl) : null;
+      const logos = new Map<string, DrawableSource>();
+      for (const [assetId, logoUrl] of props.logoUrls) {
+        const image = getLoadedImage(logoUrl);
+        const source = image ? imageDrawable(image) : null;
+        if (source) logos.set(assetId, source);
+      }
       mediaRef.current = media ? getMediaPlacement(size, media, slide.settings.fit, layout.media, slide.settings.zoom) : null;
       renderSlide(
         ctx,
@@ -349,6 +372,7 @@ function SlideView(props: SlideViewProps) {
           vectorSources: new Map([...vectorSources.current].map(([id, item]) => [id, item.source])),
           layout,
           logo: logoImage ? imageDrawable(logoImage) : null,
+          logos,
           media,
           slide,
         },
@@ -390,8 +414,7 @@ function SlideView(props: SlideViewProps) {
         hasMedia={slide.asset !== null}
         layout={layout}
         layoutValue={props.layoutValue}
-        logoFrame={slide.settings.logo && props.logoUrl && getLoadedImage(props.logoUrl)
-          ? layout.logoFrame ?? getLogoPlacement(size.width, size.height, getLoadedImage(props.logoUrl)!, brand) : null}
+        onDropLogo={(assetId, point) => void placeLogo(props.dispatch, store.getState, assetId, slide.id, point)}
         mediaSize={mediaRef.current}
         selected={props.selected}
         selection={selection}

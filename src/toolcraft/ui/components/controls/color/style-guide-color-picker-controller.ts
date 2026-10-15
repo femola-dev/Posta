@@ -218,6 +218,7 @@ function useColorValueHandlers(
 
 export function useColorPickerController({
   value,
+  defaultFormatMode = DEFAULT_COLOR_FORMAT_MODE,
   disabled = false,
   hexInputId,
   hexInputLabel = "Hex color",
@@ -232,7 +233,7 @@ export function useColorPickerController({
   const generatedHexInputId = useId();
   const [isSurfaceDragging, setIsSurfaceDragging] = useState(false);
   const [colorFormatMode, setColorFormatMode] = useState<ColorFormatMode>(
-    DEFAULT_COLOR_FORMAT_MODE,
+    defaultFormatMode,
   );
   const colorSurfaceModel = getColorSurfaceModel(colorFormatMode);
   const surfaceModelRef = useRef<ColorSurfaceModel>(colorSurfaceModel);

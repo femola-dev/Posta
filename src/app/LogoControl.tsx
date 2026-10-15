@@ -1,71 +1,82 @@
-// The logo: one uploaded file (Brand > Logo file) with an independent, freely
-// editable frame on each slide. Brand shows whether it is on the selected
-// slide; selecting the logo puts its position, size and tint in Selection.
+// Logos are placed elements (layout.logos): any number of brand logo files
+// (Insert > Brand), dragged or clicked onto a slide, each freely positioned
+// with its proportions kept. Before v4 there was one logo file, switched on
+// per slide (DeckSlide.logo) at one frame per slide. This host converts those
+// slides to placed logos once, so old workspaces keep their logos.
 
-import { useEffect, useRef } from "react";
+import { useEffect } from "react";
 
-import { useToolcraftDispatch, useToolcraftMediaPresentationUrls, useToolcraftSelector, type ToolcraftCustomControlRendererProps } from "@/toolcraft/runtime/react";
+import { useToolcraftDispatch, useToolcraftMediaPresentationUrls, useToolcraftSelector } from "@/toolcraft/runtime/react";
 import { useToolcraftStore } from "@/toolcraft/runtime/react/app-shell/toolcraft-store-context";
-import { Switch } from "@/toolcraft/ui";
 
+import { newLogoId, readSlideLayout, withSlideLayout, type SlideLayout } from "../posta/layout";
 import { loadImage } from "../posta/media-resources";
-import { findUploadedAsset, postaTargets, updateDeckSlide } from "../posta/slide-model";
-import { readEditorContext } from "./editor-context";
-import { writeDeck, writeSelection, writeSlideLayout } from "./layout-commands";
-import styles from "./PanelControls.module.css";
+import { getLogoPlacement } from "../posta/render-slide";
+import { findUploadedAsset, postaTargets, readBrand, readDeck, type MediaAsset } from "../posta/slide-model";
 
-/**
- * Always mounted (EditorHosts.tsx): a newly uploaded logo starts centered on
- * the selected slide, shown and selected. A replacement keeps the existing
- * frame. Runs whether the upload came from Brand, Insert or a canvas drop.
- */
-export function LogoPlacementHost() {
+/** Always mounted (EditorHosts.tsx). */
+export function LogoMigrationHost() {
   const store = useToolcraftStore();
   const dispatch = useToolcraftDispatch();
   const mediaAssets = useToolcraftSelector((s) => s.mediaAssets);
+  const legacyKey = useToolcraftSelector((s) =>
+    readDeck(s.values, s.mediaAssets as readonly MediaAsset[]).slides.filter((slide) => slide.logo).map((slide) => slide.id).join(","));
   const urls = useToolcraftMediaPresentationUrls(mediaAssets);
-  const asset = findUploadedAsset(mediaAssets, postaTargets.logo);
+  const asset = findUploadedAsset(mediaAssets as readonly MediaAsset[], postaTargets.logo);
   const url = asset ? urls.get(asset.id) : undefined;
-  // The logo present when the workspace opened is not a fresh upload.
-  const previousAsset = useRef<string | null | undefined>(undefined);
+
   useEffect(() => {
-    if (previousAsset.current === undefined && (!asset || url)) {
-      previousAsset.current = asset?.id ?? null;
+    if (!legacyKey) return;
+    const finish = (convert: ((layout: SlideLayout) => SlideLayout) | null) => {
+      const state = store.getState();
+      const deck = readDeck(state.values, state.mediaAssets as readonly MediaAsset[]);
+      const legacy = deck.slides.filter((slide) => slide.logo);
+      if (legacy.length === 0) return;
+      if (convert) {
+        let layoutValue: unknown = state.values[postaTargets.layout];
+        for (const slide of legacy) layoutValue = withSlideLayout(layoutValue, slide.id, convert(readSlideLayout(layoutValue, slide.id)));
+        dispatch({ history: "skip", target: postaTargets.layout, type: "controls.setValue", value: layoutValue });
+      }
+      // Not an edit of the user's: no undo step.
+      dispatch({
+        history: "skip",
+        target: postaTargets.deck,
+        type: "controls.setValue",
+        value: { ...deck, slides: deck.slides.map((slide) => (slide.logo ? { ...slide, logo: false } : slide)) },
+      });
+    };
+    // No logo file: nothing was showing, so there is nothing to convert.
+    if (!asset) {
+      finish(null);
       return;
     }
-    if (!asset) { previousAsset.current = null; return; }
-    if (!url || previousAsset.current === asset.id) return;
-    previousAsset.current = asset.id;
+    if (!url) return;
     let active = true;
     loadImage(url).then((image) => {
       if (!active) return;
-      const current = store.getState();
-      const { slide, deck, layout, layoutValue } = readEditorContext(current);
-      if (!slide) return;
-      const width = current.canvas.size.width * 0.18;
-      const height = width * image.naturalHeight / image.naturalWidth;
-      const logoFrame = layout.logoFrame ?? {
-        x: (current.canvas.size.width - width) / 2,
-        y: (current.canvas.size.height - height) / 2, width, height,
-      };
-      writeSlideLayout(dispatch, layoutValue, slide.id, { ...layout, logoFrame }, { label: "Place logo" });
-      if (!slide.settings.logo) writeDeck(dispatch, updateDeckSlide(deck, slide.id, { logo: true }), { label: "Show logo" });
-      writeSelection(dispatch, { element: "logo", slideId: slide.id });
+      const state = store.getState();
+      const brand = readBrand(state.values);
+      const { height, width } = state.canvas.size;
+      finish((layout) => {
+        const { logoFrame, logoTint, ...rest } = layout;
+        const frame = logoFrame ?? getLogoPlacement(width, height, { height: image.naturalHeight, width: image.naturalWidth }, brand);
+        return {
+          ...rest,
+          logos: [...(layout.logos ?? []), {
+            assetId: asset.id,
+            height: frame.height,
+            id: newLogoId(),
+            width: frame.width,
+            x: frame.x,
+            y: frame.y,
+            ...(logoTint ? { tint: logoTint } : {}),
+          }],
+        };
+      });
     }, () => undefined);
-    return () => { active = false; };
-  }, [url, asset?.id, store, dispatch]);
+    return () => {
+      active = false;
+    };
+  }, [legacyKey, asset, url, store, dispatch]);
   return null;
-}
-
-/** Brand > Logo: the heading above the logo file, and whether it is on the selected slide. */
-export function LogoControl({ dispatch, state }: ToolcraftCustomControlRendererProps) {
-  const asset = findUploadedAsset(state.mediaAssets, postaTargets.logo);
-  const { slide, deck } = readEditorContext(state);
-  return <div className={styles.stack} data-posta-logo-controls="">
-    <span className={styles.label}>Logo</span>
-    {asset && slide ? <Switch checked={slide.settings.logo} name="Logo on this slide" onCheckedChange={(logo) => {
-      writeDeck(dispatch, updateDeckSlide(deck, slide.id, { logo }), { label: logo ? "Show logo" : "Hide logo on slide" });
-      writeSelection(dispatch, logo ? { element: "logo", slideId: slide.id } : { element: "slide", slideId: slide.id });
-    }} /> : null}
-  </div>;
 }

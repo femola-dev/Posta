@@ -1,19 +1,21 @@
 // The top of the Selection section. With an element selected (text box,
 // media frame, shape, icon or logo) it names it, offers Delete, and holds the
-// one Position & size block every kind shares: the nine-position grid snaps it
-// to the slide's safe margins and X/Y/W/H set it exactly (the logo keeps its
-// proportions). Dragging on the canvas does the same. With no element
-// selected it shows the selected slide's own settings.
+// one Position & size block every kind shares: the Position grid snaps it to
+// the slide's safe margins, X/Y/W/H set it exactly, and Alignment lines it up
+// with the slide (or a multi-selection with each other) (logos keep their
+// proportions). Dragging on the canvas does the same. A shift-click
+// multi-selection gets the same block for the group's box: aligning or moving
+// it moves every element, W/H scale them together. With no element selected
+// it shows the selected slide's own settings.
 
-import { Trash2 } from "lucide-react";
+import { AlignCenterHorizontal, AlignCenterVertical, AlignEndHorizontal, AlignEndVertical, AlignStartHorizontal, AlignStartVertical, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import type { ToolcraftCustomControlRendererProps } from "@/toolcraft/runtime/react";
 import { AnchorGrid, Button, Color, InputGroup, InputGroupAddon, InputGroupInput, InputGroupText } from "@/toolcraft/ui";
 
 import type { MediaFrame } from "../posta/media-frame";
-import { getLoadedImage, getPresentationUrl } from "../posta/media-resources";
-import { getLogoPlacement } from "../posta/render-slide";
+import { alignElements, boundsOf, describeRefs, moveElements, removeElements, scaleElements, type AlignEdge } from "../posta/elements";
 import {
   matchMediaAnchor,
   matchTextBoxAnchor,
@@ -25,9 +27,10 @@ import {
   removeTextBox,
   updateTextBox,
   type Anchor,
+  type ElementRef,
   type SlideLayout,
 } from "../posta/layout";
-import { findUploadedAsset, postaTargets, readBrand, readHexColor, updateDeckSlide } from "../posta/slide-model";
+import { readBrand, readHexColor, updateDeckSlide } from "../posta/slide-model";
 import { readEditorContext } from "./editor-context";
 import { gestureGroup, writeDeck, writeSelection, writeSlideLayout } from "./layout-commands";
 import styles from "./PanelControls.module.css";
@@ -88,29 +91,58 @@ const fields = [
   { key: "height", label: "H", name: "Height" },
 ] as const;
 
-/** Align grid beside X/Y/W/H: the one Position & size block. */
+const alignButtons: readonly Readonly<{ edge: AlignEdge; icon: React.ReactNode; label: string }>[] = [
+  { edge: "left", icon: <AlignStartVertical />, label: "Align left edges" },
+  { edge: "center", icon: <AlignCenterVertical />, label: "Align horizontal centers" },
+  { edge: "right", icon: <AlignEndVertical />, label: "Align right edges" },
+  { edge: "top", icon: <AlignStartHorizontal />, label: "Align top edges" },
+  { edge: "middle", icon: <AlignCenterHorizontal />, label: "Align vertical centers" },
+  { edge: "bottom", icon: <AlignEndHorizontal />, label: "Align bottom edges" },
+];
+
+/**
+ * The one Position & size block: the Position grid (the nine spots inside
+ * the safe margins) beside X/Y/W/H, then Alignment: one element lines up
+ * with the slide's edges or center, several with each other.
+ */
 function PositionSize({
   anchor,
   onAlign,
+  onAlignEdge,
   onRect,
   rect,
 }: Readonly<{
   anchor: Anchor | null;
   onAlign: (anchor: Anchor) => void;
+  onAlignEdge?: (edge: AlignEdge) => void;
   onRect?: (patch: Partial<Rect>) => void;
   rect?: Rect;
 }>) {
   return (
-    <div className={styles.arrange} data-posta-position="">
-      <AnchorGrid compact name="Align" onValueChange={(next) => onAlign(next as Anchor)} value={anchor} />
-      {rect && onRect ? (
-        <div className={styles.pair}>
-          {fields.map(({ key, label, name }) => (
-            <NumberField ariaLabel={name} key={key} label={label} onCommit={(value) => onRect({ [key]: value })} value={Math.round(rect[key])} />
-          ))}
+    <>
+      <div className={styles.arrange} data-posta-position="">
+        <AnchorGrid compact name="Position" onValueChange={(next) => onAlign(next as Anchor)} value={anchor} />
+        {rect && onRect ? (
+          <div className={styles.pair}>
+            {fields.map(({ key, label, name }) => (
+              <NumberField ariaLabel={name} key={key} label={label} onCommit={(value) => onRect({ [key]: value })} value={Math.round(rect[key])} />
+            ))}
+          </div>
+        ) : null}
+      </div>
+      {onAlignEdge ? (
+        <div className={styles.field} data-posta-alignment="">
+          <span className={styles.label}>Alignment</span>
+          <div aria-label="Alignment" className={styles.segments} role="group">
+            {alignButtons.map(({ edge, icon, label }) => (
+              <Button aria-label={label} key={edge} onClick={() => onAlignEdge(edge)} size="icon" title={label} type="button" variant="ghost">
+                {icon}
+              </Button>
+            ))}
+          </div>
         </div>
       ) : null}
-    </div>
+    </>
   );
 }
 
@@ -127,31 +159,9 @@ function Header({ onDelete, deleteLabel, title }: Readonly<{ deleteLabel?: strin
   );
 }
 
-/**
- * When something new is selected on the canvas and its controls are cut off,
- * scroll the panel so the Selection section starts at the top.
- */
-function useRevealSelection(key: string | null): void {
-  useEffect(() => {
-    if (!key) return;
-    const target = document.querySelector('[data-toolcraft-control-target="editor.selection"]');
-    const section = target?.closest("[data-toolcraft-controls-section-anchor]");
-    let scroller = section?.parentElement ?? null;
-    while (scroller && !/(auto|scroll)/u.test(getComputedStyle(scroller).overflowY)) scroller = scroller.parentElement;
-    if (!section || !scroller) return;
-    const view = scroller.getBoundingClientRect();
-    const box = section.getBoundingClientRect();
-    if (box.top >= view.top && box.bottom <= view.bottom) return;
-    scroller.scrollTo({ behavior: "smooth", top: scroller.scrollTop + box.top - view.top });
-  }, [key]);
-}
-
 export function MovementControl({ dispatch, state }: ToolcraftCustomControlRendererProps) {
   const values = state.values;
   const { deck, layout, layoutValue, selection, slide } = readEditorContext(state);
-  useRevealSelection(selection && selection.element !== "slide"
-    ? `${selection.slideId}:${selection.element}:${"id" in selection ? (selection.id ?? "") : ""}`
-    : null);
   if (!slide) return <p className={styles.hint}>Add a slide in Slides to start.</p>;
   const slideId = slide.id;
   const frame = state.canvas.size;
@@ -163,10 +173,14 @@ export function MovementControl({ dispatch, state }: ToolcraftCustomControlRende
   const clean = (patch: Partial<Rect>): Partial<Rect> => Object.fromEntries(Object.entries(patch).map(([key, value]) =>
     [key, key === "width" || key === "height" ? Math.max(16, snap(value)) : snap(value)]));
   const prefix = `Slide ${slide.index + 1}`;
+  // Alignment: one element against the slide, several against their group's box.
+  const alignTo = (refs: readonly ElementRef[]) => (edge: AlignEdge) => {
+    const target = refs.length > 1 ? boundsOf(layout, refs) : { height: frame.height, width: frame.width, x: 0, y: 0 };
+    if (target) write(alignElements(layout, refs, edge, target), refs.length > 1 ? "Align elements" : "Align element");
+  };
 
   // --- Nothing on the slide selected: the slide itself --------------------
   if (!selection || selection.element === "slide") {
-    const hasLogo = !!findUploadedAsset(state.mediaAssets, postaTargets.logo);
     return (
       <div className={styles.stack} data-posta-selected-slide={slide.index + 1}>
         <Header title={prefix} />
@@ -199,40 +213,75 @@ export function MovementControl({ dispatch, state }: ToolcraftCustomControlRende
           ) : null}
         </div>
         <p className={styles.hint}>
-          Click text, media, a shape{hasLogo ? " or the logo" : ""} on the slide to edit it. Export saves this slide.
+          Click something on the slide to edit it; shift-click to select several. Export saves this slide.
         </p>
+      </div>
+    );
+  }
+
+  // --- Several elements (shift-click) --------------------------------------
+  if (selection.element === "multi") {
+    const refs = selection.items;
+    const bounds = boundsOf(layout, refs);
+    if (!bounds) return null;
+    const moveTo = (x: number, y: number, label: string) => write(moveElements(layout, refs, x - bounds.x, y - bounds.y), label);
+    return (
+      <div className={styles.stack} data-posta-movement="multi">
+        <Header
+          deleteLabel="Delete selected elements"
+          onDelete={() => { write(removeElements(layout, refs), "Delete elements"); selectSlide(); }}
+          title={`${prefix} · ${describeRefs(refs)}`}
+        />
+        <PositionSize
+          anchor={matchVectorAnchor(bounds, frame, margin)}
+          onAlign={(anchor) => {
+            const at = placeVector(bounds, anchor, frame, margin);
+            moveTo(at.x, at.y, "Position elements");
+          }}
+          onAlignEdge={alignTo(refs)}
+          onRect={(patch) => {
+            const next = clean(patch);
+            if (next.x !== undefined || next.y !== undefined) {
+              moveTo(next.x ?? bounds.x, next.y ?? bounds.y, "Move elements");
+              return;
+            }
+            // W or H scales the whole group, keeping its proportions.
+            const factor = next.width !== undefined ? next.width / bounds.width : (next.height ?? bounds.height) / bounds.height;
+            write(scaleElements(layout, refs, bounds, { ...bounds, height: bounds.height * factor, width: bounds.width * factor }), "Resize elements");
+          }}
+          rect={bounds}
+        />
+        <p className={styles.hint}>Shift-click on the slide to add or remove elements.</p>
       </div>
     );
   }
 
   // --- Logo -----------------------------------------------------------------
   if (selection.element === "logo") {
-    const asset = findUploadedAsset(state.mediaAssets, postaTargets.logo);
-    const url = asset ? getPresentationUrl(asset.id) : null;
-    const image = url ? getLoadedImage(url) : null;
-    const logo = layout.logoFrame
-      ?? (image ? getLogoPlacement(frame.width, frame.height, { height: image.naturalHeight, width: image.naturalWidth }, readBrand(values)) : null);
-    const remove = () => {
-      writeDeck(dispatch, updateDeckSlide(deck, slideId, { logo: false }), { label: "Hide logo on slide" });
-      selectSlide();
-    };
+    const logo = layout.logos?.find((item) => item.id === selection.id);
+    if (!logo) return null;
+    const update = (next: MediaFrame, label: string) =>
+      write({ ...layout, logos: layout.logos?.map((item) => (item.id === logo.id ? { ...item, ...next } : item)) }, label);
     return (
       <div className={styles.stack} data-posta-movement="logo">
-        <Header deleteLabel="Remove logo from this slide" onDelete={remove} title={`${prefix} · Logo`} />
-        {logo ? (
-          <PositionSize
-            anchor={matchVectorAnchor(logo, frame, margin)}
-            onAlign={(anchor) => write({ ...layout, logoFrame: { ...logo, ...placeVector(logo, anchor, frame, margin) } }, "Align logo")}
-            onRect={(patch) => {
-              // Proportions stay locked: width drives height and vice versa.
-              const next = { ...logo, ...clean(patch) };
-              if (patch.width !== undefined) next.height = next.width * logo.height / logo.width;
-              if (patch.height !== undefined) next.width = next.height * logo.width / logo.height;
-              write({ ...layout, logoFrame: next }, "Edit logo frame");
-            }}
-            rect={logo}
-          />
-        ) : <p className={styles.hint}>Loading logo…</p>}
+        <Header
+          deleteLabel="Remove logo from this slide"
+          onDelete={() => { write(removeElements(layout, [{ element: "logo", id: logo.id }]), "Remove logo"); selectSlide(); }}
+          title={`${prefix} · Logo`}
+        />
+        <PositionSize
+          anchor={matchVectorAnchor(logo, frame, margin)}
+          onAlign={(anchor) => update({ ...logo, ...placeVector(logo, anchor, frame, margin) }, "Position logo")}
+          onAlignEdge={alignTo([{ element: "logo", id: logo.id }])}
+          onRect={(patch) => {
+            // Proportions stay locked: width drives height and vice versa.
+            const next = { ...logo, ...clean(patch) };
+            if (patch.width !== undefined) next.height = next.width * logo.height / logo.width;
+            if (patch.height !== undefined) next.width = next.height * logo.width / logo.height;
+            update(next, "Edit logo frame");
+          }}
+          rect={logo}
+        />
       </div>
     );
   }
@@ -252,7 +301,8 @@ export function MovementControl({ dispatch, state }: ToolcraftCustomControlRende
         />
         <PositionSize
           anchor={matchVectorAnchor(item, frame, margin)}
-          onAlign={(anchor) => update(placeVector(item, anchor, frame, margin), "Align media frame")}
+          onAlign={(anchor) => update(placeVector(item, anchor, frame, margin), "Position media frame")}
+          onAlignEdge={alignTo([{ element: "media", id: item.id }])}
           onRect={(patch) => update(clean(patch), "Edit media frame")}
           rect={item}
         />
@@ -279,7 +329,9 @@ export function MovementControl({ dispatch, state }: ToolcraftCustomControlRende
   if (selection.element === "vector") {
     const vector = layout.vectors?.find((item) => item.id === selection.id);
     if (!vector) return null;
-    const kind = vector.kind === "icon" ? "Icon" : "Shape";
+    const kind = vector.kind === "icon" ? "Icon" : vector.kind === "svg" ? "SVG" : "Shape";
+    // "mdi:heart-outline" → "Heart outline"; shapes and SVG files by name.
+    const name = (vector.kind === "icon" ? vector.shape.split(":").pop()! : vector.shape).replace(/[-_]+/gu, " ");
     const update = (patch: Partial<Rect>, label: string) =>
       write({ ...layout, vectors: layout.vectors?.map((item) => item.id === vector.id ? { ...item, ...patch } : item) }, label);
     return (
@@ -287,11 +339,12 @@ export function MovementControl({ dispatch, state }: ToolcraftCustomControlRende
         <Header
           deleteLabel={`Delete ${kind.toLowerCase()}`}
           onDelete={() => { write({ ...layout, vectors: layout.vectors?.filter((item) => item.id !== vector.id) }, "Delete element"); selectSlide(); }}
-          title={`${prefix} · ${kind} · ${vector.shape.charAt(0).toUpperCase()}${vector.shape.slice(1)}`}
+          title={`${prefix} · ${kind} · ${name.charAt(0).toUpperCase()}${name.slice(1)}`}
         />
         <PositionSize
           anchor={matchVectorAnchor(vector, frame, margin)}
-          onAlign={(anchor) => update(placeVector(vector, anchor, frame, margin), "Align element")}
+          onAlign={(anchor) => update(placeVector(vector, anchor, frame, margin), "Position element")}
+          onAlignEdge={alignTo([{ element: "vector", id: vector.id }])}
           onRect={(patch) => update(clean(patch), "Edit element")}
           rect={vector}
         />
@@ -312,7 +365,8 @@ export function MovementControl({ dispatch, state }: ToolcraftCustomControlRende
       />
       <PositionSize
         anchor={matchTextBoxAnchor(box, frame, margin)}
-        onAlign={(anchor) => write(updateTextBox(layout, box.id, placeTextBox(box, anchor, frame, margin)), "Align text")}
+        onAlign={(anchor) => write(updateTextBox(layout, box.id, placeTextBox(box, anchor, frame, margin)), "Position text")}
+        onAlignEdge={alignTo([{ element: "text", id: box.id }])}
         onRect={(patch) => write(updateTextBox(layout, box.id, clean(patch)), patch.width !== undefined || patch.height !== undefined ? "Resize text" : "Move text")}
         rect={box}
       />

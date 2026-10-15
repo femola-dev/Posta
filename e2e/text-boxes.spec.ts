@@ -113,9 +113,9 @@ test("text and color edits restyle the selected text box", async ({ page }) => {
   await expect(panel.getByRole("textbox", { name: "Letter spacing" })).toHaveValue("10%");
   hash = await nextSettledCanvasHash(page, hash);
 
-  await panel.getByRole("button", { name: "Align right" }).click();
+  await panel.getByRole("button", { exact: true, name: "Align right" }).click();
   hash = await nextSettledCanvasHash(page, hash);
-  await panel.getByRole("button", { name: "Align bottom" }).click();
+  await panel.getByRole("button", { exact: true, name: "Align bottom" }).click();
   hash = await nextSettledCanvasHash(page, hash);
   await panel.getByRole("button", { name: "Accent" }).click();
   await nextSettledCanvasHash(page, hash);
@@ -124,7 +124,7 @@ test("text and color edits restyle the selected text box", async ({ page }) => {
   await page.reload();
   await textBoxes(page).first().click();
   await expect(typography(page).getByRole("textbox", { name: "Font size" })).toHaveValue("48");
-  await expect(typography(page).getByRole("button", { name: "Align right" })).toHaveAttribute("aria-pressed", "true");
+  await expect(typography(page).getByRole("button", { exact: true, name: "Align right" })).toHaveAttribute("aria-pressed", "true");
 });
 
 test("a static font file is named from its own tables", async ({ page }) => {
@@ -143,7 +143,7 @@ test("Insert > Text adds a text box in the last style; Delete and the Delete but
   // Clicking an empty corner selects the slide: Selection shows the slide.
   const canvas = (await page.locator("[data-posta-editor]").boundingBox())!;
   await page.mouse.click(canvas.x + 20, canvas.y + 20);
-  await expect(movement(page)).toContainText("Click text, media");
+  await expect(movement(page)).toContainText("Click something on the slide");
   await expect(typography(page).getByRole("combobox", { name: "Font" })).toHaveCount(0);
   await addText(page);
   await expect(textBoxes(page)).toHaveCount(2);
@@ -155,7 +155,7 @@ test("Insert > Text adds a text box in the last style; Delete and the Delete but
   await textBoxes(page).first().click();
   await movement(page).getByRole("button", { exact: true, name: "Delete text" }).click();
   await expect(textBoxes(page)).toHaveCount(0);
-  await expect(movement(page)).toContainText("Click text, media");
+  await expect(movement(page)).toContainText("Click something on the slide");
 });
 
 test("a media frame moves with Position & size and by dragging", async ({ page }) => {
@@ -195,4 +195,49 @@ test("export includes the text box", async ({ page }) => {
     return light;
   }, `data:image/png;base64,${(await import("node:fs")).readFileSync(path!).toString("base64")}`);
   expect(lightPixels).toBeGreaterThan(500);
+});
+
+test("text box edges show resize cursors, drag to resize, and double-click to hug the text", async ({ page }) => {
+  await openPosta(page);
+  await setGuides(page, false);
+  await addText(page);
+  await typeIntoEditingBox(page, "Hug me");
+  const box = textBoxes(page).first();
+  await box.click();
+  const panel = movement(page);
+  await commitField(page, panel, "Width", "900");
+  await commitField(page, panel, "Height", "600");
+  const edge = (name: string) => box.locator(`[data-edge="${name}"]`);
+  // Each side and corner has its own resize cursor.
+  const cursors = await Promise.all(["n", "s", "e", "w", "ne", "nw", "se", "sw"].map((name) => edge(name).evaluate((node) => getComputedStyle(node).cursor)));
+  expect(cursors).toEqual(["ns-resize", "ns-resize", "ew-resize", "ew-resize", "nesw-resize", "nwse-resize", "nwse-resize", "nesw-resize"]);
+  // Hovering the right edge shows the resize cursor.
+  const right = (await edge("e").boundingBox())!;
+  const hit = await page.evaluate(({ x, y }) => getComputedStyle(document.elementFromPoint(x, y)!).cursor, { x: right.x + right.width / 2, y: right.y + right.height / 2 });
+  expect(hit).toBe("ew-resize");
+
+  // Double-click the bottom edge: auto height (the width stays).
+  await edge("s").dblclick();
+  await expect(panel.getByRole("textbox", { exact: true, name: "Width" })).toHaveValue("900");
+  const fittedHeight = Number(await panel.getByRole("textbox", { exact: true, name: "Height" }).inputValue());
+  expect(fittedHeight).toBeLessThan(200);
+  // Double-click the right edge: the box hugs the text.
+  await edge("e").dblclick();
+  const hugWidth = Number(await panel.getByRole("textbox", { exact: true, name: "Width" }).inputValue());
+  expect(hugWidth).toBeLessThan(400);
+  expect(hugWidth).toBeGreaterThan(50);
+  // Neither double-click started typing.
+  await expect(box).not.toHaveAttribute("data-editing", "");
+
+  // Drag the left edge: the right edge stays put.
+  const x = Number(await panel.getByRole("textbox", { exact: true, name: "X" }).inputValue());
+  const left = (await edge("w").boundingBox())!;
+  await page.mouse.move(left.x + left.width / 2, left.y + left.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(left.x + left.width / 2 - 40, left.y + left.height / 2, { steps: 5 });
+  await page.mouse.up();
+  const nextX = Number(await panel.getByRole("textbox", { exact: true, name: "X" }).inputValue());
+  const nextWidth = Number(await panel.getByRole("textbox", { exact: true, name: "Width" }).inputValue());
+  expect(nextX).toBeLessThan(x);
+  expect(Math.abs(nextX + nextWidth - (x + hugWidth))).toBeLessThanOrEqual(1);
 });

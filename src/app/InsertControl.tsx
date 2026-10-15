@@ -1,21 +1,23 @@
-// Insert: every way to add something to the selected slide, in one place.
-// Text, media and the logo first, then editable vector shapes and Lucide
-// icons. Whatever gets added is selected, so Selection shows its controls.
+// Insert: every way to add something to the selected slide, in one row of
+// Toolcraft buttons: Text, Media, Shapes, Icons and Brand. Shapes (with a
+// custom SVG upload), Icons (searched on Iconify) and Brand open glass
+// popovers. Whatever gets added is selected, and the
+// Selection section opens for it (EditorHosts.tsx).
 
-import { createElement, useRef } from "react";
-import { renderToStaticMarkup } from "react-dom/server";
-import { ArrowRight, Heart, Home, Image as ImageIcon, Images, Sparkles, Star, Stamp, Type } from "lucide-react";
+import { useRef, useState, type ReactNode, type RefObject } from "react";
+import { FileUp, Image as ImageIcon, Images, Shapes, Stamp, Star, Type } from "lucide-react";
 
 import type { ToolcraftCustomControlRendererProps } from "@/toolcraft/runtime/react";
-import { useToolcraftSourceAssetCoordinator } from "@/toolcraft/runtime/react/app-shell/toolcraft-source-asset-context";
-import { Button } from "@/toolcraft/ui";
+import { Button, Popover, PopoverContent, PopoverTrigger } from "@/toolcraft/ui";
 
+import { cleanSvgFile, maxSvgBytes, svgAspect } from "../posta/iconify";
 import { newVectorId, type VectorElement } from "../posta/layout";
-import { findUploadedAsset, postaTargets, readBrand, updateDeckSlide } from "../posta/slide-model";
+import { readBrand } from "../posta/slide-model";
+import { BrandPanel } from "./BrandKit";
 import { readEditorContext } from "./editor-context";
-import { writeDeck, writeSelection, writeSlideLayout } from "./layout-commands";
+import { IconPicker } from "./IconPicker";
+import { writeSelection, writeSlideLayout } from "./layout-commands";
 import { chooseMediaFile, setMediaLibraryOpen, slideMediaAssets, useMediaLibraryState } from "./MediaLibrary";
-import { logoSection } from "./posta-controls";
 import { addTextBox } from "./TypographyControl";
 import styles from "./PanelControls.module.css";
 
@@ -26,59 +28,116 @@ const shapeOptions = [
   { label: "Line", preview: styles.linePreview },
 ] as const;
 
-const iconOptions = [
-  { component: Star, label: "Star" }, { component: Heart, label: "Heart" },
-  { component: Sparkles, label: "Sparkles" }, { component: Home, label: "Home" },
-  { component: ArrowRight, label: "Arrow" },
-] as const;
+type TileProps = Readonly<{ icon: ReactNode; label: string; title: string }>;
 
-function iconSvg(Component: (typeof iconOptions)[number]["component"]): string {
-  return renderToStaticMarkup(createElement(Component, { color: "currentColor", size: 24, strokeWidth: 2 }));
+/** One Insert tile: a Toolcraft outline button with the glass treatment. */
+function tile({ icon, label, title }: TileProps, rest: Readonly<Record<string, unknown>> = {}) {
+  return (
+    <Button aria-label={title} className={styles.insertTile} title={title} type="button" variant="outline" {...rest}>
+      {icon}
+      <span>{label}</span>
+    </Button>
+  );
 }
 
-function AddButton({ children, label, onClick, title }: Readonly<{ children: React.ReactNode; label: string; onClick: () => void; title?: string }>) {
-  return <button aria-label={label} className={styles.insertButton} onClick={onClick} title={title ?? label} type="button">{children}</button>;
+// The popovers open beside the panel, level with the Insert row, so they never
+// cover the panel itself.
+function InsertPopover({ anchor, children, onOpenChange, open, trigger, width }: Readonly<{
+  anchor: RefObject<HTMLDivElement | null>;
+  children: ReactNode;
+  onOpenChange: (open: boolean) => void;
+  open: boolean;
+  trigger: TileProps;
+  width: number;
+}>) {
+  return (
+    <Popover onOpenChange={onOpenChange} open={open}>
+      <PopoverTrigger render={tile(trigger)} />
+      <PopoverContent align="start" anchor={anchor} className={`toolcraft-panel-surface ${styles.glassPopover}`} side="left" sideOffset={24} style={{ width }}>
+        {children}
+      </PopoverContent>
+    </Popover>
+  );
 }
 
 export function InsertControl({ dispatch, state }: ToolcraftCustomControlRendererProps) {
-  const coordinator = useToolcraftSourceAssetCoordinator();
-  const logoInput = useRef<HTMLInputElement>(null);
   const { busy } = useMediaLibraryState();
-  const { deck, layout, layoutValue, slide } = readEditorContext(state);
+  const [open, setOpen] = useState<"shapes" | "icons" | "brand" | null>(null);
+  const bar = useRef<HTMLDivElement>(null);
+  const svgInput = useRef<HTMLInputElement>(null);
+  const [svgError, setSvgError] = useState<string | null>(null);
+  const { layout, layoutValue, slide } = readEditorContext(state);
   if (!slide) return <p className={styles.hint}>Add a slide in Slides to start.</p>;
-  const logoAsset = findUploadedAsset(state.mediaAssets, postaTargets.logo);
   const mediaCount = slideMediaAssets(state.mediaAssets).length;
+  const toggle = (name: NonNullable<typeof open>) => (next: boolean) => setOpen(next ? name : null);
 
+  // Shapes start 240×180; icons and SVG files keep their own proportions.
   const insertVector = (shape: string, kind: VectorElement["kind"], svg?: string) => {
     const id = newVectorId();
-    const vector: VectorElement = { color: readBrand(state.values).colors.accent, height: 180, id, kind, shape, ...(svg ? { svg } : {}), width: 240, x: Math.round((state.canvas.size.width - 240) / 2), y: Math.round((state.canvas.size.height - 180) / 2) };
+    const aspect = svg ? svgAspect(svg) : 240 / 180;
+    const width = svg ? Math.round(aspect >= 1 ? 240 : 240 * aspect) : 240;
+    const height = svg ? Math.round(aspect >= 1 ? 240 / aspect : 240) : 180;
+    const vector: VectorElement = { color: readBrand(state.values).colors.accent, height, id, kind, shape, ...(svg ? { svg } : {}), width, x: Math.round((state.canvas.size.width - width) / 2), y: Math.round((state.canvas.size.height - height) / 2) };
     writeSlideLayout(dispatch, layoutValue, slide.id, { ...layout, vectors: [...(layout.vectors ?? []), vector] }, { label: `Insert ${shape}` });
     writeSelection(dispatch, { element: "vector", id, slideId: slide.id });
+    setOpen(null);
   };
-  const insertLogo = () => {
-    if (!logoAsset) { logoInput.current?.click(); return; }
-    if (!slide.settings.logo) writeDeck(dispatch, updateDeckSlide(deck, slide.id, { logo: true }), { label: "Show logo" });
-    writeSelection(dispatch, { element: "logo", slideId: slide.id });
+
+  const insertSvgFile = async (file: File) => {
+    setSvgError(null);
+    if (file.size > maxSvgBytes) {
+      setSvgError(`"${file.name}" is over ${Math.round(maxSvgBytes / 1000)} KB. Simplify it or export it smaller.`);
+      return;
+    }
+    const svg = cleanSvgFile(await file.text());
+    if (!svg) {
+      setSvgError(`"${file.name}" isn't an SVG file.`);
+      return;
+    }
+    insertVector(file.name.replace(/\.svg$/iu, ""), "svg", svg);
   };
-  const logoOnSlide = !!logoAsset && slide.settings.logo;
 
   return <div className={styles.stack} data-posta-insert="">
-    <div className={styles.addGrid}>
-      <AddButton label="Add text" onClick={() => addTextBox(dispatch, state)} title={`Add a text box to slide ${slide.index + 1}`}><Type /><span>Text</span></AddButton>
-      <AddButton label="Add media" onClick={() => chooseMediaFile()} title={busy ? "Uploading…" : "Upload images or videos as frames"}><ImageIcon /><span>{busy ? "Uploading…" : "Media"}</span></AddButton>
-      <AddButton label={logoAsset ? "Add logo" : "Upload logo"} onClick={insertLogo}
-        title={logoAsset ? (logoOnSlide ? "Select the logo on this slide" : "Show the logo on this slide") : "Upload your logo (SVG or PNG)"}>
-        <Stamp /><span>Logo</span>
-      </AddButton>
+    <div aria-label="Insert" className={styles.insertBar} ref={bar} role="group">
+      {tile({ icon: <Type />, label: "Text", title: "Add text" }, { onClick: () => addTextBox(dispatch, state) })}
+      {tile({ icon: <ImageIcon />, label: busy ? "Uploading…" : "Media", title: "Add media" }, { onClick: () => chooseMediaFile() })}
+      <InsertPopover anchor={bar} onOpenChange={toggle("shapes")} open={open === "shapes"} trigger={{ icon: <Shapes />, label: "Shapes", title: "Shapes" }} width={232}>
+        <div aria-label="Shapes" className={styles.shapeGrid} role="group">
+          {shapeOptions.map(({ label, preview }) => (
+            <Button aria-label={`Insert ${label}`} className={styles.pickTile} key={label} onClick={() => insertVector(label.toLowerCase(), "shape")} title={label} type="button" variant="ghost">
+              <span className={preview} />
+              <span>{label}</span>
+            </Button>
+          ))}
+          <Button aria-label="Custom SVG" className={`${styles.pickTile} ${styles.wideTile}`} onClick={() => svgInput.current?.click()} title="Upload an SVG file as a shape" type="button" variant="outline">
+            <FileUp />
+            <span>Custom SVG</span>
+          </Button>
+        </div>
+        {svgError ? <p className={styles.hint} role="alert">{svgError}</p> : (
+          <p className={styles.hint}>Custom SVG keeps its own colors; parts drawn in currentColor follow the color picker.</p>
+        )}
+      </InsertPopover>
+      <InsertPopover anchor={bar} onOpenChange={toggle("icons")} open={open === "icons"} trigger={{ icon: <Star />, label: "Icons", title: "Icons" }} width={300}>
+        <IconPicker onPick={(full, svg) => insertVector(full, "icon", svg)} />
+      </InsertPopover>
+      <InsertPopover anchor={bar} onOpenChange={toggle("brand")} open={open === "brand"} trigger={{ icon: <Stamp />, label: "Brand", title: "Brand: logo and fonts" }} width={272}>
+        <BrandPanel dispatch={dispatch} state={state} />
+      </InsertPopover>
     </div>
-    <div className={styles.shapeGrid} aria-label="Shapes and icons" role="group">
-      {shapeOptions.map(({ label, preview }) => (
-        <AddButton key={label} label={`Insert ${label}`} onClick={() => insertVector(label.toLowerCase(), "shape")}><span className={preview} /></AddButton>
-      ))}
-      {iconOptions.map(({ component: Icon, label }) => (
-        <AddButton key={label} label={`Insert ${label}`} onClick={() => insertVector(label.toLowerCase(), "icon", iconSvg(Icon))}><Icon size={18} /></AddButton>
-      ))}
-    </div>
+    <input
+      accept=".svg,image/svg+xml"
+      aria-label="Upload SVG"
+      className={styles.hiddenInput}
+      data-posta-svg-input=""
+      onChange={(event) => {
+        const file = event.target.files?.[0];
+        event.target.value = "";
+        if (file) void insertSvgFile(file);
+      }}
+      ref={svgInput}
+      type="file"
+    />
     <div className={styles.row}>
       <p className={`${styles.hint} ${styles.grow}`}>Adds to slide {slide.index + 1}.</p>
       {mediaCount > 0 ? (
@@ -87,17 +146,5 @@ export function InsertControl({ dispatch, state }: ToolcraftCustomControlRendere
         </Button>
       ) : null}
     </div>
-    <input
-      accept={logoSection.controls.file.accept}
-      aria-label="Upload logo"
-      className={styles.hiddenInput}
-      onChange={(event) => {
-        const files = [...(event.target.files ?? [])].slice(0, 1);
-        event.target.value = "";
-        if (files.length) void coordinator.importBatch({ files, origin: "panel", target: postaTargets.logo }, logoSection.controls.file);
-      }}
-      ref={logoInput}
-      type="file"
-    />
   </div>;
 }

@@ -20,6 +20,7 @@ import { postaTargets, readDeck, type MediaAsset } from "../posta/slide-model";
 import { readEditorContext } from "./editor-context";
 import { logoDragType, placeLogo } from "./logo-placement";
 import { insertSection } from "./posta-controls";
+import { chooseFontFiles, registerFontChooser } from "./font-upload";
 import { addTextBox, applyFontToSelection } from "./TypographyControl";
 import styles from "./PanelControls.module.css";
 
@@ -43,14 +44,9 @@ const fontUploadControl = {
 // The host registers its file choosers; callers run them synchronously inside
 // a click so the browser still treats it as a user gesture.
 let logoChooser: (() => void) | null = null;
-let fontChooser: (() => void) | null = null;
 
 export function chooseLogoFile(): void {
   logoChooser?.();
-}
-
-export function chooseFontFiles(): void {
-  fontChooser?.();
 }
 
 export function BrandUploadsHost() {
@@ -65,10 +61,10 @@ export function BrandUploadsHost() {
 
   useEffect(() => {
     logoChooser = () => logoInput.current?.click();
-    fontChooser = () => fontInput.current?.click();
+    registerFontChooser(() => fontInput.current?.click());
     return () => {
       logoChooser = null;
-      fontChooser = null;
+      registerFontChooser(null);
     };
   }, []);
 

@@ -5,6 +5,7 @@ import { expect, test, type Page } from "@playwright/test";
 import {
   addText,
   downloadImage,
+  fixtures,
   movement,
   openPosta,
   readSlideHash,
@@ -117,7 +118,39 @@ test("a blocked permission explains itself", async ({ page }) => {
   await typeIntoEditingBox(page, "Blocked");
   await fontPicker(page).click();
   await page.getByRole("button", { name: "Use fonts installed on this Mac" }).click();
-  await expect(page.getByText("Permission was blocked")).toBeVisible();
+  await expect(page.getByText("Fonts are blocked for this site.")).toBeVisible();
+  await expect(page.getByText("bar › Site settings › Fonts › Allow.")).toBeVisible();
+});
+
+test("while Chrome's permission prompt is open the picker says so, then lists the fonts once allowed", async ({ page }) => {
+  // A site that hasn't been allowed yet (permission is per site: localhost
+  // being allowed says nothing about the deployed site).
+  await page.addInitScript((list) => {
+    const status = new EventTarget() as EventTarget & { state: string };
+    status.state = "prompt";
+    const w = window as unknown as { postaTestAllowFonts: () => void; queryLocalFonts: () => Promise<unknown[]> };
+    let allow: () => void = () => undefined;
+    w.queryLocalFonts = () => new Promise((resolve) => {
+      allow = () => {
+        status.state = "granted";
+        status.dispatchEvent(new Event("change"));
+        resolve(list);
+      };
+    });
+    w.postaTestAllowFonts = () => allow();
+    const query = navigator.permissions.query.bind(navigator.permissions);
+    navigator.permissions.query = ((descriptor: PermissionDescriptor) =>
+      descriptor.name === ("local-fonts" as PermissionName) ? Promise.resolve(status as unknown as PermissionStatus) : query(descriptor)) as typeof navigator.permissions.query;
+  }, macFonts);
+  await openPosta(page);
+  await addText(page);
+  await typeIntoEditingBox(page, "Waiting");
+  await fontPicker(page).click();
+  await page.getByRole("button", { name: "Use fonts installed on this Mac" }).click();
+  await expect(page.getByText("Chrome is asking to share your fonts:")).toBeVisible();
+  await expect(page.getByText("click Allow by the address bar.")).toBeVisible();
+  await page.evaluate(() => (window as unknown as { postaTestAllowFonts: () => void }).postaTestAllowFonts());
+  await expect(page.getByRole("option", { exact: true, name: "Georgia" })).toBeVisible();
 });
 
 test("the picker stays fast with 1,500 installed families", async ({ page }) => {
@@ -214,4 +247,21 @@ test("every installed face is listed with the weight its file declares", async (
   await page.getByRole("option", { exact: true, name: "Condensed Bold · 700" }).click();
   await expect.poll(() => readSlideHash(page, 1)).not.toBe(bold);
   await expect(weight).toContainText("Condensed Bold");
+});
+
+test("a browser that can't list installed fonts (Safari, Firefox) offers to upload the font files instead", async ({ page }) => {
+  await page.addInitScript(() => {
+    delete (window as { queryLocalFonts?: unknown }).queryLocalFonts;
+  });
+  await openPosta(page);
+  await addText(page);
+  await typeIntoEditingBox(page, "Uploaded instead");
+  await fontPicker(page).click();
+  await expect(page.getByText("This browser can't list your fonts.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Use fonts installed on this Mac" })).toHaveCount(0);
+  const chooser = page.waitForEvent("filechooser");
+  await page.getByRole("button", { name: "Upload font files…" }).click();
+  await (await chooser).setFiles(fixtures.fontVariable);
+  // The uploaded font lands on the selected text box.
+  await expect(fontPicker(page)).toContainText("inter");
 });

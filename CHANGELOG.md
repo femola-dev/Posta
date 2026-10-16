@@ -34,6 +34,17 @@ Releases before 2026-10-14 used patch numbers such as 1.2.1 for new features. Th
 4. Run `npm run version:archive` to freeze the build.
 5. Commit and push to `main`. GitHub keeps every frozen copy; Cloudflare deploys only the latest app (`npm run build:deploy` + `npx wrangler deploy`, see "Deploying" in `AGENTS.md`).
 
+## v4.8 — 2026-10-16
+
+- **Every browser, not just Chrome.** Checked feature by feature in Chrome, Brave, Edge, Dia and Safari's engine (`npm run test:e2e:safari` runs the browser tests in WebKit).
+- **Installed fonts in Brave and Safari.** Installed fonts are drawn from their own files instead of by name, which Brave and Safari block. A copy of each font in use is kept in the browser, so text draws at once after a reload (listing fonts takes about a minute in Brave). Safari and Firefox can't list installed fonts: the font menu offers "Upload font files…" instead, and the uploaded font goes onto the selected text.
+- **Font permission, explained.** Chrome asks per site whether Posta may use your fonts; the font menu now says when that prompt is waiting by the address bar, how to unblock fonts in Site settings, and loads them as soon as they're allowed.
+- **Any video plays.** A video the browser can't decode (H.264 4:2:2 10-bit stock footage in Dia and Safari) is converted once on import, with progress shown, instead of refused. The converter (31 MB) downloads the first time it's needed.
+- **Eyedropper everywhere.** Where the browser has no screen eyedropper (Safari, Firefox), the next click picks a color from the slides.
+- **Safari fixes.** Escape closes Insert's popovers, Cmd+A and Delete work after clicking a slide label, and Backspace on the canvas no longer goes back a page.
+- **Canvas settings.** Infinity canvas and Timeline are back; the slide-selection note under Slides is gone.
+- **Reel by default.** A workspace saved as a Carousel before Reel became the default switches to Reel once; after that the chosen format is kept.
+
 ## v4.7 — 2026-10-15
 
 - **Opacity.** Selection includes an opacity percentage for text, shapes, icons, media and logos, including multi-selections. Background swatches also have opacity. Preview and exports use the saved transparency.

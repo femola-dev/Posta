@@ -298,7 +298,7 @@ export function TypographyControl({ dispatch, state }: ToolcraftCustomControlRen
   const missingFont =
     box.family !== null &&
     (box.fontSource === "installed"
-      ? installed.status === "ready" && !installed.families.some((entry) => entry.family === box.family)
+      ? (installed.status === "ready" && !installed.families.some((entry) => entry.family === box.family)) || installed.status === "unsupported"
       : !catalog.families.some((entry) => entry.family === box.family));
 
   return (
@@ -387,7 +387,9 @@ export function TypographyControl({ dispatch, state }: ToolcraftCustomControlRen
       </div>
       {missingFont ? (
         <p className={styles.hint}>
-          {box.fontSource === "installed"
+          {box.fontSource === "installed" && installed.status === "unsupported"
+            ? `This box uses "${box.family}", a font installed on this Mac, which this browser can't read. Upload its font file in Insert > Brand, or pick another font.`
+            : box.fontSource === "installed"
             ? `This box uses "${box.family}", which isn't installed on this Mac. Pick another font.`
             : `This box uses "${box.family}", which isn't uploaded. Upload it in Insert > Brand, or pick another font.`}
         </p>

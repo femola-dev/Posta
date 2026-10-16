@@ -20,6 +20,60 @@ import styles from "./PanelControls.module.css";
 
 type EyeDropperWindow = Window & { EyeDropper?: new () => { open: () => Promise<{ sRGBHex: string }> } };
 
+/**
+ * The eyedropper where the browser has none: the next click on a slide reads
+ * that pixel of its preview canvas. Resolves null for a click elsewhere or
+ * Escape.
+ */
+function pickFromSlides(): Promise<string | null> {
+  return new Promise((resolve) => {
+    document.documentElement.dataset.postaPicking = "";
+    const finish = (hex: string | null) => {
+      delete document.documentElement.dataset.postaPicking;
+      window.removeEventListener("pointerdown", onDown, true);
+      window.removeEventListener("keydown", onKey, true);
+      resolve(hex);
+    };
+    const onDown = (event: PointerEvent) => {
+      // The pick is the whole click: nothing underneath reacts to it.
+      event.preventDefault();
+      event.stopPropagation();
+      finish(sampleSlides(event.clientX, event.clientY));
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      event.preventDefault();
+      event.stopPropagation();
+      finish(null);
+    };
+    // After the click that started picking has finished.
+    setTimeout(() => {
+      window.addEventListener("pointerdown", onDown, true);
+      window.addEventListener("keydown", onKey, true);
+    });
+  });
+}
+
+function sampleSlides(x: number, y: number): string | null {
+  for (const canvas of document.querySelectorAll<HTMLCanvasElement>("[data-posta-slide] canvas")) {
+    const box = canvas.getBoundingClientRect();
+    if (x < box.left || x >= box.right || y < box.top || y >= box.bottom) continue;
+    try {
+      const pixel = canvas.getContext("2d")?.getImageData(
+        Math.floor(((x - box.left) / box.width) * canvas.width),
+        Math.floor(((y - box.top) / box.height) * canvas.height),
+        1,
+        1,
+      ).data;
+      if (!pixel) return null;
+      return `#${[pixel[0]!, pixel[1]!, pixel[2]!].map((value) => value.toString(16).padStart(2, "0")).join("")}`.toUpperCase();
+    } catch {
+      return null;
+    }
+  }
+  return null;
+}
+
 /** "#rrggbb" from the eyedropper, which some browsers report as rgb(…). */
 export function eyedropperHex(value: string): string | null {
   const hex = readHexColor(value);
@@ -95,17 +149,24 @@ export function ColorControl({ dispatch, state }: ToolcraftCustomControlRenderer
   };
   const logoOnly = isTint && frames.length === 0 && !backgroundMedia;
   const eyedropper = typeof window !== "undefined" ? (window as EyeDropperWindow).EyeDropper : undefined;
-  // Chrome's eyedropper: the pointer samples any pixel on screen (Escape cancels).
+  // Chromium's eyedropper samples any pixel on screen. Safari and Firefox have
+  // none: there the next click samples the slides instead. Escape cancels.
   const pickFromScreen = () => {
-    if (!eyedropper) return;
+    if (picking) return;
     setPicking(true);
-    new eyedropper().open().then(
-      ({ sRGBHex }) => {
-        const hex = eyedropperHex(sRGBHex);
-        if (hex) commit(hex);
-      },
-      () => undefined,
-    ).finally(() => setPicking(false));
+    if (eyedropper) {
+      new eyedropper().open().then(
+        ({ sRGBHex }) => {
+          const hex = eyedropperHex(sRGBHex);
+          if (hex) commit(hex);
+        },
+        () => undefined,
+      ).finally(() => setPicking(false));
+      return;
+    }
+    void pickFromSlides().then((hex) => {
+      if (hex) commit(hex);
+    }).finally(() => setPicking(false));
   };
 
   return <div className={`${styles.stack} ${styles.group}`} data-posta-color="">
@@ -113,11 +174,11 @@ export function ColorControl({ dispatch, state }: ToolcraftCustomControlRenderer
       <span className={`${styles.groupTitle} ${styles.grow}`}>{isTint ? "Tint" : "Color"}</span>
       {isTint && tint ? <Button onClick={removeTint} size="sm" type="button" variant="ghost">Remove tint</Button> : null}
       <Button
-        aria-label="Pick a color from the screen"
-        disabled={!eyedropper || picking}
+        aria-label={eyedropper ? "Pick a color from the screen" : "Pick a color from a slide"}
+        aria-pressed={picking}
         onClick={pickFromScreen}
         size="icon-sm"
-        title={eyedropper ? "Pick a color from anywhere on screen" : "The eyedropper needs Chrome or Edge"}
+        title={eyedropper ? "Pick a color from anywhere on screen" : "Click a slide to pick a color from it (Escape cancels)"}
         type="button"
         variant={picking ? "secondary" : "ghost"}
       >

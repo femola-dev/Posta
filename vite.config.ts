@@ -66,7 +66,11 @@ function toolcraftServerIdentityPlugin(): Plugin {
 export default defineConfig(async () => ({
   optimizeDeps: {
     entries: ["index.html"],
+    // ffmpeg.wasm starts its own module worker next to its files; pre-bundling breaks that.
+    exclude: ["@ffmpeg/ffmpeg", "@ffmpeg/util"],
   },
+  // The ffmpeg worker is an ES module worker.
+  worker: { format: "es" as const },
   plugins: [
     ...(await loadToolcraftRendererVitePlugins({ appRoot: rootDir })),
     toolcraftServerIdentityPlugin(),

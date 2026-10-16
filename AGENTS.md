@@ -19,7 +19,7 @@ Prefer reusing the runtime and UI kit where they fit. When they don't, change th
 ## Commands
 
 - `npm run dev` — dev server on http://localhost:3002
-- `npm run typecheck`, `npm test` (Vitest), `npm run test:e2e` (Playwright), `npm run build`
+- `npm run typecheck`, `npm test` (Vitest), `npm run test:e2e` (Playwright, Chromium), `npm run test:e2e:safari` (the same tests in WebKit, Safari's engine), `npm run build`
 - `npm run version:archive` — freeze the newest version (see `CHANGELOG.md`)
 - `npm run build:deploy` — the build Cloudflare deploys: the latest app only (no `public/builds`), with the version menu as a read-only release history
 
@@ -32,6 +32,16 @@ GitHub holds every version: `public/builds/` (the frozen copies) is committed. C
 - Every push to `main` deploys the latest version. From this Mac instead: `npm run build:deploy && npx wrangler deploy`.
 
 `VITE_POSTA_DEPLOY=1` (set by `build:deploy`) is the only difference from a local build: frozen copies aren't shipped, so the version menu doesn't link to them and old `/builds/…` URLs open the current app. Saved work lives in each visitor's browser, so the deployed site starts empty on a new device.
+
+## Browser support
+
+Posta has to work the same in Chrome, Brave, Edge, Dia, Arc and Safari (and Firefox). They differ in ways that broke features before, so:
+
+- **Installed fonts** are drawn from their file bytes (`FontData.blob()`), not by name: Brave blocks `local()` for almost every font and Safari for every font the user installed. The bytes of faces in use are kept in IndexedDB for fast reloads (listing fonts takes ~12 s in Chrome, over a minute in Brave). Safari and Firefox can't list installed fonts at all; the font menu offers to upload the font files instead. Font permission is per site: localhost being allowed says nothing about the deployed site.
+- **Video** a browser can't decode (H.264 4:2:2 10-bit stock footage in Dia and Safari) is converted once on import with ffmpeg.wasm (`src/posta/clip-convert.ts`, core loaded from jsDelivr), never refused. Only `ClipUnsupportedError` triggers it.
+- **Eyedropper**: Chromium's `EyeDropper` where it exists; elsewhere the next click samples the slides.
+- **Focus**: Safari doesn't focus a clicked button, so keyboard handlers that a click should enable (Escape on popovers, Cmd+A/Delete after a slide label) can't rely on focus alone.
+- Run `npm run test:e2e:safari` after changes that touch input, media or fonts.
 
 ## Working rules
 

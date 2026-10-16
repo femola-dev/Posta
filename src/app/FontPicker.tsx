@@ -10,6 +10,7 @@ import { Button, Input, Popover, PopoverContent, PopoverTrigger } from "@/toolcr
 
 import { cssFontFamily, type FontFamilyEntry } from "../posta/font-library";
 import { ensureInstalledFace, loadInstalledFonts, useInstalledFonts } from "../posta/installed-fonts";
+import { chooseFontFiles } from "./font-upload";
 import type { FontSource } from "../posta/layout";
 import styles from "./FontPicker.module.css";
 
@@ -18,7 +19,7 @@ export type FontChoice = Readonly<{ family: string | null; source: FontSource }>
 type Row =
   | Readonly<{ kind: "header"; label: string }>
   | Readonly<{ kind: "note"; label: string }>
-  | Readonly<{ kind: "action"; label: string }>
+  | Readonly<{ action: "read" | "upload"; kind: "action"; label: string }>
   | Readonly<{ choice: FontChoice; kind: "option"; label: string }>;
 
 const rowHeight = 30;
@@ -68,16 +69,27 @@ export function FontPicker({
       }
       if (installedRows.length === 0) result.push({ kind: "note", label: "No installed fonts match." });
     } else if (installed.status === "unsupported") {
-      result.push({ kind: "note", label: "Needs Chrome or Edge to read installed fonts." });
+      // Safari and Firefox can't list installed fonts: their files can be
+      // uploaded instead (they live in ~/Library/Fonts or /Library/Fonts).
+      result.push({ kind: "note", label: "This browser can't list your fonts." });
+      result.push({ kind: "note", label: "Upload the font files to use them." });
+      result.push({ action: "upload", kind: "action", label: "Upload font files…" });
+    } else if (installed.status === "asking") {
+      // Chrome's prompt can be just an icon in the address bar.
+      result.push({ kind: "note", label: "Chrome is asking to share your fonts:" });
+      result.push({ kind: "note", label: "click Allow by the address bar." });
     } else if (installed.status === "loading") {
       result.push({ kind: "note", label: "Reading installed fonts…" });
-      result.push({ kind: "note", label: "With many fonts, the first read takes a few seconds." });
+      result.push({ kind: "note", label: "This can take up to a minute." });
     } else if (installed.status === "denied") {
-      result.push({ kind: "note", label: "Permission was blocked. Allow fonts in Chrome's site settings." });
-      result.push({ kind: "action", label: "Try again" });
+      result.push({ kind: "note", label: "Fonts are blocked for this site." });
+      result.push({ kind: "note", label: "Click the icon left of the address" });
+      result.push({ kind: "note", label: "bar › Site settings › Fonts › Allow." });
+      result.push({ action: "read", kind: "action", label: "Try again" });
+      result.push({ action: "upload", kind: "action", label: "Upload font files…" });
     } else {
       if (installed.status === "error") result.push({ kind: "note", label: `Couldn't read fonts: ${installed.error}` });
-      result.push({ kind: "action", label: "Use fonts installed on this Mac" });
+      result.push({ action: "read", kind: "action", label: "Use fonts installed on this Mac" });
     }
     return result;
   }, [installed, query, uploaded]);
@@ -126,7 +138,10 @@ export function FontPicker({
   const choose = (row: Row | undefined) => {
     if (!row) return;
     if (row.kind === "action") {
-      void loadInstalledFonts();
+      if (row.action === "upload") {
+        setOpen(false);
+        chooseFontFiles();
+      } else void loadInstalledFonts();
       return;
     }
     if (row.kind !== "option") return;

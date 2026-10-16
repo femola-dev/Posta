@@ -99,6 +99,11 @@ export const postaVersions: readonly PostaVersion[] = [
     summary: "Opacity, right-click layer order, Shift resizing and spacing rulers, selected-slide GIF export and deletion, icon families, custom slide sizes, Reel by default, and installed fonts that load fast and refit text.",
     version: "4.7",
   },
+  {
+    date: "2026-10-16",
+    summary: "Works the same in Chrome, Brave, Edge, Dia and Safari: installed fonts drawn from their files, unplayable videos converted on import, an eyedropper everywhere; Infinity canvas and Timeline back; Reel by default.",
+    version: "4.8",
+  },
 ];
 
 export const latestPostaVersion = postaVersions[postaVersions.length - 1]!.version;

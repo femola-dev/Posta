@@ -1,22 +1,7 @@
 import { readFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
-import { openPosta, setSlideCount, insertVector, selectionPanel, commitField, uploadSlide, fixtures, selectSlide, setGuides } from "./posta-test-helpers";
+import { openPosta, setSlideCount, insertVector, selectionPanel, commitField, uploadSlide, fixtures, gifFrameCount, selectSlide, setGuides } from "./posta-test-helpers";
 
-/** Counts the image frames in a GIF file. */
-function gifFrameCount(bytes: Buffer): number {
-  let offset = 13 + ((bytes[10]! & 128) ? 3 * (2 ** ((bytes[10]! & 7) + 1)) : 0), frames = 0;
-  const skipBlocks = () => { while (bytes[offset]) offset += bytes[offset]! + 1; offset++; };
-  while (offset < bytes.length && bytes[offset] !== 0x3b) {
-    const marker = bytes[offset++];
-    if (marker === 0x21) { offset++; skipBlocks(); }
-    else if (marker === 0x2c) {
-      frames++; const packed = bytes[offset + 8]!; offset += 9;
-      if (packed & 128) offset += 3 * (2 ** ((packed & 7) + 1));
-      offset++; skipBlocks();
-    } else throw new Error(`Unexpected GIF block ${marker}`);
-  }
-  return frames;
-}
 
 test("custom format and whole-slide selection/deletion", async ({ page }) => {
   await openPosta(page);
@@ -24,8 +9,10 @@ test("custom format and whole-slide selection/deletion", async ({ page }) => {
   await commitField(page, page.locator('[data-posta-slides]'), "Slide width", "800");
   await commitField(page, page.locator('[data-posta-slides]'), "Slide height", "600");
   await expect(page.locator('[data-posta-slides]')).toContainText('800 × 600');
-  await expect(page.getByText('Infinity canvas', {exact:true})).toHaveCount(0);
   await expect(page.getByText('Canvas width', {exact:true})).toHaveCount(0);
+  // Canvas settings keep Infinity canvas and the Timeline switch.
+  await expect(page.getByRole('switch', {name:'Infinity canvas', exact:true})).toHaveCount(1);
+  await expect(page.getByRole('switch', {name:'Timeline', exact:true})).toHaveCount(1);
   await setSlideCount(page, 3);
   await page.getByRole('button', {name:'Select slide 1', exact:true}).click();
   await page.getByRole('button', {name:'Select slide 2', exact:true}).click({modifiers:['Shift']});

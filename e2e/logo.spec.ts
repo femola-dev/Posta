@@ -4,7 +4,7 @@ import { addLogo, commitField, downloadImage, fixtures, insertPanel, openBrand, 
 
 const placedLogos = (page: Page, slide: number) => page.locator(`[data-posta-slide="${slide}"] [data-posta-logo]`);
 
-test('brand logos drop onto any slide, move and resize freely, and export keeps their placement', async ({ page }) => {
+test('brand logos drop onto any slide, move and resize freely, and export keeps their placement', async ({ browserName, page }) => {
   await openPosta(page);
   await setGuides(page, false);
   // Logo files live in Insert > Brand; there are no logo or brand sections.
@@ -28,6 +28,12 @@ test('brand logos drop onto any slide, move and resize freely, and export keeps 
   await expect(placedLogos(page, 2)).toHaveAttribute('data-selected', '');
   await expect(selectionPanel(page)).toContainText('Slide 2 · Logo');
   await page.keyboard.press('Escape');
+  // Playwright's simulated drag in WebKit leaves a drag open that eats the
+  // next click (a real drag in Safari doesn't): spend that click off the slides.
+  if (browserName === 'webkit') {
+    const first = (await slideEditor(page, 1).boundingBox())!;
+    await page.mouse.click(first.x - 30, first.y + first.height / 2);
+  }
   await selectSlide(page, 1);
   await addLogo(page);
   const logo = placedLogos(page, 1);

@@ -229,3 +229,42 @@ export function readFaceProperties(bytes: ArrayBuffer, postscriptName?: string):
     return null;
   }
 }
+
+/**
+ * One face as a standalone font file. A collection (.ttc) holds several faces
+ * sharing tables, and a browser given one draws only its first face: this
+ * copies the named face's tables into a font of its own. Any other font comes
+ * back unchanged; null when the collection has no such face.
+ */
+export function singleFace(bytes: ArrayBuffer, postscriptName: string): ArrayBuffer | null {
+  try {
+    const view = new DataView(bytes);
+    if (view.getUint32(0) !== 0x74746366) return bytes;
+    const count = view.getUint32(8);
+    for (let i = 0; i < count; i += 1) {
+      const header = view.getUint32(12 + i * 4);
+      if (facePropertiesFrom(sfntTablesAt(view, header)).postscriptName !== postscriptName) continue;
+      const tableCount = view.getUint16(header + 4);
+      const records = Array.from({ length: tableCount }, (_, index) => {
+        const at = header + 12 + index * 16;
+        return { at, length: view.getUint32(at + 12), offset: view.getUint32(at + 8) };
+      });
+      const directory = 12 + tableCount * 16;
+      const size = records.reduce((total, record) => total + Math.ceil(record.length / 4) * 4, directory);
+      const out = new Uint8Array(size);
+      const outView = new DataView(out.buffer);
+      // The face's own header and table directory, then each table, 4-byte aligned.
+      out.set(new Uint8Array(bytes, header, directory), 0);
+      let offset = directory;
+      records.forEach((record, index) => {
+        out.set(new Uint8Array(bytes, record.offset, record.length), offset);
+        outView.setUint32(12 + index * 16 + 8, offset);
+        offset += Math.ceil(record.length / 4) * 4;
+      });
+      return out.buffer;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}

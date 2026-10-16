@@ -101,6 +101,9 @@
 [data-toolcraft-theme][data-toolcraft-theme] [aria-label="Resize text box"],
 [data-toolcraft-theme][data-toolcraft-theme] [aria-label="Resize element"] { cursor: nwse-resize !important; }
 
+/* Posta's eyedropper in browsers without one (ColorControl.tsx): a crosshair while it picks. */
+html[data-posta-picking] [data-toolcraft-theme][data-toolcraft-theme] * { cursor: crosshair !important; }
+
 /* Posta text box edge zones: a resize cursor per side and corner. */
 [data-toolcraft-theme][data-toolcraft-theme] [data-edge="n"],
 [data-toolcraft-theme][data-toolcraft-theme] [data-edge="s"] { cursor: ns-resize !important; }

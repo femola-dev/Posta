@@ -22,6 +22,13 @@ export type ClipInfo = Readonly<{
 
 export class ClipDecodeError extends Error {}
 
+/**
+ * The file is a fine video, but this browser has no decoder for its format
+ * (e.g. H.264 4:2:2 10-bit stock footage in Dia or Safari). Such a file can
+ * be converted once (clip-convert.ts) instead of refused.
+ */
+export class ClipUnsupportedError extends ClipDecodeError {}
+
 // Seeks further ahead than this restart at the target instead of decoding
 // every frame in between.
 const maxForwardDecodeSeconds = 2;
@@ -96,7 +103,7 @@ export class ClipDecoder {
       if (!track) throw new ClipDecodeError("This file has no video in it.");
       const codec = (await track.getCodec()) ?? "unknown";
       if (!(await track.canDecode())) {
-        throw new ClipDecodeError(
+        throw new ClipUnsupportedError(
           `This browser can't decode ${codecNames[codec] ?? codec} video. Re-export the clip as H.264 MP4 (for example QuickTime > File > Export As > 1080p) and upload it again.`,
         );
       }
@@ -181,16 +188,21 @@ export class ClipDecoder {
   }
 
   async #seek(timeSeconds: number, signal?: AbortSignal): Promise<void> {
+    const unsupported = (error: unknown): never => {
+      throw !signal?.aborted && !this.#closed && isUnsupportedDecoder(error)
+        ? new ClipUnsupportedError(`This browser can't decode this video's format (${describeError(error)}).`)
+        : error;
+    };
     try {
       await this.#seekWith(timeSeconds, signal);
     } catch (error) {
-      if (signal?.aborted || this.#closed || this.#acceleration === "prefer-software" || !isUnsupportedDecoder(error)) throw error;
+      if (signal?.aborted || this.#closed || this.#acceleration === "prefer-software" || !isUnsupportedDecoder(error)) unsupported(error);
       // The browser's first-choice decoder can't run this file: decode it in
       // software from here on.
       this.#acceleration = "prefer-software";
       await this.#stopIterator();
       this.#sink = new VideoSampleSink(this.#track, { hardwareAcceleration: "prefer-software" });
-      await this.#seekWith(timeSeconds, signal);
+      await this.#seekWith(timeSeconds, signal).catch(unsupported);
     }
   }
 

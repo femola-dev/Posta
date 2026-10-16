@@ -80,7 +80,6 @@ export function SlidesControl({ dispatch, state }: ToolcraftCustomControlRendere
           : `${size.width} × ${size.height} px (custom size).`}
       </p>
 
-      <p className={styles.hint}>Click a slide label to select it; Shift-click labels to select several. Export GIF uses selected slides, or all slides when none are selected. Delete removes selected slides.</p>
       {/* Slide count and the default background share one row. */}
       <div className={styles.slidesRow}>
         <div className={styles.field}>

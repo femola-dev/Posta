@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 
 import {
   chooseFormat,
+  commitField,
   fixtures,
   addLogo,
   insertPanel,
@@ -233,4 +234,26 @@ test("Selection's color block shows the picker itself, and the eyedropper sample
   // The eyedropper's color lands in the HEX field and on the shape.
   await selection.getByRole("button", { exact: true, name: "Pick a color from the screen" }).click();
   await expect(picker.getByRole("textbox", { exact: true, name: "Color hex" })).toHaveValue(/12AB34/iu);
+});
+
+test("without the browser's eyedropper (Safari, Firefox), the eyedropper picks a color from a slide", async ({ page }) => {
+  await page.addInitScript(() => {
+    delete (window as { EyeDropper?: unknown }).EyeDropper;
+  });
+  await openPosta(page);
+  await setGuides(page, false);
+  await insertVector(page, "Shapes", "Rectangle");
+  const selection = selectionPanel(page);
+  const picker = selection.locator("[data-posta-color-picker]");
+  await page.waitForTimeout(600);
+  await commitField(page, picker, "Color hex", "12AB34");
+  const rectangle = (await page.locator("[data-posta-vector]").first().boundingBox())!;
+  await insertVector(page, "Shapes", "Ellipse");
+  await page.waitForTimeout(600);
+  await expect(picker.getByRole("textbox", { exact: true, name: "Color hex" })).not.toHaveValue(/12AB34/iu);
+  await selection.getByRole("button", { exact: true, name: "Pick a color from a slide" }).click();
+  // The rectangle's corner, outside the ellipse.
+  await page.mouse.click(rectangle.x + 4, rectangle.y + 4);
+  await expect(picker.getByRole("textbox", { exact: true, name: "Color hex" })).toHaveValue(/12AB34/iu);
+  await expect(selection).toContainText("Ellipse");
 });

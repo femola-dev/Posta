@@ -12,7 +12,7 @@
 
 import { useSyncExternalStore } from "react";
 
-import { readFaceProperties, weightFromName } from "./font-files";
+import { readFaceProperties, singleFace, weightFromName } from "./font-files";
 
 export type InstalledFace = Readonly<{
   fullName: string;
@@ -36,7 +36,9 @@ export type InstalledFamily = Readonly<{
 export type InstalledFontsState = Readonly<{
   error: string | null;
   families: readonly InstalledFamily[];
-  status: "unsupported" | "idle" | "loading" | "ready" | "denied" | "error";
+  // "asking": Chrome is showing its permission prompt (by the address bar)
+  // and waits for an answer before it lists anything.
+  status: "unsupported" | "idle" | "asking" | "loading" | "ready" | "denied" | "error";
 }>;
 
 /** The subset of the browser's FontData that Posta reads. */
@@ -180,6 +182,31 @@ export function getInstalledFonts(): InstalledFontsState {
 // The read in progress, shared by every caller.
 let reading: Promise<void> | null = null;
 
+function readPermission(): Promise<PermissionStatus | null> {
+  return navigator.permissions?.query({ name: "local-fonts" as PermissionName }).catch(() => null) ?? Promise.resolve(null);
+}
+
+let watching = false;
+
+/**
+ * Follows the site's font permission. Permission is per site, so a site that
+ * was allowed (localhost) says nothing about another (the deployed site):
+ * once it is allowed here, in the prompt or later in Site settings, the list
+ * loads without another click.
+ */
+function watchPermission(permission: PermissionStatus | null): void {
+  if (!permission || watching || typeof permission.addEventListener !== "function") return;
+  watching = true;
+  permission.addEventListener("change", () => {
+    if (permission.state === "granted") {
+      if (state.status === "asking") setState({ ...state, status: "loading" });
+      else if (state.status === "denied" || state.status === "error" || state.status === "idle") void loadInstalledFonts();
+    } else if (permission.state === "denied" && state.status !== "asking" && state.status !== "loading") {
+      setState({ error: null, families: [], status: "denied" });
+    }
+  });
+}
+
 /**
  * Lists the installed fonts. Call it from a click the first time: Chrome only
  * shows its permission prompt in response to a user gesture.
@@ -195,7 +222,13 @@ export async function loadInstalledFonts(): Promise<void> {
   if (state.status !== "ready") setState({ ...state, error: null, status: "loading" });
   reading = (async () => {
     try {
-      const fonts = await query.call(window);
+      // Called straight from the click: Chrome needs the gesture to prompt.
+      const pending = query.call(window);
+      void readPermission().then((permission) => {
+        watchPermission(permission);
+        if (permission?.state === "prompt" && reading && state.status === "loading") setState({ ...state, status: "asking" });
+      });
+      const fonts = await pending;
       if (fonts.length === 0) {
         // Chrome resolves with an empty list when the permission is denied.
         writeCache(null);
@@ -239,8 +272,13 @@ export async function loadInstalledFonts(): Promise<void> {
 export async function loadInstalledFontsIfPermitted(): Promise<void> {
   if (state.status !== "idle") return;
   try {
-    const permission = await navigator.permissions.query({ name: "local-fonts" as PermissionName });
-    if (permission.state !== "granted") return;
+    const permission = await readPermission();
+    watchPermission(permission);
+    if (permission?.state === "denied") {
+      setState({ error: null, families: [], status: "denied" });
+      return;
+    }
+    if (permission?.state !== "granted") return;
     const saved = readCache();
     if (saved && state.status === "idle") setState({ error: null, families: saved, status: "ready" });
     await loadInstalledFonts();
@@ -341,6 +379,80 @@ export type InstalledFontRequest = Readonly<{
 
 const quote = (name: string) => `local("${name.replace(/"/gu, '\\"')}")`;
 
+// --- Font bytes ---------------------------------------------------------------
+//
+// A face is drawn from its own file bytes (FontData.blob()) rather than by
+// name with local(): Brave blocks local() for all but a few system fonts, and
+// Safari for every font the user installed, but every browser draws a font
+// from its bytes. The bytes of each face in use are also kept in IndexedDB, so
+// text draws at once after a reload instead of after the list is read again
+// (12 s in Chrome, over a minute in Brave). local() remains the last resort.
+
+const bytesDb = "posta-installed-fonts";
+const bytesStore = "faces";
+
+function openBytesDb(): Promise<IDBDatabase | null> {
+  return new Promise((resolve) => {
+    try {
+      const request = indexedDB.open(bytesDb, 1);
+      request.onupgradeneeded = () => request.result.createObjectStore(bytesStore);
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => resolve(null);
+    } catch {
+      resolve(null);
+    }
+  });
+}
+
+async function readSavedBytes(postscriptName: string): Promise<ArrayBuffer | null> {
+  const db = await openBytesDb();
+  if (!db) return null;
+  return new Promise((resolve) => {
+    const request = db.transaction(bytesStore).objectStore(bytesStore).get(postscriptName);
+    request.onsuccess = () => resolve(request.result instanceof ArrayBuffer ? request.result : null);
+    request.onerror = () => resolve(null);
+  });
+}
+
+async function saveBytes(postscriptName: string, bytes: ArrayBuffer): Promise<void> {
+  const db = await openBytesDb();
+  if (!db) return;
+  try {
+    db.transaction(bytesStore, "readwrite").objectStore(bytesStore).put(bytes, postscriptName);
+  } catch {
+    // Storage full or blocked: the face is read from the list next time.
+  }
+}
+
+/** The face's file, from the saved copy or the installed font list (once it has been read). */
+async function faceBytes(postscriptName: string): Promise<ArrayBuffer | null> {
+  const saved = await readSavedBytes(postscriptName);
+  if (saved) return saved;
+  const data = fontData.get(postscriptName);
+  if (!data?.blob) return null;
+  try {
+    // A collection file (.ttc) is cut down to this one face.
+    const bytes = singleFace(await (await data.blob()).arrayBuffer(), postscriptName);
+    if (bytes) void saveBytes(postscriptName, bytes);
+    return bytes;
+  } catch {
+    // Some fonts can't be read ("could not be accessed"); local() may still work.
+    return null;
+  }
+}
+
+async function loadFace(cssName: string, sources: readonly (ArrayBuffer | string)[], descriptors: FontFaceDescriptors): Promise<boolean> {
+  for (const source of sources) {
+    try {
+      document.fonts.add(await new FontFace(cssName, source, descriptors).load());
+      return true;
+    } catch {
+      // Try the next source.
+    }
+  }
+  return false;
+}
+
 /**
  * Registers one installed face for drawing. A named face is registered under
  * its own CSS family covering every weight, so the exact face draws with no
@@ -350,27 +462,26 @@ export function ensureInstalledFace(request: InstalledFontRequest): Promise<bool
   const key = request.face ? `face|${request.face}|${request.style}` : `${request.family}|${request.weight}|${request.style}`;
   let pending = registered.get(key);
   if (!pending) {
-    let fontFace: FontFace;
-    if (request.face) {
-      fontFace = new FontFace(installedFaceCssName(request.face), quote(request.face), { style: request.style, weight: "1 1000" });
-    } else {
-      const entry = state.families.find((item) => item.family === request.family);
-      const face = entry ? closestFace(entry.faces, request.weight, request.style) : null;
-      const names = face ? [face.postscriptName, face.fullName] : [request.family];
-      fontFace = new FontFace(installedCssFontName(request.family), names.map(quote).join(", "), {
-        style: request.style,
-        weight: String(request.weight),
-      });
-    }
-    pending = fontFace.load().then(
-      (loaded) => {
-        document.fonts.add(loaded);
-        return true;
-      },
-      () => false,
-    );
+    pending = (async () => {
+      const face = request.face
+        ? { fullName: request.face, postscriptName: request.face }
+        : closestFace(state.families.find((item) => item.family === request.family)?.faces ?? [], request.weight, request.style);
+      const cssName = request.face ? installedFaceCssName(request.face) : installedCssFontName(request.family);
+      const descriptors = request.face ? { style: request.style, weight: "1 1000" } : { style: request.style, weight: String(request.weight) };
+      const byName = (face ? [face.postscriptName, face.fullName] : [request.family]).map(quote).join(", ");
+      const bytes = face ? await faceBytes(face.postscriptName) : null;
+      if (await loadFace(cssName, bytes ? [bytes, byName] : [byName], descriptors)) return true;
+      // Not drawable yet (Brave or Safari before the list is read): wait for
+      // the list in progress and use the file from it.
+      if (reading && face) {
+        await reading;
+        const listed = await faceBytes(face.postscriptName);
+        if (listed) return loadFace(cssName, [listed], descriptors);
+      }
+      return false;
+    })();
     // A failure may be fixed by granting permission later; allow a retry then.
-    pending.then((ok) => {
+    void pending.then((ok) => {
       if (!ok) registered.delete(key);
     });
     registered.set(key, pending);

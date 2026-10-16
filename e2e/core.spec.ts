@@ -110,7 +110,7 @@ test("media goes on the selected slide and export saves the selected slide", asy
 
   // Slide 3 (video) exports an MP4.
   await selectSlide(page, 3);
-  await expect(page.getByRole("switch", { exact: true, name: "Timeline" })).toHaveCount(0);
+  await page.getByRole("switch", { exact: true, name: "Timeline" }).check();
   await mediaPanel(page).getByRole("button", { name: "Match timeline to clip length" }).click();
   const video = await downloadVideo(page);
   expect(video.suggestedFilename()).toMatch(/\.(mp4|webm)$/u);
@@ -137,4 +137,19 @@ test("version menu in the top-left corner lists every build and opens frozen one
   await expect(page.locator('[data-posta-version="1"]')).toBeVisible();
   await page.locator('[data-posta-version="1"]').click();
   await page.waitForURL(/127\.0\.0\.1:\d+\/builds\/v1\//u);
+});
+
+test("a workspace saved as a Carousel before Reel became the default switches to Reel once", async ({ page }) => {
+  await openPosta(page);
+  await chooseFormat(page, "Carousel");
+  await expect.poll(() => page.evaluate(() => localStorage.getItem("toolcraft:posta:state:v2") ?? "")).toContain('"format":"carousel"');
+  // A browser that last ran v4.7 or earlier has no switch flag yet.
+  await page.evaluate(() => localStorage.removeItem("posta:reel-default:v1"));
+  await page.reload();
+  await expect(slidesPanel(page)).toContainText("1080 × 1920 px, Instagram's reel size.");
+  // Only once: a Carousel picked afterwards stays a Carousel.
+  await chooseFormat(page, "Carousel");
+  await expect.poll(() => page.evaluate(() => localStorage.getItem("toolcraft:posta:state:v2") ?? "")).toContain('"format":"carousel"');
+  await page.reload();
+  await expect(slidesPanel(page)).toContainText("1080 × 1350 px, Instagram's carousel size.");
 });

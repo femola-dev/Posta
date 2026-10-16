@@ -14,7 +14,8 @@ import { useToolcraftStore } from "@/toolcraft/runtime/react/app-shell/toolcraft
 import type { ToolcraftControlSchema } from "@/toolcraft/runtime/schema/types";
 import { Button } from "@/toolcraft/ui";
 
-import { ClipDecoder } from "../posta/clip-decoder";
+import { convertClip } from "../posta/clip-convert";
+import { ClipDecoder, ClipUnsupportedError } from "../posta/clip-decoder";
 import { initialMediaFrame, type MediaItem } from "../posta/media-frame";
 import { getPresentationUrl } from "../posta/media-resources";
 import { readSlideLayout, withSlideLayout } from "../posta/layout";
@@ -33,8 +34,9 @@ const mediaUploadControl = {
 
 // --- Shared UI state --------------------------------------------------------
 
-type LibraryState = Readonly<{ busy: boolean; error: string | null; open: boolean }>;
-let libraryState: LibraryState = { busy: false, error: null, open: false };
+// `status` replaces "Uploading media…" while a long step runs (a conversion).
+type LibraryState = Readonly<{ busy: boolean; error: string | null; open: boolean; status: string | null }>;
+let libraryState: LibraryState = { busy: false, error: null, open: false, status: null };
 const listeners = new Set<() => void>();
 function setLibraryState(patch: Partial<LibraryState>): void {
   libraryState = { ...libraryState, ...patch };
@@ -76,32 +78,54 @@ export const isVideoFile = (file: File) => file.type.startsWith("video/") || vid
 // saving; past about 2 GB Chrome can't, so larger files are refused up front.
 const maxMediaBytes = 1024 ** 3;
 
+/** Opens a video with the decoder preview and export use and shows its first frame. */
+async function videoSize(file: File): Promise<{ width: number; height: number }> {
+  const clip = await ClipDecoder.open(file);
+  try {
+    // Show the first frame now, so a broken file fails here, not on the slide.
+    await clip.seek(0);
+    return { width: clip.info.width, height: clip.info.height };
+  } finally {
+    clip.close();
+  }
+}
+
 /**
- * The size to frame an upload at. Videos are opened with the same decoder
- * preview and export use, so a file that can't play is refused here with the
- * reason instead of becoming a black frame.
+ * The file to upload and the size to frame it at. Videos are opened with the
+ * same decoder preview and export use, so a file that can't play is refused
+ * here with the reason instead of becoming a black frame. A video this
+ * browser has no decoder for (it plays in others) is converted once into one
+ * every browser plays.
  */
-async function dimensions(file: File): Promise<{ width: number; height: number }> {
+async function prepare(file: File): Promise<{ file: File; width: number; height: number }> {
   if (file.size > maxMediaBytes) {
     const gb = (file.size / 1024 ** 3).toFixed(1);
     throw new Error(`"${file.name}" is ${gb} GB; Posta takes files up to 1 GB. Trim it or export it smaller (QuickTime: File > Export As > 1080p) and upload it again.`);
   }
   if (isVideoFile(file)) {
-    const clip = await ClipDecoder.open(file).catch((error: unknown) => {
-      throw new Error(`"${file.name}": ${error instanceof Error ? error.message : String(error)}`);
-    });
+    const named = (error: unknown) => new Error(`"${file.name}": ${error instanceof Error ? error.message : String(error)}`);
     try {
-      // Show the first frame now, so a broken file fails here, not on the slide.
-      await clip.seek(0);
-      return { width: clip.info.width, height: clip.info.height };
+      return { file, ...(await videoSize(file)) };
+    } catch (error) {
+      if (!(error instanceof ClipUnsupportedError)) throw named(error);
+    }
+    try {
+      const converted = await convertClip(file, ({ fraction, stage }) => setLibraryState({
+        status: stage === "loading"
+          ? `"${file.name}" uses a video format this browser can't play. Loading the converter (31 MB, first time only)…`
+          : `Converting "${file.name}" so this browser can play it… ${Math.round(fraction * 100)}%`,
+      }));
+      return { file: converted, ...(await videoSize(converted)) };
+    } catch (error) {
+      throw named(error);
     } finally {
-      clip.close();
+      setLibraryState({ status: null });
     }
   }
   const url = URL.createObjectURL(file);
   try {
     const image = new Image(); image.src = url; await image.decode();
-    return { width: image.naturalWidth, height: image.naturalHeight };
+    return { file, width: image.naturalWidth, height: image.naturalHeight };
   } catch {
     throw new Error(`"${file.name}" could not be opened as an image.`);
   } finally { URL.revokeObjectURL(url); }
@@ -115,7 +139,7 @@ export function MediaLibraryHost() {
   const dispatch = useToolcraftDispatch();
   const input = useRef<HTMLInputElement>(null);
   const replaceId = useRef<string | null>(null);
-  const { busy, error, open } = useMediaLibraryState();
+  const { busy, error, open, status } = useMediaLibraryState();
   const mediaAssets = useToolcraftSelector((s) => s.mediaAssets);
   const deckValue = useToolcraftSelector((s) => s.values[postaTargets.deck]);
   const layoutValue = useToolcraftSelector((s) => s.values[postaTargets.layout]);
@@ -162,8 +186,8 @@ export function MediaLibraryHost() {
     const before = store.getState();
     if (!before.values[postaTargets.deck]) writeDeck(dispatch, readDeck(before.values, before.mediaAssets), { label: "Initialize slides" });
     try {
-      for (const file of replacing ? files.slice(0, 1) : files) {
-        const source = await dimensions(file);
+      for (const original of replacing ? files.slice(0, 1) : files) {
+        const { file, ...source } = await prepare(original);
         const result = await coordinator.importBatch({ files: [file], origin: "panel", target: postaTargets.media }, mediaUploadControl);
         if (result.kind === "rejected") throw new Error(`Could not upload ${file.name}: ${result.feedback.message}`);
         if (result.kind !== "committed" || !result.assetIds[0]) throw new Error(`Could not upload ${file.name}.`);
@@ -199,7 +223,7 @@ export function MediaLibraryHost() {
       onKeyDown={(event) => { event.stopPropagation(); if (event.key === "Escape") close(); }}>
       <header className={libraryStyles.header}><strong>Uploaded media</strong><Button size="icon" variant="ghost" aria-label="Close media library" onClick={close}><X /></Button></header>
       <p className={styles.hint}>All media in this deck. Select a file to find its frame.</p>
-      {busy && <p role="status" className={styles.hint}>Uploading media…</p>}
+      {busy && <p role="status" className={styles.hint}>{status ?? "Uploading media…"}</p>}
       {error && <p role="alert" className={styles.hint}>{error}</p>}
       <div className={libraryStyles.list}>
         {assets.map((asset) => {

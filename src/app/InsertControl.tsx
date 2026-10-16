@@ -4,7 +4,7 @@
 // popovers. Whatever gets added is selected, and the
 // Selection section opens for it (EditorHosts.tsx).
 
-import { useRef, useState, type ReactNode, type RefObject } from "react";
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { FileUp, Image as ImageIcon, Images, Shapes, Stamp, Star, Type } from "lucide-react";
 
 import type { ToolcraftCustomControlRendererProps } from "@/toolcraft/runtime/react";
@@ -66,6 +66,16 @@ export function InsertControl({ dispatch, state }: ToolcraftCustomControlRendere
   const bar = useRef<HTMLDivElement>(null);
   const svgInput = useRef<HTMLInputElement>(null);
   const [svgError, setSvgError] = useState<string | null>(null);
+  // Safari doesn't focus a clicked button, so after a drag out of a popover
+  // focus may sit outside it: Escape closes it from anywhere.
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setOpen(null);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open]);
   const { layout, layoutValue, slide } = readEditorContext(state);
   if (!slide) return <p className={styles.hint}>Add a slide in Slides to start.</p>;
   const mediaCount = slideMediaAssets(state.mediaAssets).length;

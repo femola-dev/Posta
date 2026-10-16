@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 
 import { describe, expect, it } from "vitest";
 
-import { describeFontWeight, fontInfoFromFileName, readFaceProperties, readFontInfo } from "./font-files";
+import { describeFontWeight, fontInfoFromFileName, readFaceProperties, readFontInfo, singleFace } from "./font-files";
 
 const toBuffer = (bytes: Buffer) => bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
 
@@ -68,5 +68,24 @@ describe("readFaceProperties", () => {
 
   it("returns null for data it can't read", () => {
     expect(readFaceProperties(new ArrayBuffer(16))).toBeNull();
+  });
+});
+
+describe("singleFace", () => {
+  const collection = "/System/Library/Fonts/HelveticaNeue.ttc";
+  it.skipIf(!existsSync(collection))("cuts one face out of a collection, as a font of its own", () => {
+    const bytes = toBuffer(readFileSync(collection));
+    for (const name of ["HelveticaNeue-Bold", "HelveticaNeue-CondensedBold"]) {
+      const face = singleFace(bytes, name)!;
+      expect(new DataView(face).getUint32(0)).not.toBe(0x74746366);
+      expect(face.byteLength).toBeLessThan(bytes.byteLength);
+      expect(readFaceProperties(face)?.postscriptName).toBe(name);
+    }
+    expect(singleFace(bytes, "Nope-Regular")).toBeNull();
+  });
+
+  it.skipIf(!existsSync("/System/Library/Fonts/Supplemental/Arial Bold Italic.ttf"))("leaves a single font as it is", () => {
+    const bytes = toBuffer(readFileSync("/System/Library/Fonts/Supplemental/Arial Bold Italic.ttf"));
+    expect(singleFace(bytes, "Arial-BoldItalicMT")).toBe(bytes);
   });
 });

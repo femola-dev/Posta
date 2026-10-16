@@ -359,3 +359,19 @@ export async function commitField(page: Page, scope: Locator, name: string, valu
   await input.fill(value);
   await input.press("Enter");
 }
+
+/** Counts the image frames in a GIF file. */
+export function gifFrameCount(bytes: Buffer): number {
+  let offset = 13 + ((bytes[10]! & 128) ? 3 * (2 ** ((bytes[10]! & 7) + 1)) : 0), frames = 0;
+  const skipBlocks = () => { while (bytes[offset]) offset += bytes[offset]! + 1; offset++; };
+  while (offset < bytes.length && bytes[offset] !== 0x3b) {
+    const marker = bytes[offset++];
+    if (marker === 0x21) { offset++; skipBlocks(); }
+    else if (marker === 0x2c) {
+      frames++; const packed = bytes[offset + 8]!; offset += 9;
+      if (packed & 128) offset += 3 * (2 ** ((packed & 7) + 1));
+      offset++; skipBlocks();
+    } else throw new Error(`Unexpected GIF block ${marker}`);
+  }
+  return frames;
+}

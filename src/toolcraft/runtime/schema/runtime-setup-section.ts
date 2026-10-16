@@ -245,7 +245,7 @@ function createRuntimeSetupBackgroundControls({
   background: ToolcraftRuntimeSetupBackgroundControls | undefined;
   canvas: ResolvedToolcraftAppSchema["canvas"];
 }): RuntimeSetupControlGroup {
-  const infinityCanvasControl = undefined;
+  const infinityCanvasControl = createInfinityCanvasControl(canvas, background);
   const workspaceBackground = canvas.enabled ? createWorkspaceBackgroundControl() : undefined;
   const includeBackgroundControl = background
     ? {
@@ -271,7 +271,7 @@ function createRuntimeSetupBackgroundControls({
             },
           }
         : {}),
-      // Posta does not expose Infinity canvas.
+      ...(infinityCanvasControl ? { infinityCanvas: infinityCanvasControl } : {}),
       ...(backgroundColorControl
         ? {
             background: {
@@ -374,14 +374,14 @@ export function createToolcraftRuntimeSetupSection({
   // Posta sizes slides in Slides > Format and always uses a finite artboard.
   const canvasControls: RuntimeSetupControlGroup = { controls: {}, layoutGroups: [] };
   const renderScaleControl = createRenderScaleControl(canvas);
-  const timelineExtendedControl = undefined;
+  const timelineExtendedControl = createTimelineExtendedControl(timeline);
 
   const section: ToolcraftControlSectionSchema & { id: string } = {
     controls: {
       ...backgroundControls.controls,
       ...canvasControls.controls,
       ...(renderScaleControl ? { canvasRenderScale: renderScaleControl } : {}),
-      // Posta keeps playback, without the expanded timeline setting.
+      ...(timelineExtendedControl ? { timelineExtended: timelineExtendedControl } : {}),
       ...(hasOrientationGizmo && canvas.enabled
         ? {
             rotationLocked: {

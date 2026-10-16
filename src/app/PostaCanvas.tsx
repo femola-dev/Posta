@@ -234,6 +234,8 @@ export function PostaCanvas() {
   return (
     <div className={styles.stage} onKeyDown={event => {
       if (editingId || (event.target instanceof HTMLElement && (event.target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(event.target.tagName)))) return;
+      // Some browsers go Back on Backspace; on the canvas it only ever deletes.
+      if (event.key === "Backspace") event.preventDefault();
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "a") {
         event.preventDefault(); event.stopPropagation();
         writeSelection(dispatch, { element: "slide", slideId: slides[0]!.id, slideIds: slides.map(item => item.id) });
@@ -426,7 +428,11 @@ function SlideView(props: SlideViewProps) {
       })}
       <button type="button" aria-label={`Select slide ${slide.index + 1}`} aria-pressed={props.wholeSelected}
         className={styles.slideLabel} onPointerDown={event => event.stopPropagation()}
-        onClick={event => props.onSelectSlide(slide.id, event.shiftKey || event.metaKey || event.ctrlKey)}>Slide {slide.index + 1}</button>
+        onClick={event => {
+          // Safari doesn't focus a clicked button; Cmd+A and Delete need the focus here.
+          event.currentTarget.focus({ preventScroll: true });
+          props.onSelectSlide(slide.id, event.shiftKey || event.metaKey || event.ctrlKey);
+        }}>Slide {slide.index + 1}</button>
       <canvas
         aria-label={`Slide ${slide.index + 1}`}
         className={styles.canvas}

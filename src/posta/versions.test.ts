@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  archivedBuildHost,
   compareVersions,
   latestPostaVersion,
   postaVersions,
@@ -10,7 +11,7 @@ import {
 } from "./versions";
 
 const latestHost = { hostname: "localhost", port: "3002", protocol: "http:" };
-const archiveHost = { hostname: "127.0.0.1", port: "3002", protocol: "http:" };
+const archiveHost = { hostname: "v1-1.localhost", port: "3002", protocol: "http:" };
 
 describe("posta versions", () => {
   it("lists releases in order with unique numbers", () => {
@@ -34,11 +35,16 @@ describe("posta versions", () => {
     expect(resolveBuildUrl("1", "1", archiveHost)).toBeNull();
   });
 
-  it("opens frozen builds on the archive host and Latest on the latest host", () => {
-    expect(resolveBuildUrl("1", "1.1", archiveHost)).toBe("http://127.0.0.1:3002/builds/v1/index.html");
-    expect(resolveBuildUrl("1", "latest", latestHost)).toBe("http://127.0.0.1:3002/builds/v1/index.html");
+  it("opens each frozen build on its own host and Latest on the latest host", () => {
+    expect(resolveBuildUrl("1", "1.1", archiveHost)).toBe("http://v1.localhost:3002/builds/v1/index.html");
+    expect(resolveBuildUrl("1", "latest", latestHost)).toBe("http://v1.localhost:3002/builds/v1/index.html");
+    expect(resolveBuildUrl("4.7", "latest", latestHost)).toBe("http://v4-7.localhost:3002/builds/v4.7/index.html");
+    // `npm run dev` prints 127.0.0.1; frozen builds still get their own host.
+    expect(resolveBuildUrl("1", "latest", { ...latestHost, hostname: "127.0.0.1" })).toBe("http://v1.localhost:3002/builds/v1/index.html");
     expect(resolveBuildUrl("latest", "1", archiveHost)).toBe("http://localhost:3002/");
     expect(resolveBuildUrl("latest", "1", { ...archiveHost, port: "" })).toBe("http://localhost/");
+    expect(new Set(postaVersions.map((entry) => archivedBuildHost(entry.version))).size).toBe(postaVersions.length);
+    expect(postaVersions.map((entry) => archivedBuildHost(entry.version))).not.toContain("localhost");
   });
 
   it("keeps the same host away from localhost", () => {

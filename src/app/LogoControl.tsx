@@ -2,14 +2,15 @@
 // (Insert > Brand), dragged or clicked onto a slide, each freely positioned
 // with its proportions kept. Before v4 there was one logo file, switched on
 // per slide (DeckSlide.logo) at one frame per slide. This host converts those
-// slides to placed logos once, so old workspaces keep their logos.
+// slides to placed logos once (deck-migrations.ts), so old workspaces keep
+// their logos.
 
 import { useEffect } from "react";
 
 import { useToolcraftDispatch, useToolcraftMediaPresentationUrls, useToolcraftSelector } from "@/toolcraft/runtime/react";
 import { useToolcraftStore } from "@/toolcraft/runtime/react/app-shell/toolcraft-store-context";
 
-import { newLogoId, readSlideLayout, withSlideLayout, type SlideLayout } from "../posta/layout";
+import { upgradeSlideLogos } from "../posta/deck-migrations";
 import { loadImage } from "../posta/media-resources";
 import { getLogoPlacement } from "../posta/render-slide";
 import { findUploadedAsset, postaTargets, readBrand, readDeck, type MediaAsset } from "../posta/slide-model";
@@ -27,23 +28,15 @@ export function LogoMigrationHost() {
 
   useEffect(() => {
     if (!legacyKey) return;
-    const finish = (convert: ((layout: SlideLayout) => SlideLayout) | null) => {
+    const finish = (logo: Parameters<typeof upgradeSlideLogos>[2]) => {
       const state = store.getState();
-      const deck = readDeck(state.values, state.mediaAssets as readonly MediaAsset[]);
-      const legacy = deck.slides.filter((slide) => slide.logo);
-      if (legacy.length === 0) return;
-      if (convert) {
-        let layoutValue: unknown = state.values[postaTargets.layout];
-        for (const slide of legacy) layoutValue = withSlideLayout(layoutValue, slide.id, convert(readSlideLayout(layoutValue, slide.id)));
-        dispatch({ history: "skip", target: postaTargets.layout, type: "controls.setValue", value: layoutValue });
-      }
+      const upgrade = upgradeSlideLogos(state.values, state.mediaAssets as readonly MediaAsset[], logo);
+      if (!upgrade) return;
       // Not an edit of the user's: no undo step.
-      dispatch({
-        history: "skip",
-        target: postaTargets.deck,
-        type: "controls.setValue",
-        value: { ...deck, slides: deck.slides.map((slide) => (slide.logo ? { ...slide, logo: false } : slide)) },
-      });
+      if (upgrade.layoutValue !== state.values[postaTargets.layout]) {
+        dispatch({ history: "skip", target: postaTargets.layout, type: "controls.setValue", value: upgrade.layoutValue });
+      }
+      dispatch({ history: "skip", target: postaTargets.deck, type: "controls.setValue", value: upgrade.deck });
     };
     // No logo file: nothing was showing, so there is nothing to convert.
     if (!asset) {
@@ -55,24 +48,9 @@ export function LogoMigrationHost() {
     loadImage(url).then((image) => {
       if (!active) return;
       const state = store.getState();
-      const brand = readBrand(state.values);
       const { height, width } = state.canvas.size;
-      finish((layout) => {
-        const { logoFrame, logoTint, ...rest } = layout;
-        const frame = logoFrame ?? getLogoPlacement(width, height, { height: image.naturalHeight, width: image.naturalWidth }, brand);
-        return {
-          ...rest,
-          logos: [...(layout.logos ?? []), {
-            assetId: asset.id,
-            height: frame.height,
-            id: newLogoId(),
-            width: frame.width,
-            x: frame.x,
-            y: frame.y,
-            ...(logoTint ? { tint: logoTint } : {}),
-          }],
-        };
-      });
+      const frame = getLogoPlacement(width, height, { height: image.naturalHeight, width: image.naturalWidth }, readBrand(state.values));
+      finish({ assetId: asset.id, frame });
     }, () => undefined);
     return () => {
       active = false;

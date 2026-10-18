@@ -1,0 +1,188 @@
+{
+  "state": {
+    "values": {
+      "export.includeBackground": true,
+      "appearance.background": "#111111",
+      "canvas.workspaceBackground": "dots",
+      "canvas.aspectRatio": {
+        "height": 5,
+        "mode": "custom",
+        "value": "4:5",
+        "width": 4
+      },
+      "canvas.size.width": 1080,
+      "canvas.size.height": 1350,
+      "canvas.renderScale": 2,
+      "slides.media": [],
+      "slides.active": 1,
+      "slides.margin": 72,
+      "slides.guides": true,
+      "editor.selection": {
+        "element": "text",
+        "id": "text-mvcxobvi-2",
+        "slideId": "media-1"
+      },
+      "slides.layout": {
+        "media-1": {
+          "media": {
+            "x": 0,
+            "y": 0
+          },
+          "texts": [
+            {
+              "align": "left",
+              "color": "light",
+              "family": "inter",
+              "fontSize": 72,
+              "fontStyle": "normal",
+              "fontWeight": 400,
+              "height": 173,
+              "id": "text-mvcxo9yf-1",
+              "letterSpacing": 0,
+              "lineHeight": {
+                "unit": "auto"
+              },
+              "text": "Type something",
+              "verticalAlign": "top",
+              "width": 936,
+              "x": 72,
+              "y": 589
+            },
+            {
+              "align": "left",
+              "color": "light",
+              "family": "inter",
+              "fontSize": 72,
+              "fontStyle": "normal",
+              "fontWeight": 400,
+              "height": 173,
+              "id": "text-mvcxobvi-2",
+              "letterSpacing": 0,
+              "lineHeight": {
+                "unit": "auto"
+              },
+              "text": "Hello v2",
+              "verticalAlign": "top",
+              "width": 936,
+              "x": 72,
+              "y": 589
+            }
+          ]
+        }
+      },
+      "colors.light": "#FFFFFF",
+      "colors.dark": "#111111",
+      "colors.accent": "#FF5A36",
+      "logo.anchor": "top-right",
+      "logo.width": 18,
+      "export.image.format": "png",
+      "export.image.resolution": "4k",
+      "export.video.format": "mp4",
+      "export.video.resolution": "current"
+    },
+    "canvas": {
+      "offset": {
+        "x": 0,
+        "y": 0
+      },
+      "size": {
+        "height": 1350,
+        "unit": "px",
+        "width": 1080
+      },
+      "zoom": 100,
+      "mode": "finite"
+    },
+    "panels": {
+      "controls": {
+        "collapsedSections": {},
+        "offset": {
+          "x": 0,
+          "y": 0
+        },
+        "scrollTop": 1612
+      },
+      "layers": {
+        "offset": {
+          "x": 0,
+          "y": 0
+        }
+      },
+      "timeline": {
+        "offset": {
+          "x": 0,
+          "y": 0
+        }
+      },
+      "toolbar": {
+        "offset": {
+          "x": 0,
+          "y": 0
+        }
+      }
+    },
+    "timeline": {
+      "currentTimeSeconds": 2.4498679999999964,
+      "durationSeconds": 8,
+      "expanded": false,
+      "isLooping": true,
+      "isPlaying": false,
+      "selectedKeyframeId": null,
+      "keyframeGroups": []
+    },
+    "mediaAssets": [
+      {
+        "lifecycle": "ready",
+        "resourceRef": "media:file:sha256:9c5d9d9c7552d8ef1ac4a30cc471483500a1a212f1ab44de82bf220b596943f6",
+        "assetKind": "file",
+        "fileName": "posta-photo.png",
+        "sourcePaths": [
+          "posta-photo.png"
+        ],
+        "id": "media-1",
+        "layerId": "layer-1",
+        "mimeType": "image/png",
+        "position": {
+          "x": 0,
+          "y": 0
+        },
+        "sourceTarget": "slides.media"
+      },
+      {
+        "lifecycle": "ready",
+        "resourceRef": "media:file:sha256:bd2963ad7522242b9f22b6ecbfdcbc4bd3863d9ddb43af0f29b85750006a6e32",
+        "assetKind": "file",
+        "fileName": "posta-logo.svg",
+        "sourcePaths": [
+          "posta-logo.svg"
+        ],
+        "id": "media-2",
+        "layerId": "layer-2",
+        "mimeType": "image/svg+xml",
+        "position": {
+          "x": 0,
+          "y": 0
+        },
+        "sourceTarget": "logo.file"
+      },
+      {
+        "lifecycle": "ready",
+        "resourceRef": "media:file:sha256:3100e775e8616cd2611beecfa23a4263d7037586789b43f035236a2e6fbd4c62",
+        "assetKind": "file",
+        "fileName": "inter-latin-wght-normal.woff2",
+        "sourcePaths": [
+          "inter-latin-wght-normal.woff2"
+        ],
+        "id": "media-3",
+        "layerId": "layer-3",
+        "mimeType": "application/octet-stream",
+        "position": {
+          "x": 0,
+          "y": 0
+        },
+        "sourceTarget": "type.fonts"
+      }
+    ]
+  },
+  "version": 2
+}

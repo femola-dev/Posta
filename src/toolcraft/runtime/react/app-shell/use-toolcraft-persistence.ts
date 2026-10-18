@@ -91,6 +91,8 @@ export function useToolcraftPersistence(
 ): ToolcraftPersistenceStatus {
   const checkpoint = React.useMemo<ToolcraftPersistenceCheckpoint>(
     () => options.checkpoint ?? {},
+    // A new store starts a new checkpoint even without one passed in.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     [options.checkpoint, store],
   );
   const [status, setStatus] = React.useState<ToolcraftPersistenceStatus>(() =>

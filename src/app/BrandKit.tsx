@@ -14,7 +14,8 @@ import { useToolcraftStore } from "@/toolcraft/runtime/react/app-shell/toolcraft
 import type { ToolcraftControlSchema } from "@/toolcraft/runtime/schema/types";
 import { Button } from "@/toolcraft/ui";
 
-import { fontsTarget, useFontCatalog } from "../posta/font-library";
+import { fontsTarget } from "../posta/font-library";
+import { useFontCatalog } from "./editor-hooks";
 import { readSlideLayout, withSlideLayout } from "../posta/layout";
 import { postaTargets, readDeck, type MediaAsset } from "../posta/slide-model";
 import { readEditorContext } from "./editor-context";
@@ -230,7 +231,7 @@ export function BrandPanel({ dispatch, state }: Pick<ToolcraftCustomControlRende
         <Button onClick={chooseFontFiles} type="button" variant="outline">
           <Upload /> Upload font
         </Button>
-        <p className={styles.hint}>TTF, OTF or WOFF. Uploaded fonts travel with this project; fonts installed on this Mac are in the font menu.</p>
+        <p className={styles.hint}>TTF, OTF or WOFF. Uploaded fonts are saved in this browser and included in Download project (Posta menu, top left). Fonts installed on this computer are in the font menu, but aren't included.</p>
       </div>
     </div>
   );

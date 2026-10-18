@@ -16,6 +16,7 @@ import {
   setSlideCount,
   settledCanvasHash,
   slideEditor,
+  waitForSelectionReveal,
 } from "./posta-test-helpers";
 
 const sectionTitles = (page: import("@playwright/test").Page) =>
@@ -221,7 +222,7 @@ test("Selection's color block shows the picker itself, and the eyedropper sample
   const selection = selectionPanel(page);
   const picker = selection.locator("[data-posta-color-picker]");
   // Let the panel finish scrolling to Selection before clicking in it.
-  await page.waitForTimeout(600);
+  await waitForSelectionReveal(page);
   // The color area, hue bar and HEX field are on show, not behind a swatch.
   await expect(picker.getByLabel("Color saturation and brightness", { exact: true })).toBeVisible();
   await expect(picker.getByRole("textbox", { exact: true, name: "Color hex" })).toBeVisible();
@@ -245,11 +246,11 @@ test("without the browser's eyedropper (Safari, Firefox), the eyedropper picks a
   await insertVector(page, "Shapes", "Rectangle");
   const selection = selectionPanel(page);
   const picker = selection.locator("[data-posta-color-picker]");
-  await page.waitForTimeout(600);
+  await waitForSelectionReveal(page);
   await commitField(page, picker, "Color hex", "12AB34");
   const rectangle = (await page.locator("[data-posta-vector]").first().boundingBox())!;
   await insertVector(page, "Shapes", "Ellipse");
-  await page.waitForTimeout(600);
+  await waitForSelectionReveal(page);
   await expect(picker.getByRole("textbox", { exact: true, name: "Color hex" })).not.toHaveValue(/12AB34/iu);
   await selection.getByRole("button", { exact: true, name: "Pick a color from a slide" }).click();
   // The rectangle's corner, outside the ellipse.

@@ -132,24 +132,41 @@ test("version menu in the top-left corner lists every build and opens frozen one
   await expect(field(page, "version.builds")).toHaveCount(0);
 
   await trigger.click();
-  const items = page.getByRole("menuitem");
-  await expect(items.first()).toBeDisabled();
+  // Download / Open project come first, then the versions, newest (running) first.
+  await expect(page.getByRole("menuitem").first()).toContainText("Download project");
+  await expect(page.locator("[data-posta-version]").first()).toBeDisabled();
   await expect(page.locator('[data-posta-version="1"]')).toBeVisible();
   await page.locator('[data-posta-version="1"]').click();
-  await page.waitForURL(/127\.0\.0\.1:\d+\/builds\/v1\//u);
+  // Its own origin (storage), separate from the latest build and other copies.
+  await page.waitForURL(/\/\/v1\.localhost:\d+\/builds\/v1\//u);
+  await expect(page.locator("#root > *").first()).toBeAttached();
 });
 
-test("a workspace saved as a Carousel before Reel became the default switches to Reel once", async ({ page }) => {
+test("work saved before versions were recorded opens in its saved format; a never-edited one becomes a Reel", async ({ page }) => {
+  const saved = () => page.evaluate(() => localStorage.getItem("toolcraft:posta:state:v2") ?? "");
   await openPosta(page);
   await chooseFormat(page, "Carousel");
-  await expect.poll(() => page.evaluate(() => localStorage.getItem("toolcraft:posta:state:v2") ?? "")).toContain('"format":"carousel"');
-  // A browser that last ran v4.7 or earlier has no switch flag yet.
-  await page.evaluate(() => localStorage.removeItem("posta:reel-default:v1"));
-  await page.reload();
-  await expect(slidesPanel(page)).toContainText("1080 × 1920 px, Instagram's reel size.");
-  // Only once: a Carousel picked afterwards stays a Carousel.
-  await chooseFormat(page, "Carousel");
-  await expect.poll(() => page.evaluate(() => localStorage.getItem("toolcraft:posta:state:v2") ?? "")).toContain('"format":"carousel"');
+  await expect.poll(saved).toContain('"format":"carousel"');
+  await expect.poll(saved).toContain(`"postaDataVersion":1`);
+  // Saved by v4.8 or earlier: no version on the deck. A saved Carousel may
+  // have been chosen, so it stays a Carousel.
+  await page.evaluate(() => {
+    const workspace = JSON.parse(localStorage.getItem("toolcraft:posta:state:v2")!);
+    delete workspace.state.values["slides.deck"].postaDataVersion;
+    localStorage.setItem("toolcraft:posta:state:v2", JSON.stringify(workspace));
+    localStorage.removeItem("posta:reel-default:v1");
+  });
   await page.reload();
   await expect(slidesPanel(page)).toContainText("1080 × 1350 px, Instagram's carousel size.");
+  await expect.poll(saved).toContain(`"postaDataVersion":1`);
+  // Slides never edited (no deck saved) on an old Carousel-sized canvas: a Reel, like any new workspace.
+  await page.evaluate(() => {
+    const workspace = JSON.parse(localStorage.getItem("toolcraft:posta:state:v2")!);
+    delete workspace.state.values["slides.deck"];
+    workspace.state.canvas.size = { height: 1350, unit: "px", width: 1080 };
+    localStorage.setItem("toolcraft:posta:state:v2", JSON.stringify(workspace));
+  });
+  await page.reload();
+  await expect(slidesPanel(page)).toContainText("1080 × 1920 px, Instagram's reel size.");
+  await expect.poll(saved).toContain('"height":1920');
 });

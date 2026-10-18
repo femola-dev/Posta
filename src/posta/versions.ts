@@ -127,12 +127,20 @@ export function readRunningBuild(baseUrl: string): string | "latest" {
   return match ? match[1]! : "latest";
 }
 
-// Frozen builds open on the other loopback host name. A different origin gets
-// its own localStorage and IndexedDB, so an old build can never read or
-// overwrite the saved brand kit and slides of the latest build.
+// Locally, each frozen build opens on its own host name under .localhost
+// (v4.7 → v4-7.localhost), which browsers send to this machine. A different
+// origin gets its own localStorage and IndexedDB, so a frozen build can never
+// read or overwrite the latest build's saved work, or another frozen build's.
+// The latest build runs on localhost (or 127.0.0.1, which `npm run dev`
+// prints); neither is ever used by a frozen build.
 const latestBuildHost = "localhost";
-const archivedBuildHost = "127.0.0.1";
-const loopbackHosts = new Set([latestBuildHost, archivedBuildHost]);
+const loopbackHosts = new Set(["localhost", "127.0.0.1", "[::1]"]);
+const isLoopbackHost = (hostname: string) => loopbackHosts.has(hostname) || hostname.endsWith(".localhost");
+
+/** "v4-7.localhost" for v4.7. */
+export function archivedBuildHost(version: string): string {
+  return `v${version.replaceAll(".", "-")}.localhost`;
+}
 
 /** The URL that opens `target`, or null when it is the running build. */
 export function resolveBuildUrl(
@@ -145,8 +153,11 @@ export function resolveBuildUrl(
   if (target === running || (running === "latest" && target === latestPostaVersion)) {
     return null;
   }
-  const isLoopback = loopbackHosts.has(location.hostname);
-  const host = !isLoopback ? location.hostname : target === "latest" ? latestBuildHost : archivedBuildHost;
+  const host = !isLoopbackHost(location.hostname)
+    ? location.hostname
+    : target === "latest"
+      ? latestBuildHost
+      : archivedBuildHost(target);
   const port = location.port ? `:${location.port}` : "";
   // The dev server serves a frozen copy only by its file name.
   const path = target === "latest" ? "/" : `${archivedBuildBasePath(target)}index.html`;

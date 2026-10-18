@@ -145,11 +145,13 @@ function FileDropControlRenderer({
     typeof control.hardMaxItems !== "number" ||
     (basePresentation?.items.length ?? 0) < control.hardMaxItems;
 
+  // Posta fork: keyed by the ids' content, not a new array every render.
+  const previewMediaKey = previewMediaIds.join("\n");
   React.useEffect(() => {
-    if (selectedMediaId && !previewMediaIds.includes(selectedMediaId)) {
+    if (selectedMediaId && !previewMediaKey.split("\n").includes(selectedMediaId)) {
       setSelectedMediaId(null);
     }
-  }, [previewMediaIds, selectedMediaId]);
+  }, [previewMediaKey, selectedMediaId]);
 
   if (!basePresentation || !presentation) {
     return null;

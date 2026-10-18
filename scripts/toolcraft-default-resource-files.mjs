@@ -37,7 +37,7 @@ async function verify(file, digest, byteLength) {
 }
 
 /** Immutable blobs are staged first; the JSON rename publishes the snapshot. */
-export async function saveDefaultResourceFile(appRoot, address, request, recordUpload) {
+export async function saveDefaultResourceFile(appRoot, address, request, recordUpload = async () => {}) {
   const resourcePath = `toolcraft-defaults/${digestPattern.test(address) ? `${address}.bin` : address}`;
   const { digest, parts } = parseDefaultResourcePath(resourcePath);
   const dir = await requireDefaultResourceDirectory(appRoot, parts.slice(0, -1), true);

@@ -38,7 +38,7 @@ GitHub holds every version: `public/builds/` (the frozen copies) is committed. C
 
 `public/_headers` sets the deployed site's response headers: a Content-Security-Policy plus `X-Content-Type-Options`, `Referrer-Policy` and `Permissions-Policy`. A new external host (an API, a CDN) must be added to its `connect-src`. `npm run preview` sends the same headers (vite.config.ts), so check a CSP change there; `npm run dev` doesn't.
 
-CI (`.github/workflows/ci.yml`) runs lint, typecheck, unit tests and both browser suites on every push and pull request to `main`.
+CI (`.github/workflows/ci.yml`) runs lint, typecheck and unit tests on Linux on every push and pull request to `main`. It must stay free: the repo is private, so don't add macOS runners or browser suites to CI; run `npm run test:e2e` and `npm run test:e2e:safari` locally before each release.
 
 ## Privacy
 

@@ -93,7 +93,7 @@ export type SlideLayout = Readonly<{
   locked?: readonly string[];
   mediaFrames?: readonly MediaItem[];
   logos?: readonly LogoItem[];
-  // Before v4 a slide showed the one logo file at one frame (DeckSlide.logo
+  // Before 1.3 a slide showed the one logo file at one frame (DeckSlide.logo
   // switched it on). Kept only so old workspaces can be converted to `logos`.
   logoFrame?: MediaFrame;
   logoTint?: string;
@@ -232,7 +232,7 @@ export function readSelection(value: unknown): Selection {
   const item = record(value);
   if (typeof item.slideId !== "string") return null;
   if (item.element === "media") return { element: "media", ...(typeof item.id === "string" ? { id: item.id } : {}), slideId: item.slideId };
-  // A pre-v4 logo selection has no id; it falls back to the slide.
+  // A pre-1.3 logo selection has no id; it falls back to the slide.
   if (item.element === "logo") return typeof item.id === "string" ? { element: "logo", id: item.id, slideId: item.slideId } : { element: "slide", slideId: item.slideId };
   if (item.element === "multi" && Array.isArray(item.items)) {
     const items = item.items.map(readElementRef).filter((ref): ref is ElementRef => ref !== null);

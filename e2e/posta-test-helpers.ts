@@ -54,7 +54,7 @@ export async function selectSlide(page: Page, number: number): Promise<void> {
   }
   if (!box || box.x < 0) throw new Error(`Slide ${number} is not on screen.`);
   await page.mouse.click(box.x + 6, box.y + 6);
-  // Selection shows the slide, or a v2.1-style photo/video that fills it.
+  // Selection shows the slide, or a 1.1.1.0-style photo/video that fills it.
   await expect(page.locator(`[data-posta-selected-slide="${number}"], [data-posta-media="${number}"]`).first()).toBeVisible();
   const mediaFrame = page.locator(`[data-posta-slide="${number}"] [data-posta-media-frame]`).last();
   if (await mediaFrame.count()) await mediaFrame.click();

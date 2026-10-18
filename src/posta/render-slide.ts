@@ -136,7 +136,7 @@ export type SlideRenderInput = Readonly<{
   layout: SlideLayout;
   // Placed logos (layout.logos) by logo file id.
   logos?: ReadonlyMap<string, DrawableSource>;
-  // The first logo file: draws a pre-v4 slide logo not yet converted to
+  // The first logo file: draws a pre-1.3 slide logo not yet converted to
   // layout.logos (DeckSlide.logo).
   logo: DrawableSource | null;
   media: DrawableSource | null;

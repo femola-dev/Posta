@@ -345,7 +345,7 @@ export function MovementControl({ dispatch, state }: ToolcraftCustomControlRende
     );
   }
 
-  // --- A v2.1 slide photo/video (fills the slide; only its crop moves) -------
+  // --- A 1.1.1.0 slide photo/video (fills the slide; only its crop moves) -------
   if (selection.element === "media") {
     return (
       <div className={styles.stack} data-posta-movement="media">

@@ -1,6 +1,6 @@
 // Logos are placed elements (layout.logos): any number of brand logo files
 // (Insert > Brand), dragged or clicked onto a slide, each freely positioned
-// with its proportions kept. Before v4 there was one logo file, switched on
+// with its proportions kept. Before 1.3 there was one logo file, switched on
 // per slide (DeckSlide.logo) at one frame per slide. This host converts those
 // slides to placed logos once (deck-migrations.ts), so old workspaces keep
 // their logos.

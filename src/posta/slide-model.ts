@@ -76,7 +76,7 @@ export type DeckSlide = Readonly<{
   clipEnd?: number;
   fit: MediaFit;
   id: string;
-  // Pre-v4: this slide shows the one logo file. Converted to placed logos
+  // Pre-1.3: this slide shows the one logo file. Converted to placed logos
   // (layout.logos) on load, then false; new slides start without it.
   logo: boolean;
   media: Readonly<{ assetId: string }> | null;
@@ -161,7 +161,7 @@ export type MediaAsset = Readonly<{
 export type PostaMediaAsset = MediaAsset;
 
 /**
- * The deck, sanitized. Workspaces from v2 and earlier have no deck: their
+ * The deck, sanitized. Workspaces from 1.1.0.0 and earlier have no deck: their
  * uploaded slides become slides with the same ids, so text boxes keyed by
  * those ids carry over.
  */

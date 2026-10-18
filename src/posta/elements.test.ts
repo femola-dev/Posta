@@ -49,7 +49,7 @@ describe("multi-selection", () => {
     expect(saved).toEqual({ element: "multi", items: [t1, v1], slideId: "s" });
     const withoutVector = { ...layout, vectors: [] };
     expect(readSelectionOnSlide(saved, "s", withoutVector)).toEqual({ element: "text", id: "t1", slideId: "s" });
-    // A pre-v4 logo selection (no id) falls back to the slide.
+    // A pre-1.3 logo selection (no id) falls back to the slide.
     expect(readSelection({ element: "logo", slideId: "s" })).toEqual({ element: "slide", slideId: "s" });
   });
 });

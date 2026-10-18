@@ -5,8 +5,9 @@
 // Releasing version N: append it here, add a CHANGELOG.md entry, then run
 // `npm run version:archive`. The version menu reads this list directly.
 
-// Versions are written as strings: a whole number for a major release ("2"),
-// a decimal for a minor one ("2.1"). See "Versioning" in CHANGELOG.md.
+// Versions are written as strings of four numbers, 1.MAJOR.MINOR.FIX
+// ("1.3.10.0"). Until launch the first number stays 1. See "Versioning" in
+// CHANGELOG.md.
 export type PostaVersion = Readonly<{
   date: string;
   summary: string;
@@ -17,102 +18,107 @@ export const postaVersions: readonly PostaVersion[] = [
   {
     date: "2026-10-12",
     summary: "First version: brand kit, photo and video slides, Instagram guides, JPG/PNG/MP4 export.",
-    version: "1",
+    version: "1.0.0.0",
   },
   {
     date: "2026-10-13",
     summary: "Free text boxes typed and dragged on the slide, one Typography panel with font uploads, and a Movement section.",
-    version: "2",
+    version: "1.1.0.0",
   },
   {
     date: "2026-10-13",
     summary: "Reel, Story and Carousel presets, slides side by side, slide backgrounds, a Media section, installed Mac fonts and the corner version menu.",
-    version: "2.1",
+    version: "1.1.1.0",
   },
   {
     date: "2026-10-13",
     summary: "Canvas rulers with draggable red alignment guides that follow pan and zoom.",
-    version: "2.2",
+    version: "1.1.2.0",
   },
   {
     date: "2026-10-13",
     summary: "Multiple movable media frames per slide and a left-side upload library with replace and delete.",
-    version: "2.3",
+    version: "1.1.3.0",
   },
   {
     date: "2026-10-14",
     summary: "One Logo section with free positioning and proportional resizing; Brand colors section removed.",
-    version: "2.4",
+    version: "1.1.4.0",
   },
   {
     date: "2026-10-14",
     summary: "Canvas panning, text auto-fit, shapes and icons, element colors, collapsible sections, and pixel-grid snapping.",
-    version: "2.5",
+    version: "1.1.5.0",
   },
   {
     date: "2026-10-14",
     summary: "A context-sensitive panel: Slides, Insert, Selection and Brand, one Position & size and one Color block, and slides that fit the screen.",
-    version: "3",
+    version: "1.2.0.0",
   },
   {
     date: "2026-10-14",
     summary: "Toolcraft's color picker in Selection, Brand inside Insert, separate Shapes and Icons, glass Insert buttons, and Selection that opens for what you add.",
-    version: "3.1",
+    version: "1.2.1.0",
   },
   {
     date: "2026-10-14",
     summary: "Shift-click multi-select, Center canvas on your slide, many drag-and-drop brand logos, custom SVG shapes, and Iconify icon search.",
-    version: "4",
+    version: "1.3.0.0",
   },
   {
     date: "2026-10-14",
     summary: "Position and Alignment in Selection, one Settings section with GIF settings, Export GIF of every slide, and slides on the pixel grid.",
-    version: "4.1",
+    version: "1.3.1.0",
   },
   {
     date: "2026-10-14",
     summary: "One Export settings dropdown (Image, Video or GIF) under Canvas settings.",
-    version: "4.2",
+    version: "1.3.2.0",
   },
   {
     date: "2026-10-14",
     summary: "Text boxes resize from any edge and hug their text on double-click; icons in Fill, Line and Duotone, in categories.",
-    version: "4.3",
+    version: "1.3.3.0",
   },
   {
     date: "2026-10-14",
     summary: "Videos play again: fragmented MP4, WebM and MKV decode through Mediabunny, with clear reasons instead of black frames.",
-    version: "4.4",
+    version: "1.3.4.0",
   },
   {
     date: "2026-10-14",
     summary: "Stock and camera footage (H.264 10-bit, 4:2:2, 4:4:4) decodes in software, with a software fallback for any video the hardware decoder can't run.",
-    version: "4.5",
+    version: "1.3.5.0",
   },
   {
     date: "2026-10-15",
     summary: "Toolcraft's color picker shown inline in Selection, with an eyedropper that samples any color on screen.",
-    version: "4.6",
+    version: "1.3.6.0",
   },
   {
     date: "2026-10-15",
     summary: "Opacity, right-click layer order, Shift resizing and spacing rulers, selected-slide GIF export and deletion, icon families, custom slide sizes, Reel by default, and installed fonts that load fast and refit text.",
-    version: "4.7",
+    version: "1.3.7.0",
   },
   {
     date: "2026-10-16",
     summary: "Works the same in Chrome, Brave, Edge, Dia and Safari: installed fonts drawn from their files, unplayable videos converted on import, an eyedropper everywhere; Infinity canvas and Timeline back; Reel by default.",
-    version: "4.8",
+    version: "1.3.8.0",
   },
   {
     date: "2026-10-18",
     summary: "Export all slides, editable brand colors, slide and layer menus, snapping, copy and paste, text effects, clip ranges, project backup and a crash screen, and a faster, lighter editor.",
-    version: "4.9",
+    version: "1.3.9.0",
   },
   {
     date: "2026-10-18",
     summary: "Resolution scale removed from Canvas settings: it no longer changed the preview or exports.",
-    version: "4.10",
+    version: "1.3.10.0",
+  },
+  {
+    date: "2026-10-18",
+    summary: "Every release renumbered under version 1 (1.MAJOR.MINOR.FIX) until launch, and a compact version menu: one line per summary.",
+    version: "1.3.11.0",
   },
 ];
 
@@ -120,7 +126,7 @@ export const latestPostaVersion = postaVersions[postaVersions.length - 1]!.versi
 
 export const archivedBuildBasePath = (version: string) => `/builds/v${version}/`;
 
-/** Orders "1" < "1.1" < "1.2" < "2" < "10". */
+/** Orders "1.3.9.0" < "1.3.10.0" < "1.3.10.1" < "1.4.0.0". */
 export function compareVersions(a: string, b: string): number {
   const left = a.split(".").map(Number);
   const right = b.split(".").map(Number);
@@ -138,7 +144,7 @@ export function readRunningBuild(baseUrl: string): string | "latest" {
 }
 
 // Locally, each frozen build opens on its own host name under .localhost
-// (v4.7 → v4-7.localhost), which browsers send to this machine. A different
+// (v1.3.7.0 → v1-3-7-0.localhost), which browsers send to this machine. A different
 // origin gets its own localStorage and IndexedDB, so a frozen build can never
 // read or overwrite the latest build's saved work, or another frozen build's.
 // The latest build runs on localhost (or 127.0.0.1, which `npm run dev`
@@ -147,7 +153,7 @@ const latestBuildHost = "localhost";
 const loopbackHosts = new Set(["localhost", "127.0.0.1", "[::1]"]);
 const isLoopbackHost = (hostname: string) => loopbackHosts.has(hostname) || hostname.endsWith(".localhost");
 
-/** "v4-7.localhost" for v4.7. */
+/** "v1-3-7-0.localhost" for v1.3.7.0. */
 export function archivedBuildHost(version: string): string {
   return `v${version.replaceAll(".", "-")}.localhost`;
 }

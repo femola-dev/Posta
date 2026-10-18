@@ -108,11 +108,11 @@ test('a slide holds several logos, and removing a logo file removes it everywher
   await expect(placedLogos(page, 2)).toHaveCount(0);
 });
 
-test('a workspace from before v4 keeps its one logo, now as a placed logo', async ({ page }) => {
+test('a workspace from before 1.3 keeps its one logo, now as a placed logo', async ({ page }) => {
   await openPosta(page);
   await uploadLogo(page, fixtures.logo);
   await expect.poll(() => page.evaluate(() => localStorage.getItem('toolcraft:posta:state:v2') ?? '')).toContain('posta-logo.svg');
-  // Rewrite the saved workspace the way v3.1 stored a logo: the slide's
+  // Rewrite the saved workspace the way 1.2.1.0 stored a logo: the slide's
   // `logo` switch on, with its frame in the layout.
   await page.addInitScript(() => {
     if (sessionStorage.getItem('posta-test-legacy-logo')) return;

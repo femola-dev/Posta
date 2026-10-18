@@ -21,8 +21,8 @@
 }
 
 .menu {
-  max-width: 340px;
-  min-width: 280px;
+  max-width: 300px;
+  min-width: 260px;
 }
 
 .check {
@@ -36,6 +36,7 @@
 
 .itemText {
   display: flex;
+  flex: 1;
   flex-direction: column;
   gap: 2px;
   min-width: 0;
@@ -47,8 +48,31 @@
 
 .date {
   color: var(--muted-foreground);
+  font-size: 12px;
   font-weight: 400;
-  margin-left: 4px;
+  margin-left: auto;
+  padding-left: 8px;
+}
+
+/* A version row: number and date on one line, the summary cut to one line. */
+.versionItem {
+  padding-bottom: 4px;
+  padding-top: 4px;
+}
+
+.versionLine {
+  align-items: baseline;
+  display: flex;
+  font-variant-numeric: tabular-nums;
+}
+
+.versionSummary {
+  color: var(--muted-foreground);
+  font-size: 12px;
+  line-height: 16px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .itemSummary {

@@ -56,8 +56,8 @@ Posta has to work the same in Chrome, Brave, Edge, Dia, Arc and Safari (and Fire
 
 ## Working rules
 
-- Frozen builds open locally on their own origin, `v<N>.localhost` (versions.ts), so each keeps its own localStorage and IndexedDB, apart from the latest build (localhost or 127.0.0.1).
+- Frozen builds open locally on their own origin, `v<N>.localhost` with dots as dashes, such as `v1-3-9-0.localhost` (versions.ts), so each keeps its own localStorage and IndexedDB, apart from the latest build (localhost or 127.0.0.1).
 - One renderer: preview, image export and every video frame go through `renderSlide`, so preview = export.
 - Saved work: a change to what is saved bumps `postaDataVersion` (slide-model.ts) and adds its upgrade to `src/posta/deck-migrations.ts`, with a fixture test.
-- Versions: a major release is a whole number (3, 4), a minor one a decimal (3.1, 3.2); the rules are under "Versioning" in `CHANGELOG.md`. Major means saved work no longer opens in full, or the app works differently enough to relearn. Everything else is minor. After user-visible changes, propose the number those rules give and let the owner confirm it before the session ends, then follow the release steps in `CHANGELOG.md`.
+- Versions: Posta hasn't launched, so every release is 1.MAJOR.MINOR.FIX (1.3.10.0); never go past version 1 unless the owner says so. The rules are under "Versioning" in `CHANGELOG.md`. Major (1.4.0.0) means saved work no longer opens in full, or the app works differently enough to relearn; a fix (1.3.10.1) is bug fixes only; everything else is minor (1.3.11.0). After user-visible changes, propose the number those rules give and let the owner confirm it before the session ends, then follow the release steps in `CHANGELOG.md`.
 - Commit only when the owner asks.

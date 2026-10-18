@@ -1,5 +1,5 @@
 // Media inspector: shown in Selection when media frames (one, or several in a
-// shift-click selection) or a v2.1-style slide photo/video are selected. Upload and the media library live in
+// shift-click selection) or a 1.1.1.0-style slide photo/video are selected. Upload and the media library live in
 // MediaLibrary.tsx; Insert > Media adds new frames.
 
 import { Images, RefreshCw } from "lucide-react";

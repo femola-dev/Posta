@@ -4,42 +4,51 @@ Each version is listed in `src/posta/versions.ts` and frozen under `public/build
 
 ## Versioning
 
-A release is either **major** (a whole number: 2, 3, 4) or **minor** (a decimal on the current major: 3.1, 3.2 … 3.10). A release that mixes both counts as major.
+Posta hasn't launched, so every release is **version 1**, numbered **1.MAJOR.MINOR.FIX** (for example 1.3.10.0). The first number stays 1 until launch; only the owner moves it.
 
-- **Major — next whole number.** Work saved in the previous version no longer opens in full (content is lost or has to be redone), *or* the way you work changes across the app, so you would need to relearn it (for example the panel is rebuilt).
-- **Minor — next decimal.** Everything else: a feature added, reworked or removed, a section changed, fixes and polish. Saved work carries over and the app still works the way you know.
+- **Major — 1.4.0.0.** Work saved in the previous version no longer opens in full (content is lost or has to be redone), *or* the way you work changes across the app, so you would need to relearn it (for example the panel is rebuilt). The minor and fix numbers go back to 0.
+- **Minor — 1.3.11.0.** A feature added, reworked or removed, a section changed, polish. Saved work carries over and the app still works the way you know. The fix number goes back to 0.
+- **Fix — 1.3.10.1.** Only bug fixes: nothing new to learn or try.
 
-After 3.9 comes 3.10, not 4. Only a major change moves to 4.
+A release that mixes kinds takes the biggest. After 1.3.9.0 comes 1.3.10.0, not 1.4.0.0: only a major change moves to 1.4.
 
-### Renumbered on 2026-10-14
+### Renumbered on 2026-10-18
 
-Releases before 2026-10-14 used patch numbers such as 1.2.1 for new features. They were renumbered with the rules above, and their frozen copies moved with them:
+Every release was moved under version 1: the old whole number became the second number, minus one (v4.10 → v1.3.10.0). Their frozen copies moved with them. Releases before 2026-10-14 had been renumbered once already; both old numbers are listed.
 
-| Was | Now | Why |
+| First numbered | Until 2026-10-18 | Now |
 | --- | --- | --- |
-| v1 | v1 | First version |
-| v1.1 | **v2** | Major: text boxes replaced headlines and body text, and v1 text did not carry over |
-| v1.2 | v2.1 | Minor: formats, slide backgrounds, Media section, installed fonts (v2 slides carry over) |
-| v1.2.1 | v2.2 | Minor: rulers and alignment guides |
-| v1.3 | v2.3 | Minor: media library, several media frames per slide |
-| v1.3.1 | v2.4 | Minor: logo placed freely, Brand colors section removed |
-| v1.3.2 | v2.5 | Minor: shapes and icons, color picker, pan tool, pixel grid |
-| v1.4 | **v3** | Major: the panel was rebuilt as Slides, Insert, Selection and Brand |
+| v1 | v1 | v1.0.0.0 |
+| v1.1 | v2 | v1.1.0.0 |
+| v1.2 | v2.1 | v1.1.1.0 |
+| v1.2.1 | v2.2 | v1.1.2.0 |
+| v1.3 | v2.3 | v1.1.3.0 |
+| v1.3.1 | v2.4 | v1.1.4.0 |
+| v1.3.2 | v2.5 | v1.1.5.0 |
+| v1.4 | v3 | v1.2.0.0 |
+| | v3.1 | v1.2.1.0 |
+| | v4 | v1.3.0.0 |
+| | v4.1 … v4.10 | v1.3.1.0 … v1.3.10.0 |
 
 ## Releasing a new version
 
 1. Pick the number with the rules above (the owner has the final say).
-2. Add it to `postaVersions` in `src/posta/versions.ts` (a string such as `"3"` or `"3.1"`, with a one-line summary).
+2. Add it to `postaVersions` in `src/posta/versions.ts` (a string such as `"1.3.11.0"`, with a one-line summary).
 3. Add an entry below, newest first.
 4. Run `npm run version:archive` to freeze the build.
 5. Commit and push to `main`. GitHub keeps every frozen copy; Cloudflare deploys only the latest app (`npm run build:deploy` + `npx wrangler deploy`, see "Deploying" in `AGENTS.md`).
 
-## v4.10 — 2026-10-18
+## v1.3.11.0 — 2026-10-18
 
-- **Resolution scale removed.** The setting in Canvas settings did nothing after v4.9: the preview draws at your screen's resolution and image and video exports at their own. Work saved with it opens as before.
+- **Everything is version 1 until launch.** Releases are numbered 1.MAJOR.MINOR.FIX, and the whole history moved under version 1: v4.10 is now v1.3.10.0, v1 is v1.0.0.0 (see "Renumbered on 2026-10-18" above). Frozen copies moved with their numbers. A frozen copy now opens on a new address (such as `v1-3-9-0.localhost`), so anything you saved inside a frozen copy itself stays at the old address; your work in the latest app is untouched.
+- **A compact version menu.** Each release takes two short lines: its number and date, then its summary cut to one line. Hover a release to read all of it.
+
+## v1.3.10.0 — 2026-10-18
+
+- **Resolution scale removed.** The setting in Canvas settings did nothing after v1.3.9.0: the preview draws at your screen's resolution and image and video exports at their own. Work saved with it opens as before.
 - **A steadier Safari test.** The "one video placed twice" browser test now waits for both uploads before checking, so it no longer fails at random in Safari.
 
-## v4.9 — 2026-10-18
+## v1.3.9.0 — 2026-10-18
 
 From a full review of performance, UX and the codebase.
 
@@ -57,7 +66,7 @@ From a full review of performance, UX and the codebase.
 - **Faster and lighter.** Only the slide that changed redraws, at screen resolution; the first load is about a third smaller; media is kept as files rather than copies; caches are bounded; installed fonts are re-listed only when stale.
 - **Under the hood.** Saved work carries a data version with tested upgrades (a deck you set to Carousel stays a Carousel). Frozen builds each get their own storage. The video converter's download is checked against known fingerprints. Security headers, ESLint, CI on GitHub, unit tests before every deploy, unused Toolcraft 3D code removed, and `npm run release`.
 
-## v4.8 — 2026-10-16
+## v1.3.8.0 — 2026-10-16
 
 - **Every browser, not just Chrome.** Checked feature by feature in Chrome, Brave, Edge, Dia and Safari's engine (`npm run test:e2e:safari` runs the browser tests in WebKit).
 - **Installed fonts in Brave and Safari.** Installed fonts are drawn from their own files instead of by name, which Brave and Safari block. A copy of each font in use is kept in the browser, so text draws at once after a reload (listing fonts takes about a minute in Brave). Safari and Firefox can't list installed fonts: the font menu offers "Upload font files…" instead, and the uploaded font goes onto the selected text.
@@ -68,7 +77,7 @@ From a full review of performance, UX and the codebase.
 - **Canvas settings.** Infinity canvas and Timeline are back; the slide-selection note under Slides is gone.
 - **Reel by default.** A workspace saved as a Carousel before Reel became the default switches to Reel once; after that the chosen format is kept.
 
-## v4.7 — 2026-10-15
+## v1.3.7.0 — 2026-10-15
 
 - **Opacity.** Selection includes an opacity percentage for text, shapes, icons, media and logos, including multi-selections. Background swatches also have opacity. Preview and exports use the saved transparency.
 - **Layer order.** Right-click an element for Move backwards / Move forward, across element types. The canvas hit areas and every export follow the same saved order.
@@ -81,40 +90,40 @@ From a full review of performance, UX and the codebase.
 - **Reel by default.** A new workspace starts on Reel (1080 × 1920). Saved work keeps its format.
 - **Installed fonts that work.** The list of fonts installed on this Mac is saved, so the font picker shows it at once on later visits while Chrome re-reads it in the background (the first read takes a few seconds on a Mac with thousands of fonts, and the picker says so). Changing a text box's font, weight, size, line height or letter spacing resizes the box once the new font has loaded: a box as wide as its text hugs it again, any other box keeps its width and grows taller if needed. One undo reverts both.
 
-## v4.6 — 2026-10-15
+## v1.3.6.0 — 2026-10-15
 
 - **The color picker, right in Selection.** The Color/Tint block now shows Toolcraft's color picker itself instead of a swatch and hex code: a color area, a hue bar and a HEX field (switchable to RGB or HSL), under the Light/Dark/Accent brand swatches. It works for one element or a whole multi-selection.
 - **Eyedropper.** A pipette button in the Color header samples any color on screen (Chrome and Edge; Escape cancels) and applies it to what's selected.
 - Fix: typing a hex code into the picker and pressing Enter now applies it (it used to be ignored).
 
-## v4.5 — 2026-10-14
+## v1.3.5.0 — 2026-10-14
 
 - **Stock and camera footage plays.** H.264 video in High 10, 4:2:2 or 4:4:4 profiles (common in stock footage, such as Vecteezy's 2560×1440 10-bit 4:2:2 clips) now decodes in software. On a Mac, Chrome picked the hardware decoder for these files, which can't handle them, and failed with "Unsupported configuration". If any other file's decoder fails the same way, Posta now switches it to software decoding and carries on.
 
-## v4.4 — 2026-10-14
+## v1.3.4.0 — 2026-10-14
 
 - **Videos play again.** Video decoding now uses Mediabunny (already used for MP4 export) instead of Posta's own MP4 reader. Fragmented MP4s (most downloaded videos and screen recordings) used to load as a black frame and never play; they now show and play, as do WebM and MKV. Videos are read from the file a piece at a time instead of loaded whole.
 - **Clear reasons instead of black frames.** Uploading a video first checks that this browser can decode it; if not, the media library says why (for example an unsupported codec) and suggests re-exporting as H.264 MP4. A video that fails to play later says so under Selection. Files over 1 GB are refused with a message, since the browser can't store them.
 
-## v4.3 — 2026-10-14
+## v1.3.3.0 — 2026-10-14
 
 - **Text boxes hug their text.** Hover a text box's edge or corner for a resize cursor; drag it to resize from that side (the opposite side stays put), or double-click it to fit the box to its text: sides and corners make it hug the text, top and bottom fit the height to the wrapped lines.
 - **Icon styles.** Insert > Icons has a Fill / Line / Duotone switch. It changes every icon shown, and searches only that style.
 - **Icons in categories.** Icons opens on 50 icons in ten clusters (Popular, Social, Arrows, Shapes, Business, Communication, Media, Nature & weather, Food & drink, Travel & places). Pick a category to see all of it, or search Iconify for more; search results are grouped by icon set.
 - Fixes: text boxes, shapes and icons now show the move cursor (a global cursor reset hid it), and their corner handles the resize cursor.
 
-## v4.2 — 2026-10-14
+## v1.3.2.0 — 2026-10-14
 
 - **One Export settings dropdown.** Settings now holds Canvas settings and **Export settings**: pick Image, Video or GIF from the dropdown to see that format's options (format and resolution, or seconds per slide, width and loop). Export PNG, Export GIF and Export MP4 all stay in the footer.
 
-## v4.1 — 2026-10-14
+## v1.3.1.0 — 2026-10-14
 
 - **Position and Alignment.** In Selection, the nine-spot grid is now called **Position** (it places the element inside the safe margins). A new **Alignment** row lines one element up with the slide's left, center or right and top, middle or bottom, or a multi-selection with each other (like Figma's align buttons).
 - **One Settings section.** Settings, Image Export and Video Export are one **Settings** section with subheadings: Canvas settings, Image settings, Video settings and the new GIF settings. One header collapses and resets them all.
 - **Export GIF.** A new footer button saves every slide on the canvas, in order, as one animated GIF (video slides use their clip-start frame). GIF settings set the seconds per slide, the width (1080, 720 or 540 px) and whether it loops. The footer now reads Export PNG and Export GIF, then Export MP4.
 - **Slides sit on the pixel grid.** The grid is now measured from slide 1's top-left corner at its true 16px scale at every zoom (it used to keep a minimum cell size and drift away from the slides), and slides are spaced 104px apart so every slide starts on a grid line.
 
-## v4 — 2026-10-14
+## v1.3.0.0 — 2026-10-14
 
 Major: Iconify icons, and logos as placed elements.
 
@@ -125,7 +134,7 @@ Major: Iconify icons, and logos as placed elements.
 - **Custom SVG.** Insert > Shapes has a Custom SVG button: upload an SVG file and it becomes a shape in its own proportions. Its own colors are kept; parts drawn in currentColor follow the color picker. Scripts and links in the file are stripped.
 - **Iconify icons.** Insert > Icons searches more than 200,000 open-source icons from Iconify, across all sets or one (Material Design, Lucide, Tabler, Phosphor, Font Awesome, Simple Icons brands, Twemoji…), with suggestions before you type. Hover shows each icon's set and license. An inserted icon's SVG is saved with the project, so it renders and exports offline.
 
-## v3.1 — 2026-10-14
+## v1.2.1.0 — 2026-10-14
 
 - **Toolcraft's color picker in Selection.** The Color/Tint block now uses Toolcraft's own color control (the same one as Background), replacing the outside `react-colorful` picker. Brand swatches and Remove tint stay.
 - **Brand moves into Insert.** The Brand section is gone; Insert's Logo button is now **Brand**, a popover with the logo (upload, replace, remove, show on the selected slide) and the brand font files.
@@ -134,7 +143,7 @@ Major: Iconify icons, and logos as placed elements.
 - **Selection opens for what you add.** Inserting something (or selecting it on the canvas) expands a collapsed Selection section and scrolls to it.
 - **Slides row.** A narrower slide-count stepper with the Background color beside it.
 
-## v3 — 2026-10-14
+## v1.2.0.0 — 2026-10-14
 
 A calmer, context-sensitive panel.
 
@@ -150,7 +159,7 @@ A calmer, context-sensitive panel.
 - Fixes: picking a format now updates Settings' aspect ratio as well (it kept showing the old ratio); finishing a text edit no longer adds a second undo step; right-click > **Delete ruler** works again (menu clicks were starting a canvas pan).
 - Removed: the Movement, Shapes & icons, Color, Media, Typography, Logo file and Logo sections (their controls now live in Insert, Selection and Brand), and the "pick a font to add text" menu (use Insert > Text, then pick the font).
 
-## v2.5 — 2026-10-14
+## v1.1.5.0 — 2026-10-14
 
 - **Canvas pan tool.** Drag empty workspace with the hand cursor to pan the canvas; Space-drag continues to pan from over slide content.
 - **Text auto-fit.** Editing a text box and finishing the edit resizes its frame to fit the text content.
@@ -159,26 +168,26 @@ A calmer, context-sensitive panel.
 - **Pixel grid.** The Workspace menu includes a 16-pixel grid, and dragging or entering positions snaps placed objects to it.
 - **Cleaner sections.** Clicking anywhere in a section header expands or collapses it; the chevron control is removed.
 
-## v2.4 — 2026-10-14
+## v1.1.4.0 — 2026-10-14
 
 - **One Logo section.** Upload, per-slide visibility, position and size now live together; the separate Logo size section and fixed placement grid are removed.
 - **Freely positioned logos.** New uploads start centered on the selected slide. Drag a logo anywhere, resize its corner with proportions locked, use arrow keys to nudge (Shift for 10px), or enter X/Y/W/H in Logo. Each slide saves its own placement and size, used by both preview and export. Existing logos keep their placement until edited.
 - **Brand colors section removed.** Saved text colors remain in existing workspaces and exported settings.
 
-## v2.3 — 2026-10-13
+## v1.1.3.0 — 2026-10-13
 
 - **Media library.** Upload images and videos together. A popup on the left opens after upload and lists every uploaded media file across the deck, with a preview, slide number, Replace and Delete actions. Reopen it with **Uploaded media** in the Media section.
 - **Multiple media frames.** Uploads add independent frames to the selected slide, centered at their natural aspect ratio and sized to 70% of the slide bounds. Drag to move, drag the corner to resize, or edit X/Y/W/H in Movement. Fit, zoom and clip start apply to the selected frame. Newer frames sit above earlier ones, with text above media.
 - Replacing media preserves its frame; deleting a library file removes its frames. Image and video exports use the same framed-media renderer as preview. Existing background-style media keeps its placement.
 - Red guides show directional resize cursors and offer **Delete ruler** on right-click.
 
-## v2.2 — 2026-10-13
+## v1.1.2.0 — 2026-10-13
 
 - **Canvas rulers.** Pixel rulers along the top and left viewport edges follow pan and zoom, measured from slide 1's top-left corner.
 - **Red alignment guides.** Drag down from the top ruler for a horizontal guide, or right from the left ruler for a vertical guide. Drag existing guides to move them; drag back onto a ruler or outside the viewport to remove them. Escape cancels a drag. Focus a guide to nudge with arrow keys (Shift for 10px) or remove with Delete. Keyboard users can activate a ruler to create a centered guide.
 - Guides save locally in this browser and stay out of image and video exports.
 
-## v2.1 — 2026-10-13
+## v1.1.1.0 — 2026-10-13
 
 Slides that stand on their own.
 
@@ -189,21 +198,21 @@ Slides that stand on their own.
 - **Center canvas** now centers the whole row of slides; changing the format or slide count recenters automatically.
 - **Instagram guides, redesigned.** Each format shows the area Instagram's UI covers ("UI Elements", light blue) around a dashed safe zone. Reels also mark the 3:4 **Profile Grid** (with darker UI bands above and below it) and step the safe zone in for the like/comment buttons. Carousels label the safe zone with the post size. Guides are editor-only and never exported.
 - Removed: Margin and the Carousel tools (Move earlier/later, Delete slide, Check carousel). Slides are added or removed from the end with the slide count.
-- Slides from v2 carry over, with their photos/videos, settings and text boxes.
+- Slides from v1.1.0.0 carry over, with their photos/videos, settings and text boxes.
 - **Installed fonts.** The Typography font picker is now searchable and lists fonts installed on this Mac alongside uploaded ones. Click **Use fonts installed on this Mac** once (Chrome asks for permission); after that the list loads by itself. Only the fonts you use are loaded, and the highlighted font previews in its own typeface. The Weight menu lists every face your Mac has for that family, by its own name (e.g. Book, Roman, Condensed Bold), with the weight read from the font file itself. Installed fonts don't travel with a project the way uploaded fonts do. Chrome and Edge only.
-- **Version menu** moved out of the controls panel into a dropdown in the top-left corner ("Posta v2.1 ▾"), listing every release with its date and summary. The panel title is back to "Posta".
+- **Version menu** moved out of the controls panel into a dropdown in the top-left corner ("Posta v1.1.1.0 ▾"), listing every release with its date and summary. The panel title is back to "Posta".
 
-## v2 — 2026-10-13
+## v1.1.0.0 — 2026-10-13
 
 Typography and movement.
 
 - **Text boxes on the slide.** Add as many as you like per slide. Double-click one to type straight into it; drag it to move; drag its corner to resize. Arrow keys nudge (Shift for 10px), Delete removes, Escape stops typing. Undo treats one drag or one typing session as a single step.
 - **Typography panel** (replaces "Font files" and "Type styles"). Upload font files right there; Posta reads each file's family, weight and italic. Picking a font, or uploading one, drops a new text box onto the slide. For the selected box: font, weight, size (with presets), line height (Auto, % or px), letter spacing (%), horizontal and vertical alignment, and brand color.
 - **Movement section.** One place to position whatever is selected: the photo/video or a text box. A 3×3 grid snaps it to the safe margins; X, Y, W and H set a text box exactly. The photo/video can also be dragged on the slide.
-- Removed the per-slide Headline, Body, Text position, Align, Text color and Position fields; text now lives in text boxes. Headlines and body text written in v1 do not carry over; fonts uploaded in v1 do.
+- Removed the per-slide Headline, Body, Text position, Align, Text color and Position fields; text now lives in text boxes. Headlines and body text written in v1.0.0.0 do not carry over; fonts uploaded in v1.0.0.0 do.
 - Under the hood: Toolcraft is forked into this project (`src/toolcraft/` is now Posta's code), and its governance tooling was removed in favour of plain Vitest and Playwright tests.
 
-## v1 — 2026-10-12
+## v1.0.0.0 — 2026-10-12
 
 First version.
 

@@ -468,7 +468,7 @@ const SlideView = memo(function SlideView(props: SlideViewProps) {
         const decoded = drawable?.source as VideoFrame | undefined;
         media = drawable && decoded && decoded.displayWidth > 0 ? drawable : null;
       }
-      // The pre-v4 slide logo, until LogoMigrationHost converts it.
+      // The pre-1.3 slide logo, until LogoMigrationHost converts it.
       const logoImage = slide.settings.logo && logoUrl ? getLoadedImage(logoUrl) : null;
       const logos = new Map<string, DrawableSource>();
       for (const [assetId, url] of logoUrls) {

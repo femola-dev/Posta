@@ -31,7 +31,7 @@ const workspaceKey = getToolcraftPersistenceKey(appSchema.persistence)!;
 
 // Posta's own localStorage entries travel with a project (ruler guides),
 // except what describes this device rather than the work, and the flag of
-// v4.8's one-time switch to Reel, which deck-migrations.ts replaced.
+// 1.3.8.0's one-time switch to Reel, which deck-migrations.ts replaced.
 const settingsPrefix = "posta:";
 const deviceOnlyKeys = new Set(["posta:installed-fonts:v1", "posta:reel-default:v1"]);
 const isProjectSetting = (key: string) => key.startsWith(settingsPrefix) && !deviceOnlyKeys.has(key);

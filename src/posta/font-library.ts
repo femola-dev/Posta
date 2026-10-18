@@ -142,7 +142,7 @@ async function loadFont(asset: PostaMediaAsset, url: string): Promise<LoadedFont
   }
 }
 
-// v1 kept one heading and one body font in their own upload slots; those
+// 1.0.0.0 kept one heading and one body font in their own upload slots; those
 // uploads still count as brand fonts.
 const legacyFontTargets = new Set([fontsTarget, "type.headingFont", "type.bodyFont"]);
 

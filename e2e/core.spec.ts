@@ -140,10 +140,10 @@ test("version menu in the top-left corner lists every build and opens frozen one
   // Download / Open project come first, then the versions, newest (running) first.
   await expect(page.getByRole("menuitem").first()).toContainText("Download project");
   await expect(page.locator("[data-posta-version]").first()).toBeDisabled();
-  await expect(page.locator('[data-posta-version="1"]')).toBeVisible();
-  await page.locator('[data-posta-version="1"]').click();
+  await expect(page.locator('[data-posta-version="1.0.0.0"]')).toBeVisible();
+  await page.locator('[data-posta-version="1.0.0.0"]').click();
   // Its own origin (storage), separate from the latest build and other copies.
-  await page.waitForURL(/\/\/v1\.localhost:\d+\/builds\/v1\//u);
+  await page.waitForURL(/\/\/v1-0-0-0\.localhost:\d+\/builds\/v1\.0\.0\.0\//u);
   await expect(page.locator("#root > *").first()).toBeAttached();
 });
 
@@ -153,7 +153,7 @@ test("work saved before versions were recorded opens in its saved format; a neve
   await chooseFormat(page, "Carousel");
   await expect.poll(saved).toContain('"format":"carousel"');
   await expect.poll(saved).toContain(`"postaDataVersion":1`);
-  // Saved by v4.8 or earlier: no version on the deck. A saved Carousel may
+  // Saved by 1.3.8.0 or earlier: no version on the deck. A saved Carousel may
   // have been chosen, so it stays a Carousel.
   await page.evaluate(() => {
     const workspace = JSON.parse(localStorage.getItem("toolcraft:posta:state:v2")!);

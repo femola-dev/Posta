@@ -1,8 +1,9 @@
 // Editor behavior that must not depend on a panel section being expanded
 // (collapsed sections unmount): the media file input and library popup, the
-// logo and font file inputs, converting pre-v4 slide logos, the one-time
-// switch to Reel, and opening Selection for whatever was just added or
-// picked. Mounted in the top-left chrome slot.
+// logo and font file inputs, upgrading work saved by older versions, opening
+// Selection for whatever was just added or picked, asking the browser to keep
+// storage once something is uploaded, and handing the store to Download
+// project. Mounted in the top-left chrome slot.
 
 import { useEffect } from "react";
 
@@ -10,11 +11,14 @@ import { useToolcraftDispatch, useToolcraftSelector } from "@/toolcraft/runtime/
 import { useToolcraftStore } from "@/toolcraft/runtime/react/app-shell/toolcraft-store-context";
 
 import { selectionTarget } from "../posta/layout";
-import { postaTargets, readDeck, slideFormats, type MediaAsset } from "../posta/slide-model";
+import { upgradeWorkspace } from "../posta/deck-migrations";
+import { postaTargets, type MediaAsset } from "../posta/slide-model";
+import { requestPersistentStorage } from "../posta/storage-persistence";
 import { BrandUploadsHost } from "./BrandKit";
 import { LogoMigrationHost } from "./LogoControl";
 import { fitWholeDeckNext } from "./canvas-fit";
 import { MediaLibraryHost } from "./MediaLibrary";
+import { registerWorkspaceStore } from "./project-transfer";
 import { selectionSection } from "./posta-controls";
 import { hasRecentSelectionIntent, markSelectionIntent } from "./selection-intent";
 
@@ -61,44 +65,55 @@ function SelectionRevealHost() {
   return null;
 }
 
-// Set once this browser has had its one-time switch to Reel (v4.8).
-const reelSwitchKey = "posta:reel-default:v1";
-
 /**
- * Reel became the default in v4.7, but workspaces saved before then were
- * Carousels because that was the old default. The first time a browser opens
- * v4.8 or later, a saved Carousel switches to Reel once (no undo step, it
- * isn't the user's edit). After that the chosen format is always kept.
+ * Brings work saved by an older Posta up to the current format once, when
+ * the workspace opens (deck-migrations.ts). Not the user's edit: no undo step.
  */
-function ReelDefaultHost() {
+function DataMigrationHost() {
   const store = useToolcraftStore();
   const dispatch = useToolcraftDispatch();
   useEffect(() => {
-    try {
-      if (localStorage.getItem(reelSwitchKey)) return;
-      localStorage.setItem(reelSwitchKey, "1");
-    } catch {
-      return; // Without storage it couldn't stay one-time.
-    }
     const state = store.getState();
-    const deck = readDeck(state.values, state.mediaAssets as readonly MediaAsset[]);
-    if (deck.format !== "carousel") return;
-    const { height, width } = slideFormats.reel;
-    dispatch({ mode: state.canvas.mode, size: { height, unit: "px", width }, type: "canvas.applySettings" });
-    dispatch({ history: "skip", target: postaTargets.deck, type: "controls.setValue", value: { ...deck, format: "reel" } });
-    fitWholeDeckNext();
-    dispatch({ type: "canvas.center" });
+    const upgrade = upgradeWorkspace(state.values, state.mediaAssets as readonly MediaAsset[], state.canvas.size);
+    if (!upgrade) return;
+    if (upgrade.canvasSize) {
+      dispatch({ mode: state.canvas.mode, size: { ...upgrade.canvasSize, unit: "px" }, type: "canvas.applySettings" });
+      fitWholeDeckNext();
+      dispatch({ type: "canvas.center" });
+    }
+    dispatch({ history: "skip", target: postaTargets.deck, type: "controls.setValue", value: upgrade.deck });
   }, [dispatch, store]);
+  return null;
+}
+
+/**
+ * Registers the store for Download project, and the first time media, a logo
+ * or a font is uploaded asks the browser to keep Posta's storage
+ * (storage-persistence.ts). Files restored with the workspace don't count.
+ */
+function StorageSafetyHost() {
+  const store = useToolcraftStore();
+  useEffect(() => {
+    registerWorkspaceStore(store);
+    const restored = new Set(store.getCommittedState().mediaAssets.map((asset) => asset.id));
+    const unsubscribe = store.subscribe(() => {
+      if (store.getCommittedState().mediaAssets.every((asset) => restored.has(asset.id))) return;
+      unsubscribe();
+      void requestPersistentStorage();
+    });
+    return unsubscribe;
+  }, [store]);
   return null;
 }
 
 export function EditorHosts() {
   return (
     <>
+      <StorageSafetyHost />
       <MediaLibraryHost />
       <BrandUploadsHost />
       <LogoMigrationHost />
-      <ReelDefaultHost />
+      <DataMigrationHost />
       <SelectionRevealHost />
     </>
   );

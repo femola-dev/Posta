@@ -14,8 +14,9 @@ import {
 import { useToolcraftStore } from "@/toolcraft/runtime/react/app-shell/toolcraft-store-context";
 
 import { closeClipsExcept, openClip, type ClipDecoder } from "../posta/clip-decoder";
-import { setEditingTextId, useEditingTextId } from "../posta/editor-ui";
-import { syncUploadedFonts, useFontCatalog } from "../posta/font-library";
+import { setEditingTextId } from "../posta/editor-ui";
+import { syncUploadedFonts } from "../posta/font-library";
+import { useEditingTextId, useFontCatalog } from "./editor-hooks";
 import { ensureInstalledFace, loadInstalledFontsIfPermitted, useInstalledFonts } from "../posta/installed-fonts";
 import { readSelection, readSelectionOnSlide, readSlideLayout, selectedSlideIds } from "../posta/layout";
 import {

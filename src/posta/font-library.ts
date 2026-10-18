@@ -3,8 +3,6 @@
 // registered under a "Posta <family>" CSS name, so an uploaded font always wins
 // over a system font with the same name.
 
-import { useSyncExternalStore } from "react";
-
 import { readFontInfo, type FontInfo } from "./font-files";
 import { ensureInstalledFace, installedCssFontName, installedFaceCssName } from "./installed-fonts";
 import type { FontSource, FontStyle } from "./layout";
@@ -189,11 +187,8 @@ export function getFontCatalog(): FontCatalog {
   return catalog;
 }
 
-function subscribe(listener: () => void): () => void {
+/** React reads the catalog with useFontCatalog (src/app/editor-hooks.ts). */
+export function subscribeFontCatalog(listener: () => void): () => void {
   listeners.add(listener);
   return () => listeners.delete(listener);
-}
-
-export function useFontCatalog(): FontCatalog {
-  return useSyncExternalStore(subscribe, getFontCatalog, getFontCatalog);
 }

@@ -104,7 +104,7 @@ export function FontPicker({
     if (!open) return;
     const current = rows.findIndex((row) => row.kind === "option" && sameChoice(value, row.choice));
     setActive(query === "" && current >= 0 ? current : (optionIndexes[0] ?? -1));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only when the list changes, not on every new rows array or value.
   }, [open, query, rows.length]);
 
   // Keep the highlighted row in view.

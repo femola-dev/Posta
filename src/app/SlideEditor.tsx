@@ -576,14 +576,14 @@ function TextBoxInput({
     const selection = window.getSelection();
     selection?.removeAllRanges();
     selection?.addRange(range);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when editing starts.
   }, []);
 
   useEffect(
     () => () => {
       if (!doneRef.current && ref.current) onDone(ref.current.innerText, groupRef.current);
     },
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- on unmount only; refs hold the latest values.
     [],
   );
 

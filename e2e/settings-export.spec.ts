@@ -15,6 +15,7 @@ import {
   setSlideCount,
   slideEditor,
   gifFrameCount,
+  waitForSelectionReveal,
 } from "./posta-test-helpers";
 
 async function chooseExportFormat(page: import("@playwright/test").Page, label: "Image" | "Video" | "GIF"): Promise<void> {
@@ -105,7 +106,7 @@ test("Selection: Position grid, and Alignment against the slide or the group", a
   await insertVector(page, "Shapes", "Rectangle");
   const selection = selectionPanel(page);
   // Let the panel finish scrolling to Selection before clicking in it.
-  await page.waitForTimeout(600);
+  await waitForSelectionReveal(page);
   await expect(selection.getByText("Position", { exact: true })).toBeVisible();
   await expect(selection.getByText("Alignment", { exact: true })).toBeVisible();
   // One element lines up with the slide.

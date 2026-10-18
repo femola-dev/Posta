@@ -4,6 +4,8 @@
 // without the network afterwards. The API is free to use; each set has its
 // own license, shown on hover in the picker.
 
+import { record } from "./read-values";
+
 // The public API and its two backup hosts (each serves half of the servers).
 export const iconifyHosts = ["https://api.iconify.design", "https://api.simplesvg.com", "https://api.unisvg.com"] as const;
 
@@ -77,7 +79,6 @@ async function iconifyFetch(path: string, signal?: AbortSignal): Promise<Respons
 
 /** Reads one search response; exported for tests. */
 export function readIconSearch(value: unknown, limit: number): IconSearch {
-  const record = (input: unknown) => (typeof input === "object" && input !== null ? (input as Record<string, unknown>) : {});
   const body = record(value);
   const icons = Array.isArray(body.icons) ? body.icons.filter((icon): icon is string => typeof icon === "string" && parseIconName(icon) !== null) : [];
   const sets: Record<string, IconSet> = {};

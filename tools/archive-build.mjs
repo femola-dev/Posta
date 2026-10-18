@@ -35,11 +35,16 @@ await build({
 });
 // The dev server only serves the copy as /builds/v<N>/index.html (a bare
 // /builds/v<N>/ falls back to the live app), but the copy's router expects
-// /builds/v<N>/. Trim the file name before the app scripts run.
+// /builds/v<N>/. Trim the file name before the app scripts run. The script is
+// a file, not inline, so a Content-Security-Policy without 'unsafe-inline'
+// (public/_headers) still runs it.
+const trimScript = "trim-index-path.js";
+await fs.writeFile(
+  path.join(outDir, trimScript),
+  'if(location.pathname.endsWith("/index.html"))history.replaceState(history.state,"",location.pathname.slice(0,-10)+location.search+location.hash);\n',
+);
 const indexPath = path.join(outDir, "index.html");
 const indexHtml = await fs.readFile(indexPath, "utf8");
-const trimIndexPath =
-  '<script>if(location.pathname.endsWith("/index.html"))history.replaceState(history.state,"",location.pathname.slice(0,-10)+location.search+location.hash)</script>';
-await fs.writeFile(indexPath, indexHtml.replace("<head>", `<head>\n    ${trimIndexPath}`));
+await fs.writeFile(indexPath, indexHtml.replace("<head>", `<head>\n    <script src="${base}${trimScript}"></script>`));
 
 console.log(`Archived v${version} at ${path.relative(appRoot, outDir)} (served from ${base}).`);

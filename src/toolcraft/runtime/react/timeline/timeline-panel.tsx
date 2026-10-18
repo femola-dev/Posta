@@ -104,7 +104,17 @@ function getTimelinePanelExpandedSize(keyframeGroups: readonly ToolcraftTimeline
   };
 }
 
-export function TimelinePanel({
+// Posta fork: the panel's hooks used to run after an early return when the
+// schema has no timeline (a Rules of Hooks violation); the check now sits in
+// this wrapper.
+export function TimelinePanel(props: TimelinePanelProps): React.JSX.Element | null {
+  const hasTimeline = useToolcraftCommittedSelector(selectHasTimelinePanel);
+  return hasTimeline ? <TimelinePanelContent {...props} /> : null;
+}
+
+const selectHasTimelinePanel = (state: ToolcraftState): boolean => Boolean(state.schema.panels.timeline);
+
+function TimelinePanelContent({
   className,
   defaultExpanded = false,
   framed = true,
@@ -129,10 +139,6 @@ export function TimelinePanel({
     Object.is,
     playbackDependencies,
   );
-
-  if (!schema.panels.timeline) {
-    return null;
-  }
 
   const keyframesEnabled = schema.assembly.capabilities.includes('timeline.keyframes');
   const playbackReady = isTimelineReadyForPlayback(schema, mediaAssets);
@@ -298,7 +304,7 @@ export function TimelinePanel({
     return () => {
       document.removeEventListener('keydown', handleDocumentKeyDown);
     };
-  }, [deleteKeyframe, selectedKeyframeId]);
+  }, [deleteKeyframe, selectedKeyframeId, setSelectedKeyframeId]);
 
   useEffect(() => {
     if (!selectedKeyframeId || typeof document === 'undefined') {
@@ -325,7 +331,7 @@ export function TimelinePanel({
     return () => {
       document.removeEventListener('pointerdown', handleDocumentPointerDown, { capture: true });
     };
-  }, [selectedKeyframeId]);
+  }, [selectedKeyframeId, setSelectedKeyframeId]);
 
   const commitDurationValue = (nextValue: string): void => {
     const nextDuration = clampToolcraftTimelineDurationSeconds(Number.parseFloat(nextValue));

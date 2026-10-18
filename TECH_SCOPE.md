@@ -1,6 +1,15 @@
 # Posta: MVP Tech Stack & Build Scope
 
-*Companion to [PRD.md](PRD.md). Written 2026-10-12. Planning only: nothing has been built yet.*
+*Companion to [PRD.md](PRD.md). Written 2026-10-12, before anything was built.*
+
+> **Historical document.** This is the plan Posta started from. Several of its constraints no longer hold. As of 2026-10-17:
+>
+> - **Toolcraft is forked.** `src/toolcraft/` is Posta's own code and may be edited (see `AGENTS.md`). The bans described below (no `mediabunny`, `<video>` or `document.createElement` in product code, no product downloads) and the integrity manifest are gone.
+> - **Video decoding uses Mediabunny** (`src/posta/clip-decoder.ts`) with WebCodecs. The hand-written `src/posta/mp4-demux.ts` mentioned below no longer exists. Clips a browser can't decode are converted once with ffmpeg.wasm (`src/posta/clip-convert.ts`).
+> - **Several slides export at once.** Export GIF saves every selected slide as one GIF; exporting all slides as numbered files is no longer blocked by the framework.
+> - **Saved work** is versioned (`postaDataVersion`, `src/posta/deck-migrations.ts`) and can be moved between browsers with Download project / Open project (`src/posta/project-file.ts`).
+>
+> For how Posta works today, read `AGENTS.md` and `CHANGELOG.md`.
 
 **Bottom line:** build Posta as a **Toolcraft app** (`@pixel-point/toolcraft`). The starter already covers most of the PRD's recommended stack: React + Vite + TypeScript, Mediabunny for H.264 MP4 encoding, a Canvas2D renderer that preview and export share, local persistence, and an export UI. Posta's own code fills **four gaps** that Toolcraft doesn't cover: a multi-slide carousel, video as a source layer, brand fonts loaded from local files, and an Instagram-safe batch export. Video slides export silent (music is added in Instagram), so the starter's video encoder is used unchanged. Toolcraft is a strict, signed framework at version 0.0.x, so M0 has to show it can accept those four gaps before any feature work begins.
 

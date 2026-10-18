@@ -1,7 +1,6 @@
 // Transient editor state shared by the canvas and the panel: which text box is
-// being typed into. Not saved and not part of undo.
-
-import { useSyncExternalStore } from "react";
+// being typed into. Not saved and not part of undo. React reads it with
+// useEditingTextId (src/app/editor-hooks.ts).
 
 let editingTextId: string | null = null;
 const listeners = new Set<() => void>();
@@ -16,11 +15,7 @@ export function setEditingTextId(id: string | null): void {
   for (const listener of listeners) listener();
 }
 
-function subscribe(listener: () => void): () => void {
+export function subscribeEditingTextId(listener: () => void): () => void {
   listeners.add(listener);
   return () => listeners.delete(listener);
-}
-
-export function useEditingTextId(): string | null {
-  return useSyncExternalStore(subscribe, getEditingTextId, getEditingTextId);
 }

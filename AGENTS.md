@@ -14,13 +14,16 @@ Prefer reusing the runtime and UI kit where they fit. When they don't, change th
 - `src/app/` — wiring into the runtime: schema (`app-schema.ts`, `posta-controls.ts`), canvas (`PostaCanvas.tsx`), custom panel controls, panel actions, composition.
 - `src/toolcraft/` — forked runtime and UI kit.
 - `e2e/` — plain Playwright browser tests; `e2e/fixtures/` holds media fixtures.
-- `tools/archive-build.mjs` — freezes a release into `public/builds/v<N>/`.
+- `tools/archive-build.mjs` — freezes a release into `public/builds/v<N>/`; `tools/release.mjs` wraps it.
+- `src/posta/__fixtures__/` — workspaces saved by older versions, for the migration tests.
 
 ## Commands
 
 - `npm run dev` — dev server on http://localhost:3002
 - `npm run typecheck`, `npm test` (Vitest), `npm run test:e2e` (Playwright, Chromium), `npm run test:e2e:safari` (the same tests in WebKit, Safari's engine), `npm run build`
+- `npm run lint` (ESLint: typescript-eslint and the Rules of Hooks)
 - `npm run version:archive` — freeze the newest version (see `CHANGELOG.md`)
+- `npm run release` — checks the newest version has a `CHANGELOG.md` entry, freezes it and prints the remaining steps
 - `npm run build:deploy` — the build Cloudflare deploys: the latest app only (no `public/builds`), with the version menu as a read-only release history
 
 ## Deploying
@@ -31,7 +34,15 @@ GitHub holds every version: `public/builds/` (the frozen copies) is committed. C
 - Build command `npm run build:deploy`; deploy command `npx wrangler deploy`. Node comes from `.node-version` (22).
 - Every push to `main` deploys the latest version. From this Mac instead: `npm run build:deploy && npx wrangler deploy`.
 
-`VITE_POSTA_DEPLOY=1` (set by `build:deploy`) is the only difference from a local build: frozen copies aren't shipped, so the version menu doesn't link to them and old `/builds/…` URLs open the current app. Saved work lives in each visitor's browser, so the deployed site starts empty on a new device.
+`build:deploy` runs `npm test` first, so a failing unit test stops the deploy. `VITE_POSTA_DEPLOY=1` (set by `build:deploy`) is the only difference from a local build: frozen copies aren't shipped (public/ isn't copied; only `public/_headers` is), so the version menu doesn't link to them and old `/builds/…` URLs open the current app. Saved work lives in each visitor's browser, so the deployed site starts empty on a new device; Download project / Open project (Posta menu) move it.
+
+`public/_headers` sets the deployed site's response headers: a Content-Security-Policy plus `X-Content-Type-Options`, `Referrer-Policy` and `Permissions-Policy`. A new external host (an API, a CDN) must be added to its `connect-src`. `npm run preview` sends the same headers (vite.config.ts), so check a CSP change there; `npm run dev` doesn't.
+
+CI (`.github/workflows/ci.yml`) runs lint, typecheck, unit tests and both browser suites on every push and pull request to `main`.
+
+## Privacy
+
+Posta has no server and no accounts: slides, media, logos and fonts stay in the visitor's browser. Two features reach other sites: **icon search** (Insert > Icons) sends the search words and icon names to the public Iconify API (`api.iconify.design`, `api.simplesvg.com`, `api.unisvg.com`), and **converting an unsupported video** downloads the ffmpeg core from jsDelivr (`cdn.jsdelivr.net`); the video itself never leaves the browser.
 
 ## Browser support
 
@@ -45,6 +56,8 @@ Posta has to work the same in Chrome, Brave, Edge, Dia, Arc and Safari (and Fire
 
 ## Working rules
 
+- Frozen builds open locally on their own origin, `v<N>.localhost` (versions.ts), so each keeps its own localStorage and IndexedDB, apart from the latest build (localhost or 127.0.0.1).
 - One renderer: preview, image export and every video frame go through `renderSlide`, so preview = export.
+- Saved work: a change to what is saved bumps `postaDataVersion` (slide-model.ts) and adds its upgrade to `src/posta/deck-migrations.ts`, with a fixture test.
 - Versions: a major release is a whole number (3, 4), a minor one a decimal (3.1, 3.2); the rules are under "Versioning" in `CHANGELOG.md`. Major means saved work no longer opens in full, or the app works differently enough to relearn. Everything else is minor. After user-visible changes, propose the number those rules give and let the owner confirm it before the session ends, then follow the release steps in `CHANGELOG.md`.
 - Commit only when the owner asks.

@@ -180,13 +180,23 @@ export function TimelineEasingEditor({
         animationFrameRef.current = null;
       }
     };
+    // targetControlPointsKey stands for targetControlPoints (a new array each render).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dragTarget, targetControlPointsKey]);
+
+  // Posta fork: the drag listeners read the latest handler through a ref
+  // instead of being re-attached on every render during a drag.
+  const handleDragMoveRef = useRef(handleDragMove);
+  React.useLayoutEffect(() => {
+    handleDragMoveRef.current = handleDragMove;
+  });
 
   useEffect(() => {
     if (!dragTarget) {
       return;
     }
 
+    const handleDragMove = (event: PointerEvent): void => handleDragMoveRef.current(event);
     const handlePointerUp = (): void => {
       setDragTarget(null);
     };
@@ -203,7 +213,7 @@ export function TimelineEasingEditor({
       window.removeEventListener('pointerup', handlePointerUp);
       window.removeEventListener('pointercancel', handlePointerUp);
     };
-  }, [targetControlPoints, dragTarget, handleDragMove]);
+  }, [dragTarget]);
 
   const startControlPointDrag =
     (target: TimelineCurveEditorDragTarget) => (event: React.PointerEvent<SVGElement>) => {

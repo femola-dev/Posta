@@ -39,10 +39,6 @@ export async function openPosta(page: Page): Promise<void> {
   await page.getByRole("button", { name: "Center canvas", exact: true }).click();
 }
 
-function fileInput(page: Page, label: RegExp | string): Locator {
-  return page.locator('input[type="file"]').and(page.getByLabel(label)).first();
-}
-
 export const slideEditor = (page: Page, number: number): Locator => page.locator(`[data-posta-slide="${number}"] [data-posta-editor]`);
 
 /** Clicks an empty corner of slide `number` to select it (or its media). */
@@ -262,16 +258,40 @@ export async function readCanvasHash(page: Page): Promise<string> {
   return page.evaluate(() => (window as unknown as { __posta: PostaProbes }).__posta.canvasHash());
 }
 
+/**
+ * Reads `read` until it returns the same value `samples` times in a row
+ * (150 ms apart), then returns that value. For things that change for a
+ * moment and then hold still: a redraw, a smooth scroll.
+ */
+export async function settled<T>(read: () => Promise<T>, { samples = 2, timeout = 6_000 } = {}): Promise<T> {
+  let last: T | undefined;
+  let streak = 0;
+  await expect
+    .poll(async () => {
+      const current = await read();
+      streak = streak > 0 && JSON.stringify(current) === JSON.stringify(last) ? streak + 1 : 1;
+      last = current;
+      return streak;
+    }, { intervals: [150], message: "value did not settle", timeout })
+    .toBeGreaterThanOrEqual(samples);
+  return last!;
+}
+
 // Waits until the canvas hash stops changing, then returns it.
 export async function settledCanvasHash(page: Page): Promise<string> {
-  let previous = "";
-  for (let attempt = 0; attempt < 40; attempt += 1) {
-    const current = await readCanvasHash(page);
-    if (current === previous && current !== "missing") return current;
-    previous = current;
-    await page.waitForTimeout(150);
-  }
-  throw new Error("Canvas output did not settle.");
+  return settled(async () => {
+    const hash = await readCanvasHash(page);
+    // "missing" never counts as settled.
+    return hash === "missing" ? `missing-${Math.random()}` : hash;
+  });
+}
+
+/**
+ * A new selection scrolls the panel to the Selection section, shortly after
+ * and smoothly (SelectionRevealHost); waits until the section holds still.
+ */
+export async function waitForSelectionReveal(page: Page): Promise<void> {
+  await settled(async () => (await selectionPanel(page).boundingBox())?.y ?? null, { samples: 3 });
 }
 
 export async function readSlideHash(page: Page, number: number): Promise<string> {

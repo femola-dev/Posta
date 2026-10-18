@@ -63,6 +63,8 @@ export async function runToolcraftExportSession(request: ExportSessionRequest): 
       try { release(); } catch (error) { cleanupErrors.push(error); }
     }
     if (cleanupErrors.length) {
+      // Deliberate: a cleanup failure replaces the result, carrying any export error with it.
+      // eslint-disable-next-line no-unsafe-finally
       throw new AggregateError(
         [...(failure ? [failure.error] : []), ...cleanupErrors],
         "Toolcraft export resource cleanup failed.",

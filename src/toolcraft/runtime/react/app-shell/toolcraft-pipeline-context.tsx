@@ -51,6 +51,8 @@ export function ToolcraftPipelineProvider({
       // Activity can reconnect effects; cancel exports without terminally
       // retiring the reusable provider facade. Owner leases release resources.
       queueMicrotask(() => {
+        // Reads the generation at cleanup on purpose: a newer effect run means reconnected.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
         if (generationRef.current === generation) lifetime.cancelExports();
       });
     };

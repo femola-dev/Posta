@@ -34,7 +34,8 @@ import {
 
 import { setEditingTextId } from "../posta/editor-ui";
 import { describeFontWeight } from "../posta/font-files";
-import { getFontCatalog, useFontCatalog, type FontFamilyEntry } from "../posta/font-library";
+import { getFontCatalog, type FontFamilyEntry } from "../posta/font-library";
+import { useFontCatalog } from "./editor-hooks";
 import { getInstalledFonts, inspectInstalledFamily, useInstalledFonts, type InstalledFontsState } from "../posta/installed-fonts";
 import { FontPicker, type FontChoice } from "./FontPicker";
 import { selectionRefs } from "../posta/elements";

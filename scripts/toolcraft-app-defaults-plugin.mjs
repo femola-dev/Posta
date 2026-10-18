@@ -3,7 +3,6 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { createRunnableDevEnvironment, isRunnableDevEnvironment } from "vite";
 import { saveDefaultResourceFile, verifyDefaultResourceFiles } from "./toolcraft-default-resource-files.mjs";
-import { createDefaultResourceCleanup } from "./toolcraft-default-resource-cleanup.mjs";
 
 export const appDefaultsEndpoint = "/.toolcraft/app-defaults";
 const maxBodyBytes = 16 * 1024 * 1024;
@@ -34,7 +33,9 @@ export function createAppDefaultsMiddleware({ appRoot, validate, onWrite = () =>
   }
   const allowedHosts = new Set(["localhost", "127.0.0.1", "[::1]", ...localHostnames]);
   const file = path.join(appRoot, "src/app/app-defaults.json");
-  const cleanup = createDefaultResourceCleanup(appRoot);
+  // Posta fork: Toolcraft's cleanup of default resource files a save retires
+  // is gone (Posta's defaults ship no resource files); a retired file simply
+  // stays in place until deleted by hand.
   const uploadsByPath = new Map();
   let saving = false;
   let uploading = 0;
@@ -74,7 +75,7 @@ export function createAppDefaultsMiddleware({ appRoot, validate, onWrite = () =>
         // Identical uploads share a destination and must publish in ownership
         // order. Different resources still stream independently.
         const upload = (uploadsByPath.get(url) ?? Promise.resolve()).catch(() => {}).then(() =>
-          saveDefaultResourceFile(appRoot, url.slice(resourcePrefix.length), request, cleanup.recordUpload));
+          saveDefaultResourceFile(appRoot, url.slice(resourcePrefix.length), request));
         uploadsByPath.set(url, upload);
         try { send(response, 200, await upload); }
         finally {
@@ -95,7 +96,6 @@ export function createAppDefaultsMiddleware({ appRoot, validate, onWrite = () =>
         const previous = await read();
         if (hash(previous) !== input.revision) throw fail("Defaults changed outside this panel. Reload the app before saving.", 409);
         const bytes = Buffer.from(`${JSON.stringify(normalized, null, 2)}\n`);
-        await cleanup.prepare(JSON.parse(previous.toString("utf8")), normalized);
         const temporary = `${file}.${randomUUID()}.tmp`;
         try {
           await fs.writeFile(temporary, bytes, { flag: "wx" });
@@ -104,7 +104,6 @@ export function createAppDefaultsMiddleware({ appRoot, validate, onWrite = () =>
           committedRevision = hash(bytes);
         } finally { await fs.rm(temporary, { force: true }); }
         await onWrite(file);
-        await cleanup.finish(async () => JSON.parse((await read()).toString("utf8")));
         send(response, 200, { revision: committedRevision });
       } finally { saving = false; }
     } catch (error) {

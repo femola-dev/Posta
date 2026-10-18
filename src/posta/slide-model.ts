@@ -4,6 +4,9 @@
 // interpretation.
 
 import type { TextColorRole } from "./layout";
+import { clamp, finiteNumber, oneOf, record } from "./read-values";
+
+export { clamp };
 
 export const postaTargets = {
   colorAccent: "colors.accent",
@@ -85,8 +88,14 @@ export type DeckSlide = Readonly<{
 export type Deck = Readonly<{
   background: string;
   format: SlideFormat;
+  // Which version of Posta's saved-work format this deck was saved in; 0 for
+  // decks saved before it was recorded. Upgrades: deck-migrations.ts.
+  postaDataVersion: number;
   slides: readonly DeckSlide[];
 }>;
+
+/** The saved-work format this build writes; see deck-migrations.ts. */
+export const postaDataVersion = 1;
 
 export const defaultBackground = "#000000";
 
@@ -105,24 +114,6 @@ let slideCounter = 0;
 export function newSlideId(): string {
   slideCounter += 1;
   return `slide-${Date.now().toString(36)}-${slideCounter.toString(36)}`;
-}
-
-export function clamp(value: number, min: number, max: number): number {
-  return Math.min(max, Math.max(min, value));
-}
-
-function finiteNumber(value: unknown, fallback: number): number {
-  return typeof value === "number" && Number.isFinite(value) ? value : fallback;
-}
-
-function oneOf<T extends string>(value: unknown, allowed: readonly T[], fallback: T): T {
-  return typeof value === "string" && (allowed as readonly string[]).includes(value) ? (value as T) : fallback;
-}
-
-function record(value: unknown): Readonly<Record<string, unknown>> {
-  return typeof value === "object" && value !== null && !Array.isArray(value)
-    ? (value as Readonly<Record<string, unknown>>)
-    : {};
 }
 
 export function readHexColor(value: unknown): string | null {
@@ -183,6 +174,7 @@ export function readDeck(
     return {
       background: readHexColor(item.background) ?? defaultBackground,
       format: oneOf(item.format, ["reel", "story", "carousel", "custom"], "carousel"),
+      postaDataVersion: Math.max(0, Math.floor(finiteNumber(item.postaDataVersion, 0))),
       slides: slides.slice(0, maxSlides),
     };
   }
@@ -202,7 +194,12 @@ export function readDeck(
       return { ...settings, media: { assetId: asset.id }, mediaKind: getMediaKind(asset) };
     });
   // A new workspace starts as a Reel; slides uploaded before formats existed were carousel-sized.
-  return { background: defaultBackground, format: legacy.length > 0 ? "carousel" : "reel", slides: legacy.length > 0 ? legacy : [firstSlide] };
+  return {
+    background: defaultBackground,
+    format: legacy.length > 0 ? "carousel" : "reel",
+    postaDataVersion: legacy.length > 0 ? 0 : postaDataVersion,
+    slides: legacy.length > 0 ? legacy : [firstSlide],
+  };
 }
 
 export function setSlideCount(deck: Deck, count: number): Deck {

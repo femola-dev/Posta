@@ -1,4 +1,5 @@
-// The version dropdown pinned to the top-left corner of the app. It shows the
+// The Posta menu pinned to the top-left corner of the app: Download project
+// and Open project (ProjectMenuItems.tsx), then the versions. It shows the
 // running build and opens any frozen release (or the latest build). The
 // deployed site (npm run build:deploy) ships only the latest build, so there
 // the list is a read-only release history.
@@ -17,6 +18,7 @@ import {
 } from "@/toolcraft/ui";
 
 import { openPostaBuild } from "../posta/build-navigation";
+import { useProjectMenu } from "./ProjectMenuItems";
 import { compareVersions, latestPostaVersion, postaVersions, readRunningBuild } from "../posta/versions";
 import styles from "./VersionMenu.module.css";
 
@@ -27,8 +29,10 @@ export function VersionMenu() {
   const running = readRunningBuild(import.meta.env.BASE_URL);
   const runningVersion = running === "latest" ? latestPostaVersion : running;
   const newestFirst = [...postaVersions].sort((a, b) => compareVersions(b.version, a.version));
+  const project = useProjectMenu();
 
   return (
+    <>
     <DropdownMenu>
       <DropdownMenuTrigger
         render={<Button aria-label="Posta version" className={styles.trigger} data-posta-version-menu="" type="button" variant="outline" />}
@@ -39,6 +43,8 @@ export function VersionMenu() {
         <ChevronDown />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className={styles.menu}>
+        {project.items}
+        <DropdownMenuSeparator />
         <DropdownMenuGroup>
         <DropdownMenuLabel>{frozenBuildsShipped ? "Versions" : "Release history"}</DropdownMenuLabel>
         {running === "latest" ? null : (
@@ -76,5 +82,7 @@ export function VersionMenu() {
         </DropdownMenuGroup>
       </DropdownMenuContent>
     </DropdownMenu>
+    {project.outside}
+    </>
   );
 }

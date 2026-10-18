@@ -13,6 +13,7 @@ import {
   textBoxes,
   typeIntoEditingBox,
   typography,
+  settled,
 } from "./posta-test-helpers";
 
 type FakeFont = { family: string; fullName: string; postscriptName: string; style: string };
@@ -241,8 +242,7 @@ test("every installed face is listed with the weight its file declares", async (
   await weight.click();
   await page.getByRole("option", { exact: true, name: "Bold · 700" }).click();
   await expect.poll(() => readSlideHash(page, 1)).not.toBe("missing");
-  await page.waitForTimeout(300);
-  const bold = await readSlideHash(page, 1);
+  const bold = await settled(() => readSlideHash(page, 1));
   await weight.click();
   await page.getByRole("option", { exact: true, name: "Condensed Bold · 700" }).click();
   await expect.poll(() => readSlideHash(page, 1)).not.toBe(bold);

@@ -92,6 +92,7 @@ export function ToolcraftSourceAssetProvider({
       store,
     });
     return lease.release;
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- see above: keyed by store only.
   }, [store]);
 
   return activeLease ? (

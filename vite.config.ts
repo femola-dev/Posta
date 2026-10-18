@@ -10,6 +10,9 @@ import { toolcraftAppDefaultsPlugin } from "./scripts/toolcraft-app-defaults-plu
 import { loadToolcraftRendererVitePlugins } from "./scripts/toolcraft-renderer-vite-plugins.mjs";
 
 const rootDir = fileURLToPath(new URL(".", import.meta.url));
+// `npm run build:deploy`: the latest app only, without the frozen copies in public/builds.
+const deployBuild = process.env.VITE_POSTA_DEPLOY === "1";
+const headersFile = path.join(rootDir, "public", "_headers");
 const toolcraftServerIdentityPath = "/.toolcraft/server-identity.json";
 const testDependencyRoot = process.env.TOOLCRAFT_TEST_DEPENDENCY_ROOT;
 
@@ -63,7 +66,46 @@ function toolcraftServerIdentityPlugin(): Plugin {
   };
 }
 
+/** The `/*` block of public/_headers as [name, value] pairs. */
+async function readSiteHeaders(): Promise<[string, string][]> {
+  const lines = (await fs.readFile(headersFile, "utf8")).split("\n");
+  const headers: [string, string][] = [];
+  let inSiteBlock = false;
+  for (const line of lines) {
+    if (line.trim() === "" || line.trimStart().startsWith("#")) continue;
+    if (!/^\s/u.test(line)) {
+      inSiteBlock = line.trim() === "/*";
+      continue;
+    }
+    const colon = line.indexOf(":");
+    if (inSiteBlock && colon > 0) headers.push([line.slice(0, colon).trim(), line.slice(colon + 1).trim()]);
+  }
+  return headers;
+}
+
+/**
+ * The deploy build copies only public/_headers (Cloudflare's response
+ * headers), not the 90+ MB of frozen builds; `vite preview` sends the same
+ * headers, so the CSP can be checked locally before deploying.
+ */
+function postaSiteHeadersPlugin(): Plugin {
+  return {
+    name: "posta-site-headers",
+    async generateBundle() {
+      if (deployBuild) this.emitFile({ fileName: "_headers", source: await fs.readFile(headersFile, "utf8"), type: "asset" });
+    },
+    async configurePreviewServer(server) {
+      const headers = await readSiteHeaders();
+      server.middlewares.use((_request, response, next) => {
+        for (const [name, value] of headers) response.setHeader(name, value);
+        next();
+      });
+    },
+  };
+}
+
 export default defineConfig(async () => ({
+  build: { copyPublicDir: !deployBuild },
   optimizeDeps: {
     entries: ["index.html"],
     // ffmpeg.wasm starts its own module worker next to its files; pre-bundling breaks that.
@@ -75,6 +117,7 @@ export default defineConfig(async () => ({
     ...(await loadToolcraftRendererVitePlugins({ appRoot: rootDir })),
     toolcraftServerIdentityPlugin(),
     toolcraftAppDefaultsPlugin({ appRoot: rootDir }),
+    postaSiteHeadersPlugin(),
     tailwindcss(),
     react(),
   ],

@@ -2,6 +2,7 @@ import * as React from "react";
 import { createRoot } from "react-dom/client";
 import { RouterProvider } from "@tanstack/react-router";
 
+import { CrashBoundary } from "./app/CrashScreen";
 import { router } from "./router";
 import "./styles.css";
 
@@ -13,6 +14,8 @@ if (!rootElement) {
 
 createRoot(rootElement).render(
   <React.StrictMode>
-    <RouterProvider router={router} />
+    <CrashBoundary>
+      <RouterProvider router={router} />
+    </CrashBoundary>
   </React.StrictMode>,
 );

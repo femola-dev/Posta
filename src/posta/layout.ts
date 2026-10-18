@@ -3,6 +3,7 @@
 // undo, saving and settings export treat a layout edit like any other edit.
 // Pure functions only; the canvas, panel controls and export share them.
 
+import { clamp, finiteNumber, oneOf, record } from "./read-values";
 import { readMediaFrame, readMediaItems, type MediaFrame, type MediaItem } from "./media-frame";
 
 export const layoutTarget = "slides.layout";
@@ -105,28 +106,12 @@ export type Selection =
 export const emptySlideLayout: SlideLayout = { media: { x: 0, y: 0 }, texts: [] };
 export const autoLineHeight = 1.2;
 
-export function clamp(value: number, min: number, max: number): number {
-  return Math.min(max, Math.max(min, value));
-}
-
-function num(value: unknown, fallback: number): number {
-  return typeof value === "number" && Number.isFinite(value) ? value : fallback;
-}
-
-function oneOf<T extends string>(value: unknown, allowed: readonly T[], fallback: T): T {
-  return typeof value === "string" && (allowed as readonly string[]).includes(value) ? (value as T) : fallback;
-}
-
-function record(value: unknown): Readonly<Record<string, unknown>> {
-  return typeof value === "object" && value !== null && !Array.isArray(value)
-    ? (value as Readonly<Record<string, unknown>>)
-    : {};
-}
+export { clamp };
 
 function readLineHeight(value: unknown): LineHeight {
   const item = record(value);
-  if (item.unit === "percent") return { unit: "percent", value: clamp(num(item.value, 120), 50, 400) };
-  if (item.unit === "px") return { unit: "px", value: clamp(num(item.value, 48), 1, 2000) };
+  if (item.unit === "percent") return { unit: "percent", value: clamp(finiteNumber(item.value, 120), 50, 400) };
+  if (item.unit === "px") return { unit: "px", value: clamp(finiteNumber(item.value, 48), 1, 2000) };
   return { unit: "auto" };
 }
 
@@ -141,18 +126,18 @@ export function readTextBox(value: unknown): TextBox | null {
     family: typeof item.family === "string" && item.family !== "" ? item.family : null,
     fontSource: oneOf(item.fontSource, ["uploaded", "installed"], "uploaded"),
     fontFace: typeof item.fontFace === "string" && item.fontFace !== "" ? item.fontFace : null,
-    fontSize: clamp(num(item.fontSize, 64), 4, 1000),
+    fontSize: clamp(finiteNumber(item.fontSize, 64), 4, 1000),
     fontStyle: oneOf(item.fontStyle, ["normal", "italic"], "normal"),
-    fontWeight: clamp(Math.round(num(item.fontWeight, 400) / 100) * 100, 100, 900),
-    height: clamp(num(item.height, 200), 8, 10_000),
+    fontWeight: clamp(Math.round(finiteNumber(item.fontWeight, 400) / 100) * 100, 100, 900),
+    height: clamp(finiteNumber(item.height, 200), 8, 10_000),
     id: item.id,
-    letterSpacing: clamp(num(item.letterSpacing, 0), -50, 200),
+    letterSpacing: clamp(finiteNumber(item.letterSpacing, 0), -50, 200),
     lineHeight: readLineHeight(item.lineHeight),
     text: typeof item.text === "string" ? item.text : "",
     verticalAlign: oneOf(item.verticalAlign, ["top", "middle", "bottom"], "top"),
-    width: clamp(num(item.width, 600), 8, 10_000),
-    x: num(item.x, 0),
-    y: num(item.y, 0),
+    width: clamp(finiteNumber(item.width, 600), 8, 10_000),
+    x: finiteNumber(item.x, 0),
+    y: finiteNumber(item.y, 0),
   };
 }
 
@@ -168,14 +153,14 @@ export function readSlideLayout(layout: unknown, slideId: string): SlideLayout {
         if (typeof vector.id !== "string" || vector.id === "") return [];
         return [{
           color: typeof vector.color === "string" && /^#[0-9a-f]{6}$/iu.test(vector.color) ? vector.color : "#e11d48",
-          height: clamp(num(vector.height, 180), 8, 10_000),
+          height: clamp(finiteNumber(vector.height, 180), 8, 10_000),
           id: vector.id,
           kind: oneOf(vector.kind, ["shape", "icon", "svg"], "shape"),
           shape: typeof vector.shape === "string" ? vector.shape : "rectangle",
           ...(typeof vector.svg === "string" ? { svg: vector.svg } : {}),
-          width: clamp(num(vector.width, 240), 8, 10_000),
-          x: num(vector.x, 0),
-          y: num(vector.y, 0),
+          width: clamp(finiteNumber(vector.width, 240), 8, 10_000),
+          x: finiteNumber(vector.x, 0),
+          y: finiteNumber(vector.y, 0),
         } satisfies VectorElement];
       })
     : [];
@@ -187,7 +172,7 @@ export function readSlideLayout(layout: unknown, slideId: string): SlideLayout {
     ...(Array.isArray(item.mediaFrames) ? { mediaFrames: readMediaItems(item.mediaFrames) } : {}),
     ...(Array.isArray(item.order) ? { order: item.order.map(readElementRef).filter((ref): ref is ElementRef => ref !== null) } : {}),
     ...(item.opacity ? { opacity: Object.fromEntries(Object.entries(record(item.opacity)).flatMap(([key, value]) => typeof value === "number" && Number.isFinite(value) ? [[key, clamp(value, 0, 1)]] : [])) } : {}),
-    media: { x: clamp(num(media.x, 0), -1, 1), y: clamp(num(media.y, 0), -1, 1) },
+    media: { x: clamp(finiteNumber(media.x, 0), -1, 1), y: clamp(finiteNumber(media.y, 0), -1, 1) },
     texts,
     vectors,
   };
@@ -419,7 +404,7 @@ export function placeTextBox(
 
 /** The anchor a box currently matches, or null when it was moved freely. */
 export function matchTextBoxAnchor(
-  box: TextBox,
+  box: Pick<TextBox, "height" | "width" | "x" | "y">,
   frame: Readonly<{ height: number; width: number }>,
   margin: number,
 ): Anchor | null {
@@ -454,7 +439,7 @@ export function placeVector(vector: Pick<VectorElement, "width" | "height">, anc
 }
 
 export function matchVectorAnchor(vector: Pick<VectorElement, "x" | "y" | "width" | "height">, frame: Readonly<{ height: number; width: number }>, margin: number): Anchor | null {
-  return matchTextBoxAnchor({ ...vector, id: "", text: "", align: "left", color: "light", family: null, fontFace: null, fontSize: 1, fontSource: "uploaded", fontStyle: "normal", fontWeight: 400, letterSpacing: 0, lineHeight: { unit: "auto" }, verticalAlign: "top" } as TextBox, frame, margin);
+  return matchTextBoxAnchor(vector, frame, margin);
 }
 
 export function matchMediaAnchor(position: MediaPosition): Anchor | null {

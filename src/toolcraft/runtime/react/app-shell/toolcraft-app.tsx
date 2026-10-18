@@ -21,11 +21,10 @@ import type { ToolcraftControlRendererMap } from "../controls-panel/control-rend
 import type { ToolcraftControlsSceneExport } from "../controls-panel/actions/controls-panel-actions";
 import { ToolcraftRoot } from "./toolcraft-root";
 import { resolveToolcraftModulePanels } from "../composition/react-module-catalog";
-import { useToolcraftModelRenderPreparationStatus } from "../model-rendering/model-render-provider";
 import { ToolbarPanel } from "./toolbar-panel";
 import { useToolcraftCommittedSelector } from "./toolcraft-selectors";
-import type { ToolcraftModelPresentationMode } from "../model-rendering/model-render-binding";
-import { resolveToolcraftModelPresentationMode } from "../model-rendering/model-presentation-mode";
+import type { ToolcraftModelPresentationMode } from "./model-presentation-mode";
+import { resolveToolcraftModelPresentationMode } from "./model-presentation-mode";
 import {
   assertToolcraftProductSceneExportCoverage,
   resolveToolcraftProductSceneRequirement,
@@ -89,7 +88,6 @@ function ToolcraftAppContent({
   Readonly<{ sceneExport: ToolcraftControlsSceneExport }>): React.JSX.Element {
   const surfaces = useToolcraftCommittedSelector(selectAppSurfaces);
   const modulePanels = resolveToolcraftModulePanels(surfaces);
-  const modelRendererStatus = useToolcraftModelRenderPreparationStatus();
   const persistenceStatus = useToolcraftPersistenceStatus();
 
   const controlsPanel = surfaces.panels.controls?.enabled ? (
@@ -104,7 +102,6 @@ function ToolcraftAppContent({
         className,
       )}
       data-slot="toolcraft-runtime-app"
-      data-toolcraft-model-renderer-status={modelRendererStatus}
       data-toolcraft-persistence-failure-reason={
         persistenceStatus.status === "failed"
           ? persistenceStatus.reason

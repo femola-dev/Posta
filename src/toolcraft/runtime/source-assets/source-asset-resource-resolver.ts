@@ -57,7 +57,7 @@ export function createToolcraftSourceAssetResourceResolver({
 }>): (
   ref: string,
   options: Readonly<{ signal: AbortSignal }>,
-) => Promise<Uint8Array | null> {
+) => Promise<Blob | null> {
   return async (ref, { signal }) => {
     if (signal.aborted) throw createToolcraftSourceAssetAbortError();
     if (isDisposed()) return null;
@@ -72,7 +72,7 @@ export function createToolcraftSourceAssetResourceResolver({
       try {
         const stagedEntry = await leaseState.lease.get(ref);
         if (signal.aborted) throw createToolcraftSourceAssetAbortError();
-        if (stagedEntry) return new Uint8Array(stagedEntry.bytes);
+        if (stagedEntry) return stagedEntry.blob;
       } catch (error) {
         if (signal.aborted) throw createToolcraftSourceAssetAbortError();
         await waitForPromiseOrAbort(leaseState.settled, signal);
@@ -81,6 +81,6 @@ export function createToolcraftSourceAssetResourceResolver({
 
     const entry = await repository.get(ref);
     if (signal.aborted) throw createToolcraftSourceAssetAbortError();
-    return entry ? new Uint8Array(entry.bytes) : null;
+    return entry ? entry.blob : null;
   };
 }

@@ -40,8 +40,7 @@ export function hasModelSource(base: ToolcraftProductBase): boolean {
   return (
     getProductControls(base).some(
       (control) => control.type === "fileDrop" && control.assetKind === "model",
-    ) ||
-    (base.media?.defaultAssets ?? []).some((asset) => asset.assetKind === "model")
+    )
   );
 }
 

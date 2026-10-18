@@ -14,7 +14,7 @@ export * from "./modules/public";
 export type {
   ToolcraftModelPresentationConsumerDeclaration,
   ToolcraftModelPresentationMode,
-} from "./react/model-rendering/model-render-binding";
+} from "./react/app-shell/model-presentation-mode";
 export * from "./schema/define-toolcraft";
 export type { ToolcraftAuthoredStateMigration, ToolcraftAuthoredStateMigrationInput, ToolcraftAuthoredStateMigrationResult } from "./schema/authored-state-migration";
 export type {

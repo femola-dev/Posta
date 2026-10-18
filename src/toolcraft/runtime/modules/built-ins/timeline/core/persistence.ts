@@ -145,8 +145,18 @@ export function readTimeline(value: unknown): Partial<ToolcraftTimelineState> | 
   return Object.keys(timeline).length > 0 ? timeline : undefined;
 }
 
+/**
+ * The timeline fields a workspace saves. Posta: the playhead and play state are
+ * session state; saving them scheduled a write on every playback tick and
+ * restored a playing timeline on reload. Older saves that have them still load.
+ */
+export function persistedTimeline(timeline: ToolcraftTimelineState): Partial<ToolcraftTimelineState> {
+  const { currentTimeSeconds: _time, isPlaying: _playing, ...persisted } = timeline;
+  return persisted;
+}
+
 export const timelinePersistenceCodec = Object.freeze({
   fields: ["timeline"],
   read: (_schema, data) => { const timeline = readTimeline(data.timeline); return timeline ? { timeline } : undefined; },
-  write: state => ({ timeline: state.timeline }),
+  write: state => ({ timeline: persistedTimeline(state.timeline) }),
 } satisfies ToolcraftWorkspaceSliceCodec);

@@ -29,7 +29,7 @@ export function createToolcraftSourceAssetPresentationResources({
   resolveResource: (
     ref: string,
     options: Readonly<{ signal: AbortSignal }>,
-  ) => Promise<Uint8Array | null>;
+  ) => Promise<Blob | null>;
   retainResourceRef: (ref: string) => () => void;
   revokeObjectUrl?: (url: string) => void;
 }): ToolcraftSourceAssetPresentationResources {
@@ -88,23 +88,17 @@ export function createToolcraftSourceAssetPresentationResources({
         };
         nextEntry.urlPromise = resolveResource(resourceRef, {
           signal: abortController.signal,
-        }).then((bytes) => {
-          if (!bytes) {
+        }).then((blob) => {
+          if (!blob) {
             throw new Error(`Binary media resource "${resourceRef}" is unavailable.`);
           }
 
-          const blobBytes = new Uint8Array(bytes);
+          // Posta: the URL points at the stored Blob; slice() only relabels its
+          // type (no copy), which SVG images and videos need.
+          const typed = blob.type === contentType ? blob : blob.slice(0, blob.size, contentType);
           const url = createObjectUrl
-            ? createObjectUrl(
-                new Blob([blobBytes.buffer], { type: contentType }),
-              )
-            : typeof URL.createObjectURL === "function"
-              ? URL.createObjectURL(
-                  new Blob([blobBytes.buffer], { type: contentType }),
-                )
-              : `data:${contentType};base64,${btoa(
-                  String.fromCharCode(...blobBytes),
-                )}`;
+            ? createObjectUrl(typed)
+            : URL.createObjectURL(typed);
 
           if (disposed || abortController.signal.aborted) {
             if (url.startsWith("blob:")) {

@@ -122,16 +122,7 @@ function getRuntimeSceneRects(
       return [getToolcraftImageSceneRect(asset)];
     }
 
-    if (
-      asset.assetKind !== "model" ||
-      asset.lifecycle === "restoring" ||
-      asset.lifecycle === "unavailable" ||
-      suppressedTargets.has(asset.sourceTarget ?? asset.id)
-    ) {
-      return [];
-    }
-
-    return [getToolcraftSceneElementRect(asset)];
+    return [];
   });
 }
 

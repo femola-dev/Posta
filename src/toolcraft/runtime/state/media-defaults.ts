@@ -1,9 +1,4 @@
 import type { ResolvedToolcraftAppSchema } from "../schema/resolved-app-schema";
-import {
-  createToolcraftDefaultModelPlaceholder,
-  resolveToolcraftDefaultModelControl,
-} from "../model-import/default-model-source-assets";
-import { cloneToolcraftModelAssetRecord } from "../model-import/model-asset-metadata";
 import { createToolcraftDataUrlResourceRef } from "../source-assets/media-resource-ref";
 import { cloneToolcraftMediaResourceState } from "./media-resource-state";
 import type {
@@ -15,13 +10,11 @@ import type {
   ToolcraftInitialMediaAsset,
   ToolcraftLayer,
   ToolcraftMediaAsset,
-  ToolcraftModelAsset,
 } from "./types";
 import {
   cloneToolcraftImageAsset,
   normalizeToolcraftImageAssetGeometry,
 } from "./image-asset-geometry";
-import { normalizeToolcraftSceneElementFrame } from "./scene-element-frame";
 
 export type ToolcraftDefaultMediaState = {
   layers: ToolcraftLayer[];
@@ -65,24 +58,6 @@ function normalizeInitialImageIngress(
   );
 }
 
-function cloneModelAsset(asset: ToolcraftModelAsset): ToolcraftModelAsset {
-  const record = cloneToolcraftModelAssetRecord(asset);
-  const frame = normalizeToolcraftSceneElementFrame(asset);
-
-  return {
-    ...record,
-    assetKind: "model",
-    fileName: asset.fileName,
-    ...(asset.sourcePaths ? { sourcePaths: [...asset.sourcePaths] } : {}),
-    id: asset.id,
-    layerId: asset.layerId,
-    mimeType: asset.mimeType,
-    position: frame.position,
-    size: frame.size,
-    ...(asset.sourceTarget ? { sourceTarget: asset.sourceTarget } : {}),
-  };
-}
-
 function cloneInitialMediaAsset(
   asset: ToolcraftInitialMediaAsset,
   canvas: Pick<ToolcraftCanvasState, "mode" | "size">,
@@ -91,10 +66,6 @@ function cloneInitialMediaAsset(
   if ("policy" in asset) {
     return normalizeInitialImageIngress(asset, canvas, sizingMode);
   }
-  if (asset.assetKind === "model") {
-    return cloneModelAsset(asset);
-  }
-
   if (asset.assetKind === "file") {
     const resourceState = cloneToolcraftMediaResourceState("file", asset);
 
@@ -124,10 +95,6 @@ export function cloneToolcraftMediaAssets(
   return mediaAssets.map((asset) => {
     if (asset.assetKind === "image") {
       return cloneToolcraftImageAsset(asset);
-    }
-
-    if (asset.assetKind === "model") {
-      return cloneModelAsset(asset);
     }
 
     const resourceState = cloneToolcraftMediaResourceState("file", asset);
@@ -203,26 +170,6 @@ export function createToolcraftDefaultMediaState(
   const mediaAssets: ToolcraftMediaAsset[] = [];
 
   schema.media.defaultAssets.forEach((asset, index) => {
-    if (asset.assetKind === "model") {
-      const control = resolveToolcraftDefaultModelControl(schema, asset);
-      const model = createToolcraftDefaultModelPlaceholder({
-        asset,
-        index,
-        topologyProfile: control.topologyProfile ?? "realtime-mesh",
-      });
-      const layerName = asset.layerName ?? getDefaultLayerName(asset.fileName);
-
-      layers.push({
-        displayName: layerName,
-        id: model.layerId,
-        kind: "layer",
-        name: layerName,
-        visible: true,
-      });
-      mediaAssets.push(model);
-      return;
-    }
-
     const layerId = asset.layerId ?? `default-media-layer-${index + 1}`;
     const layerName = asset.layerName ?? getDefaultLayerName(asset.fileName);
 

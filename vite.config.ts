@@ -7,7 +7,6 @@ import { fileURLToPath } from "node:url";
 import { defineConfig, type Plugin } from "vite";
 
 import { toolcraftAppDefaultsPlugin } from "./scripts/toolcraft-app-defaults-plugin.mjs";
-import { loadToolcraftRendererVitePlugins } from "./scripts/toolcraft-renderer-vite-plugins.mjs";
 
 const rootDir = fileURLToPath(new URL(".", import.meta.url));
 const toolcraftServerIdentityPath = "/.toolcraft/server-identity.json";
@@ -63,7 +62,7 @@ function toolcraftServerIdentityPlugin(): Plugin {
   };
 }
 
-export default defineConfig(async () => ({
+export default defineConfig(() => ({
   optimizeDeps: {
     entries: ["index.html"],
     // ffmpeg.wasm starts its own module worker next to its files; pre-bundling breaks that.
@@ -72,7 +71,6 @@ export default defineConfig(async () => ({
   // The ffmpeg worker is an ES module worker.
   worker: { format: "es" as const },
   plugins: [
-    ...(await loadToolcraftRendererVitePlugins({ appRoot: rootDir })),
     toolcraftServerIdentityPlugin(),
     toolcraftAppDefaultsPlugin({ appRoot: rootDir }),
     tailwindcss(),

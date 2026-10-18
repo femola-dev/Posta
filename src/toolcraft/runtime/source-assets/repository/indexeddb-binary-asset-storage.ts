@@ -10,9 +10,11 @@ export const LEASE_ID_INDEX = "leaseId";
 
 const DATABASE_VERSION = 2;
 
-export type IndexedDbEntryRecord = ToolcraftBinaryAssetRepositoryEntry;
+// Records saved before Posta stored Blobs hold a Uint8Array `bytes` instead;
+// they still read, wrapped in a Blob.
+export type IndexedDbEntryRecord = ToolcraftBinaryAssetRepositoryEntry | (Omit<ToolcraftBinaryAssetRepositoryEntry, "blob"> & { bytes: Uint8Array });
 
-export type IndexedDbLeaseRecord = ToolcraftBinaryAssetRepositoryEntry & {
+export type IndexedDbLeaseRecord = IndexedDbEntryRecord & {
   jobId: string;
   leaseId: string;
   ownerId: string;
@@ -52,7 +54,10 @@ export function leaseMetadataKey(leaseId: string): string {
 export function asRepositoryEntry(
   record: IndexedDbEntryRecord,
 ): ToolcraftBinaryAssetRepositoryEntry {
-  return createToolcraftBinaryAssetRepositoryEntry(record.ref, record.bytes, {
+  const blob = "blob" in record
+    ? record.blob
+    : new Blob([new Uint8Array(record.bytes)], { type: record.contentType });
+  return createToolcraftBinaryAssetRepositoryEntry(record.ref, blob, {
     contentType: record.contentType,
     dependencies: record.dependencies,
     durable: record.durable,

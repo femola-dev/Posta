@@ -5,7 +5,7 @@ import type { ToolcraftProductExportRenderer } from "../../export/product-export
 import type { ToolcraftProductSvgExportRenderer } from "../../export/product-svg-export-renderer";
 import type { AnyToolcraftRendererPipelineRegistration } from "../../rendering";
 import type { ResolvedToolcraftAppSchema } from "../../schema/resolved-app-schema";
-import type { ToolcraftModelPresentationMode } from "../model-rendering/model-render-binding";
+import type { ToolcraftModelPresentationMode } from "./model-presentation-mode";
 
 export type ToolcraftProductSceneRequirement = Readonly<{
   independentlyRequired: boolean;

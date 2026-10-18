@@ -9,12 +9,6 @@ import {
 } from "../../source-assets/binary-media-hydration";
 import type { ToolcraftSourceAssetCoordinator } from "../../source-assets/source-asset-coordinator";
 import type { ToolcraftExternalStore } from "../../state/toolcraft-external-store";
-import { ToolcraftModelRenderProvider } from "../model-rendering/model-render-provider";
-import { useToolcraftModelPresentationMode } from "../model-rendering/model-presentation-mode";
-import {
-  getToolcraftOrientationControlEntries,
-  resolveToolcraftOrientationControl,
-} from "../orientation-gizmo/orientation-gizmo-selection";
 import { ToolcraftMediaPresentationProvider } from "./toolcraft-media-presentation";
 import { acquireToolcraftSourceAssetOwner } from "./toolcraft-source-asset-owner";
 import { decorateToolcraftUnavailableResourceProofCoordinator } from "./toolcraft-unavailable-resource-proof";
@@ -38,25 +32,12 @@ type ToolcraftSourceAssetAcquisition = Readonly<{
   store: ToolcraftExternalStore;
 }>;
 
-function selectModelHydrationFingerprint(
-  state: ReturnType<ToolcraftExternalStore["getCommittedState"]>,
-): string {
-  return state.mediaAssets
-    .filter((asset) => asset.assetKind === "model")
-    .map(
-      (asset) =>
-        `${asset.id}\u0000${asset.lifecycle}\u0000${asset.sourceBundleRef}`,
-    )
-    .sort()
-    .join("\u0001");
-}
-
 function selectBinaryHydrationFingerprint(
   state: ReturnType<ToolcraftExternalStore["getCommittedState"]>,
 ): string {
   return state.mediaAssets
     .flatMap((asset) =>
-      asset.assetKind !== "model" && asset.lifecycle === "restoring"
+      asset.lifecycle === "restoring"
         ? [`${asset.id}\u0000${asset.resourceRef}`]
         : [],
     )
@@ -113,70 +94,6 @@ function ToolcraftSourceAssetProviderContent({
   store: ToolcraftExternalStore;
 }): React.JSX.Element {
   const coordinator = lease.coordinator;
-  const modelPresentation = useToolcraftModelPresentationMode();
-  const customSourceTargets = React.useMemo(
-    () =>
-      modelPresentation.mode === "custom"
-        ? new Set(
-            modelPresentation.consumers.map(({ sourceTarget }) => sourceTarget),
-          )
-        : new Set<string>(),
-    [modelPresentation],
-  );
-  const getActiveCustomTargetsFingerprint = React.useCallback(
-    () =>
-      [
-        ...new Set(
-          store
-            .getCommittedState()
-            .mediaAssets.flatMap((asset) =>
-              asset.assetKind === "model" &&
-              asset.lifecycle !== "restoring" &&
-              asset.lifecycle !== "unavailable" &&
-              asset.sourceTarget !== undefined &&
-              customSourceTargets.has(asset.sourceTarget)
-                ? [asset.sourceTarget]
-                : [],
-            ),
-        ),
-      ]
-        .sort()
-        .join("\u0000"),
-    [customSourceTargets, store],
-  );
-  const activeCustomTargetsFingerprint = React.useSyncExternalStore(
-    store.subscribe,
-    getActiveCustomTargetsFingerprint,
-    getActiveCustomTargetsFingerprint,
-  );
-  const activeCustomTargets = React.useMemo(
-    () =>
-      activeCustomTargetsFingerprint.length === 0
-        ? []
-        : activeCustomTargetsFingerprint.split("\u0000"),
-    [activeCustomTargetsFingerprint],
-  );
-  const orientationEntries = React.useMemo(
-    () =>
-      getToolcraftOrientationControlEntries(
-        store.getCommittedState().schema.panels.controls?.sections ?? [],
-      ),
-    [store],
-  );
-  const getVisibleOrientationTarget = React.useCallback(
-    () =>
-      resolveToolcraftOrientationControl(
-        store.getCommittedState(),
-        orientationEntries,
-      )?.control.target ?? "",
-    [orientationEntries, store],
-  );
-  const visibleOrientationTarget = React.useSyncExternalStore(
-    store.subscribe,
-    getVisibleOrientationTarget,
-    getVisibleOrientationTarget,
-  );
-  const hydratedModelTargetsRef = React.useRef(new Set<string>());
   const binaryHydrationJobs = React.useMemo(() => {
     const jobs = new Map<string, ToolcraftBinaryMediaHydrationJob>();
 
@@ -198,26 +115,6 @@ function ToolcraftSourceAssetProviderContent({
   );
 
   React.useEffect(() => {
-    const hydrateModels = (): void => {
-      const currentTargets = new Set<string>();
-      for (const asset of store.getCommittedState().mediaAssets) {
-        if (asset.assetKind === "model" && asset.sourceTarget) {
-          currentTargets.add(asset.sourceTarget);
-        }
-      }
-      for (const target of new Set([
-        ...hydratedModelTargetsRef.current,
-        ...currentTargets,
-      ])) {
-        coordinator.clearPresentationFeedback(target);
-      }
-      hydratedModelTargetsRef.current = currentTargets;
-      void coordinator.hydrateModels().catch(lease.reportError);
-    };
-    const unsubscribeHydration = store.subscribeSelector(
-      selectModelHydrationFingerprint,
-      hydrateModels,
-    );
     const hydrateBinaryMedia = (): void => {
       void coordinator
         .hydrateBinaryMedia(binaryHydrationJobs)
@@ -227,16 +124,14 @@ function ToolcraftSourceAssetProviderContent({
       selectBinaryHydrationFingerprint,
       hydrateBinaryMedia,
     );
-    hydrateModels();
     hydrateBinaryMedia();
 
     return () => {
-      unsubscribeHydration();
       unsubscribeBinaryHydration();
     };
   }, [binaryHydrationJobs, coordinator, lease.reportError, store]);
 
-  const context = (
+  return (
     <ToolcraftMediaPresentationProvider
       bootstrapUrls={binaryBootstrapUrls}
       resources={lease.presentationResources}
@@ -247,24 +142,6 @@ function ToolcraftSourceAssetProviderContent({
         </SourceAssetRetentionContext.Provider>
       </ToolcraftSourceAssetCoordinatorContext.Provider>
     </ToolcraftMediaPresentationProvider>
-  );
-
-  return coordinator.resolveResource ? (
-    <ToolcraftModelRenderProvider
-      activeCustomTargets={activeCustomTargets}
-      clearPresentationFeedback={coordinator.clearPresentationFeedback}
-      customConsumers={
-        modelPresentation.mode === "custom" ? modelPresentation.consumers : []
-      }
-      reportPresentationFeedback={coordinator.reportPresentationFeedback}
-      resolveResource={coordinator.resolveResource}
-      retainResourceRef={coordinator.retainResourceRef}
-      visibleOrientationTarget={visibleOrientationTarget || undefined}
-    >
-      {context}
-    </ToolcraftModelRenderProvider>
-  ) : (
-    context
   );
 }
 

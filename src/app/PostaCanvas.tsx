@@ -1,4 +1,4 @@
-import { type RefObject, useCallback, useEffect, useMemo, useReducer, useRef } from "react";
+import { memo, type RefObject, useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 
 import type { ToolcraftCommand } from "@/toolcraft/runtime/state/types";
 
@@ -13,7 +13,7 @@ import {
 } from "@/toolcraft/runtime/react";
 import { useToolcraftStore } from "@/toolcraft/runtime/react/app-shell/toolcraft-store-context";
 
-import { closeClipsExcept, openClip, type ClipDecoder } from "../posta/clip-decoder";
+import { closeClipsExcept, openPreviewClip, releasePreviewClip, type ClipDecoder } from "../posta/clip-decoder";
 import { setEditingTextId, useEditingTextId } from "../posta/editor-ui";
 import { syncUploadedFonts, useFontCatalog } from "../posta/font-library";
 import { ensureInstalledFace, loadInstalledFontsIfPermitted, useInstalledFonts } from "../posta/installed-fonts";
@@ -49,7 +49,7 @@ import { placeLogo } from "./logo-placement";
 import { writeDeck, writeSelection } from "./layout-commands";
 import { SlideEditor } from "./SlideEditor";
 
-const previewTargets = [...Object.values(postaTargets), "canvas.renderScale", "canvas.workspaceBackground"] as const;
+const previewTargets = [...Object.values(postaTargets), "canvas.workspaceBackground"] as const;
 
 function sameTargets(
   a: Readonly<Record<string, unknown>>,
@@ -62,6 +62,8 @@ function sameTargets(
 // requests while one is in flight so playback never builds a backlog.
 function usePreviewVideoFrame(
   url: string | undefined,
+  // Which placement this is: each has its own decoder (clip-decoder.ts).
+  consumer: string,
   timeSeconds: number,
   onFrame: () => void,
 ): RefObject<DrawableSource | null> {
@@ -74,7 +76,7 @@ function usePreviewVideoFrame(
     clipRef.current = null;
     if (!url) return;
     let active = true;
-    openClip(url, "preview").then(
+    openPreviewClip(url, consumer).then(
       (clip) => {
         if (!active) return;
         clipRef.current = clip;
@@ -106,8 +108,10 @@ function usePreviewVideoFrame(
     return () => {
       active = false;
       pumpRef.current = null;
+      frameRef.current = null;
+      releasePreviewClip(url, consumer);
     };
-  }, [url, onFrame]);
+  }, [url, consumer, onFrame]);
 
   const pumpRef = useRef<(() => void) | null>(null);
   useEffect(() => {
@@ -120,12 +124,40 @@ function usePreviewVideoFrame(
 
 // Total backing pixels across every slide canvas; many slides share it so a
 // 20-slide story deck at full zoom does not exhaust GPU memory.
-const backingPixelBudget = 48_000_000;
+const backingPixelBudget = 16_000_000;
+// Canvases are re-sized this long after zooming stops; until then the browser
+// scales the existing pixels.
+const zoomSettleMs = 150;
+
+// The same array while its items are the same objects, so a layout edit that
+// doesn't change which files are used keeps their object URLs untouched.
+function useStableList<Item>(items: readonly Item[]): readonly Item[] {
+  const ref = useRef(items);
+  if (ref.current.length !== items.length || ref.current.some((item, index) => item !== items[index])) ref.current = items;
+  return ref.current;
+}
+
+// Keeps the previous object for a slide whose content did not change, so its
+// memoized view (and canvas) is left alone when another slide is edited.
+function stableSlides(previous: ReadonlyMap<string, Slide>, slides: readonly Slide[]): Slide[] {
+  return slides.map((slide) => {
+    const old = previous.get(slide.id);
+    return old &&
+      old.asset === slide.asset &&
+      old.index === slide.index &&
+      old.background === slide.background &&
+      old.kind === slide.kind &&
+      JSON.stringify(old.settings) === JSON.stringify(slide.settings)
+      ? old
+      : slide;
+  });
+}
 
 export function PostaCanvas() {
   const frame = useToolcraftProductSceneFrame();
   const pipeline = useToolcraftPipeline();
   const dispatch = useToolcraftDispatch();
+  const store = useToolcraftStore();
   const mediaAssets = useToolcraftSelector((s) => s.mediaAssets);
   const values = useToolcraftSelector((s) => s.values, sameTargets);
   const size = useToolcraftSelector((s) => s.canvas.size);
@@ -139,9 +171,37 @@ export function PostaCanvas() {
     }),
   );
   const zoom = useToolcraftSelector((s) => s.canvas.zoom);
-  const urls = useToolcraftMediaPresentationUrls(mediaAssets);
+  const assets = mediaAssets as readonly PostaMediaAsset[];
+  // Read only the targets each part depends on, so dragging a text box (a
+  // layout change) keeps the deck, slides and brand objects, and the slides
+  // that did not change skip their redraw.
+  const deckValue = values[postaTargets.deck];
+  const legacyMediaValue = values[postaTargets.media];
+  const layoutValue = values[postaTargets.layout];
+  const deck = useMemo(
+    () => readDeck({ [postaTargets.deck]: deckValue, [postaTargets.media]: legacyMediaValue }, assets),
+    [deckValue, legacyMediaValue, assets],
+  );
+  // Object URLs only for files in use: slide media, media frames, and every
+  // logo and font file. The media library asks for its own thumbnails.
+  const usedAssets = useMemo(() => {
+    const used = new Set(deck.slides.flatMap((slide) => (slide.media ? [slide.media.assetId] : [])));
+    for (const slide of deck.slides) {
+      for (const item of readSlideLayout(layoutValue, slide.id).mediaFrames ?? []) used.add(item.assetId);
+    }
+    return mediaAssets.filter((asset) => asset.sourceTarget !== postaTargets.media || used.has(asset.id));
+  }, [mediaAssets, deck, layoutValue]);
+  const urls = useToolcraftMediaPresentationUrls(useStableList(usedAssets));
   const editingId = useEditingTextId();
-  const [, redraw] = useReducer((n: number) => n + 1, 0);
+  // Bumped when a logo or installed font finishes loading; slides redraw on it.
+  const [resourceVersion, redraw] = useReducer((n: number) => n + 1, 0);
+  // The canvases' backing size follows the zoom once it settles.
+  const [settledZoom, setSettledZoom] = useState(zoom);
+  useEffect(() => {
+    if (zoom === settledZoom) return;
+    const timer = setTimeout(() => setSettledZoom(zoom), zoomSettleMs);
+    return () => clearTimeout(timer);
+  }, [zoom, settledZoom]);
 
   // A fresh workspace opens at 100% zoom, where one slide overflows a laptop
   // screen. Fit the slides once the panel has laid out; a view the user has
@@ -163,35 +223,40 @@ export function PostaCanvas() {
     };
   }, [dispatch]);
 
-  const assets = mediaAssets as readonly PostaMediaAsset[];
   useEffect(() => {
     publishPresentationUrls(urls);
     closeClipsExcept(new Set(urls.values()));
     void syncUploadedFonts(assets);
   }, [urls, assets]);
-  // Redraw when uploaded fonts finish loading.
-  const fontCatalog = useFontCatalog();
-  const installedFonts = useInstalledFonts();
   useEffect(() => {
     void loadInstalledFontsIfPermitted();
   }, []);
 
-  const deck = useMemo(() => readDeck(values, assets), [values, assets]);
-  const slides = useMemo(() => resolveSlides(deck, assets), [deck, assets]);
-  const brand = useMemo(() => readBrand(values), [values]);
+  const slidesById = useRef(new Map<string, Slide>());
+  const slides = useMemo(() => {
+    const next = stableSlides(slidesById.current, resolveSlides(deck, assets));
+    slidesById.current = new Map(next.map((slide) => [slide.id, slide]));
+    return next;
+  }, [deck, assets]);
+  const brandKey = JSON.stringify(readBrand(values));
+  const brand = useMemo(() => JSON.parse(brandKey) as BrandSettings, [brandKey]);
+  // Fonts or logos finished loading: every slide redraws.
+  const fontCatalog = useFontCatalog();
+  const installedFonts = useInstalledFonts();
+  const resources = useMemo(() => ({ fontCatalog, installedFonts, resourceVersion }), [fontCatalog, installedFonts, resourceVersion]);
 
   // Installed fonts are registered only when a text box uses them.
   const installedFaces = useMemo(() => {
     const keys = new Set<string>();
     for (const slide of slides) {
-      for (const box of readSlideLayout(values[postaTargets.layout], slide.id).texts) {
+      for (const box of readSlideLayout(layoutValue, slide.id).texts) {
         if (box.fontSource === "installed" && box.family && box.text !== "") {
           keys.add(JSON.stringify([box.family, box.fontFace, box.fontWeight, box.fontStyle]));
         }
       }
     }
     return [...keys].sort().join("\n");
-  }, [slides, values]);
+  }, [slides, layoutValue]);
   useEffect(() => {
     if (!installedFaces) return;
     for (const key of installedFaces.split("\n")) {
@@ -206,11 +271,15 @@ export function PostaCanvas() {
       : null) ?? slides[0]?.id;
   const selection = readSelection(selectionValue);
   const selectedIds = selectedSlideIds(selection);
-  const selectSlide = (id: string, additive: boolean) => {
-    const ids = additive ? (selectedIds.includes(id) ? selectedIds.filter(item => item !== id) : [...selectedIds, id]) : [id];
+  const selectionSlideId = selection?.slideId ?? null;
+  // Reads the selection when called, so it stays the same function for the
+  // memoized slides.
+  const selectSlide = useCallback((id: string, additive: boolean) => {
+    const current = selectedSlideIds(readSelection(store.getState().values[postaTargets.selection]));
+    const ids = additive ? (current.includes(id) ? current.filter(item => item !== id) : [...current, id]) : [id];
     setEditingTextId(null);
     writeSelection(dispatch, ids.length ? { element: "slide", slideId: ids.includes(id) ? id : ids[0]!, slideIds: ids } : null);
-  };
+  }, [dispatch, store]);
   const logoAsset = findUploadedAsset(assets, postaTargets.logo);
   const logoUrl = logoAsset ? urls.get(logoAsset.id) : undefined;
   // Every brand logo file, by asset id, for the placed logos.
@@ -226,10 +295,12 @@ export function PostaCanvas() {
 
   if (frame.kind !== "ready") return null;
   const dpr = window.devicePixelRatio || 1;
-  const desiredScale = Number(values["canvas.renderScale"] ?? 2) * (zoom / 100) * dpr;
+  // One backing pixel per screen pixel. Resolution scale (canvas.renderScale)
+  // does not supersample the preview; image and video export render at their
+  // own resolution.
+  const desiredScale = (settledZoom / 100) * dpr;
   const budgetScale = Math.sqrt(backingPixelBudget / Math.max(1, slides.length * size.width * size.height));
   const backingScale = Math.max(0.1, Math.min(desiredScale, budgetScale));
-  void fontCatalog;
 
   return (
     <div className={styles.stage} onKeyDown={event => {
@@ -262,16 +333,18 @@ export function PostaCanvas() {
           format={deck.format}
           guides={values[postaTargets.guides] !== false}
           key={slide.id}
-          layoutValue={values[postaTargets.layout]}
+          layoutEntry={layoutEntry(layoutValue, slide.id)}
           left={slide.index * slideStride(size.width)}
           logoUrl={logoUrl}
           logoUrls={logoUrls}
           pipeline={pipeline}
+          resources={resources}
           selected={slide.id === selectedSlideId}
-          selectionValue={selectionValue}
+          selectionValue={slide.id === selectionSlideId ? selectionValue : null}
           size={size}
           slide={slide}
-          timeSeconds={currentTime}
+          // Only the selected slide plays; the others hold their first frame.
+          timeSeconds={slide.id === selectedSlideId ? currentTime : 0}
           url={slide.asset ? urls.get(slide.asset.id) : undefined}
           zoom={zoom}
           snapToGrid={values["canvas.workspaceBackground"] === "pixel-grid"}
@@ -279,6 +352,12 @@ export function PostaCanvas() {
       ))}
     </div>
   );
+}
+
+// One slide's entry in the layout map; withSlideLayout keeps the other
+// slides' entries, so an unchanged slide sees the same object.
+function layoutEntry(layoutValue: unknown, slideId: string): unknown {
+  return typeof layoutValue === "object" && layoutValue !== null ? (layoutValue as Record<string, unknown>)[slideId] : undefined;
 }
 
 type SlideViewProps = Readonly<{
@@ -292,11 +371,13 @@ type SlideViewProps = Readonly<{
   editingId: string | null;
   format: SlideFormat;
   guides: boolean;
-  layoutValue: unknown;
+  layoutEntry: unknown;
   left: number;
   logoUrl: string | undefined;
   logoUrls: ReadonlyMap<string, string>;
   pipeline: ReturnType<typeof useToolcraftPipeline>;
+  // Changes when fonts or logos finish loading.
+  resources: object;
   selected: boolean;
   selectionValue: unknown;
   size: Readonly<{ height: number; width: number }>;
@@ -307,11 +388,17 @@ type SlideViewProps = Readonly<{
   snapToGrid: boolean;
 }>;
 
-/** One slide on the canvas: its own canvas plus the editor overlay. */
-function SlideView(props: SlideViewProps) {
-  const { backingScale, brand, size, slide, url } = props;
+/**
+ * One slide on the canvas: its own canvas plus the editor overlay. Memoized:
+ * it re-renders only when its own props change (its layout entry, the
+ * selection on it, the playhead when it is the selected slide), and redraws
+ * only when something it draws changes.
+ */
+const SlideView = memo(function SlideView(props: SlideViewProps) {
+  const { backingScale, brand, dispatch, format, guides, layoutEntry, logoUrl, logoUrls, pipeline, resources, size, slide, url } = props;
   const store = useToolcraftStore();
-  const [, redraw] = useReducer((n: number) => n + 1, 0);
+  // Bumped when a decoded image, video frame, media frame or vector arrives.
+  const [mediaVersion, redraw] = useReducer((n: number) => n + 1, 0);
   const framedSources = useRef(new Map<string, DrawableSource>());
   const vectorSources = useRef(new Map<string, { url: string; source: DrawableSource }>());
   const onSource = useCallback((id: string, source: DrawableSource | null) => {
@@ -321,16 +408,12 @@ function SlideView(props: SlideViewProps) {
   }, []);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const mediaRef = useRef<{ height: number; width: number } | null>(null);
-  const layout = useMemo(() => readSlideLayout(props.layoutValue, slide.id), [props.layoutValue, slide.id]);
-  const selection = readSelectionOnSlide(props.selectionValue, slide.id, layout);
+  const layout = useMemo(() => readSlideLayout({ [slide.id]: layoutEntry }, slide.id), [layoutEntry, slide.id]);
+  const selection = useMemo(() => readSelectionOnSlide(props.selectionValue, slide.id, layout), [props.selectionValue, slide.id, layout]);
   const imageUrl = slide.kind === "image" ? url : undefined;
   const videoUrl = slide.kind === "video" ? url : undefined;
-  // Only the selected slide plays; the others hold their first frame.
-  const videoFrame = usePreviewVideoFrame(
-    videoUrl,
-    slide.settings.clipStart + (props.selected ? props.timeSeconds : 0),
-    redraw,
-  );
+  // Each decoded frame bumps mediaVersion; the playhead alone never redraws.
+  const videoFrame = usePreviewVideoFrame(videoUrl, `slide:${slide.id}`, slide.settings.clipStart + props.timeSeconds, redraw);
 
   useEffect(() => {
     if (imageUrl && !getLoadedImage(imageUrl)) loadImage(imageUrl).then(redraw, () => undefined);
@@ -379,10 +462,10 @@ function SlideView(props: SlideViewProps) {
         media = drawable && decoded && decoded.displayWidth > 0 ? drawable : null;
       }
       // The pre-v4 slide logo, until LogoMigrationHost converts it.
-      const logoImage = slide.settings.logo && props.logoUrl ? getLoadedImage(props.logoUrl) : null;
+      const logoImage = slide.settings.logo && logoUrl ? getLoadedImage(logoUrl) : null;
       const logos = new Map<string, DrawableSource>();
-      for (const [assetId, logoUrl] of props.logoUrls) {
-        const image = getLoadedImage(logoUrl);
+      for (const [assetId, url] of logoUrls) {
+        const image = getLoadedImage(url);
         const source = image ? imageDrawable(image) : null;
         if (source) logos.set(assetId, source);
       }
@@ -392,7 +475,7 @@ function SlideView(props: SlideViewProps) {
         { height: size.height, width: size.width, x: 0, y: 0 },
         {
           brand,
-          guides: props.guides ? props.format : null,
+          guides: guides ? format : null,
           hiddenTextId,
           framedMedia: (layout.mediaFrames ?? []).flatMap((item) => {
             const source = framedSources.current.get(item.id);
@@ -407,12 +490,24 @@ function SlideView(props: SlideViewProps) {
         },
       );
     };
-    if (props.pipeline) {
-      void props.pipeline.runPass(postaPipeline.getPass("preview"), undefined, draw).catch(() => undefined);
+    if (pipeline) {
+      void pipeline.runPass(postaPipeline.getPass("preview"), undefined, draw).catch(() => undefined);
     } else {
       draw();
     }
-  });
+  }, [backingHeight, backingWidth, brand, format, guides, hiddenTextId, imageUrl, layout, logoUrl, logoUrls, mediaVersion, pipeline, resources, size, slide, videoFrame, videoUrl]);
+
+  const slideId = slide.id;
+  const onSelectSlide = props.onSelectSlide;
+  const selectThisSlide = useCallback((additive: boolean) => onSelectSlide(slideId, additive), [onSelectSlide, slideId]);
+  const onDropLogo = useCallback(
+    (assetId: string, point: Readonly<{ x: number; y: number }>) => void placeLogo(dispatch, store.getState, assetId, slideId, point),
+    [dispatch, store, slideId],
+  );
+  // Read when a write happens, so the editor needn't re-render when another slide changes.
+  const getLayoutValue = useCallback(() => store.getState().values[postaTargets.layout], [store]);
+  // Set by the last draw, which runs after render; read when the photo is dragged.
+  const getMediaSize = useCallback(() => mediaRef.current, []);
 
   return (
     <div
@@ -424,7 +519,7 @@ function SlideView(props: SlideViewProps) {
       {(layout.mediaFrames ?? []).map((item) => {
         const asset = props.assets.find((asset) => asset.id === item.assetId);
         return <FrameSource key={`${item.id}:${item.assetId}`} item={item} url={props.urls.get(item.assetId)}
-          kind={asset ? getMediaKind(asset) : "image"} time={props.selected ? props.timeSeconds : 0} onSource={onSource} />;
+          kind={asset ? getMediaKind(asset) : "image"} time={props.timeSeconds} onSource={onSource} />;
       })}
       <button type="button" aria-label={`Select slide ${slide.index + 1}`} aria-pressed={props.wholeSelected}
         className={styles.slideLabel} onPointerDown={event => event.stopPropagation()}
@@ -443,16 +538,16 @@ function SlideView(props: SlideViewProps) {
       />
       <SlideEditor
         wholeSelected={props.wholeSelected}
-        onSelectSlide={(additive) => props.onSelectSlide(slide.id, additive)}
+        onSelectSlide={selectThisSlide}
         colors={brand.colors}
-        dispatch={props.dispatch}
+        dispatch={dispatch}
         editingId={props.editingId}
         frame={size}
+        getLayoutValue={getLayoutValue}
+        getMediaSize={getMediaSize}
         hasMedia={slide.asset !== null}
         layout={layout}
-        layoutValue={props.layoutValue}
-        onDropLogo={(assetId, point) => void placeLogo(props.dispatch, store.getState, assetId, slide.id, point)}
-        mediaSize={mediaRef.current}
+        onDropLogo={onDropLogo}
         selected={props.selected}
         selection={selection}
         slideId={slide.id}
@@ -461,7 +556,7 @@ function SlideView(props: SlideViewProps) {
       />
     </div>
   );
-}
+});
 
 /** Decode each media object independently, then feed the shared slide renderer. */
 function FrameSource({ item, url, kind, time, onSource }: {
@@ -469,7 +564,7 @@ function FrameSource({ item, url, kind, time, onSource }: {
   onSource: (id: string, source: DrawableSource | null) => void;
 }) {
   const [tick, redraw] = useReducer((n: number) => n + 1, 0);
-  const video = usePreviewVideoFrame(kind === "video" ? url : undefined, item.clipStart + time, redraw);
+  const video = usePreviewVideoFrame(kind === "video" ? url : undefined, `frame:${item.id}`, item.clipStart + time, redraw);
   useEffect(() => {
     if (kind !== "image" || !url) return;
     let active = true;

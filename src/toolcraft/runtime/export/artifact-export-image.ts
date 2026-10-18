@@ -4,20 +4,21 @@ export type ToolcraftArtifactDecodedImage = Readonly<{
 }>;
 
 export type ToolcraftArtifactImageDecoder = (
-  bytes: Uint8Array,
+  blob: Blob,
   mimeType: string,
   signal: AbortSignal,
 ) => Promise<ToolcraftArtifactDecodedImage>;
 
 /** Browser-default orientation/color decoding, matching the live image path. */
 export const decodeToolcraftArtifactImage: ToolcraftArtifactImageDecoder = (
-  bytes,
+  blob,
   mimeType,
   signal,
 ) => {
   signal.throwIfAborted();
   const image = new Image();
-  const url = URL.createObjectURL(new Blob([new Uint8Array(bytes).buffer], { type: mimeType }));
+  // Posta: resources are Blobs; point the URL at the stored file without copying it.
+  const url = URL.createObjectURL(blob.type === mimeType ? blob : blob.slice(0, blob.size, mimeType));
   return new Promise((resolve, reject) => {
     let disposed = false;
     const detach = () => {

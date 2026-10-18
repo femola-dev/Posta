@@ -62,12 +62,8 @@ const panelsHandlers = Object.freeze({
 const mediaHandlers = Object.freeze({
   "media.delete": reduceToolcraftMediaCommand,
   "media.commitCanonicalImportAllocation": reduceToolcraftMediaCommand,
-  "media.commitModelRepair": reduceToolcraftMediaCommand,
-  "media.hydrateDefaultModel": reduceToolcraftMediaCommand,
-  "media.hydrateModel": reduceToolcraftMediaCommand,
   "media.importBatch": reduceToolcraftMediaCommand,
   "media.reorder": reduceToolcraftMediaCommand,
-  "media.setModelRepairError": reduceToolcraftMediaCommand,
   "media.setBinaryResourceState": reduceToolcraftMediaCommand,
   "media.transform": reduceToolcraftMediaCommand,
 } satisfies ToolcraftCommandHandlers<

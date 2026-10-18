@@ -2,7 +2,7 @@
 // drawn. Export awaits these; it fails loudly instead of drawing a fallback
 // font or a blank frame.
 
-import { openClip } from "./clip-decoder";
+import { withExportClip } from "./clip-decoder";
 import { ensureFontsReady } from "./font-library";
 import { frameDrawable, getPresentationUrl, imageDrawable, loadImage } from "./media-resources";
 import type { DrawableSource } from "./render-slide";
@@ -71,11 +71,12 @@ export async function resolveSlideMedia(
   if (slide.kind === "image") {
     return imageDrawable(await loadImage(url));
   }
-  const clip = await openClip(url, "export");
-  await clip.seek(slide.settings.clipStart + timelineSeconds, signal);
-  const frame = clip.frame;
-  if (!frame) throw new Error(`Video "${asset.fileName}" has no frame at this time.`);
-  return frameDrawable(frame, clip.info.rotation);
+  return withExportClip(url, `slide:${slide.id}`, async (clip) => {
+    await clip.seek(slide.settings.clipStart + timelineSeconds, signal);
+    const frame = clip.frame;
+    if (!frame) throw new Error(`Video "${asset.fileName}" has no frame at this time.`);
+    return frameDrawable(frame, clip.info.rotation);
+  });
 }
 
 export async function resolveFramedMedia(
@@ -90,12 +91,13 @@ export async function resolveFramedMedia(
       if (!source) throw new Error(`Image "${asset.fileName}" could not be decoded.`);
       return { item, source };
     }
-    const clip = await openClip(url, "export");
-    await clip.seek(item.clipStart + time, signal);
-    if (!clip.frame) throw new Error(`Video "${asset.fileName}" has no frame at this time.`);
-    const source = frameDrawable(clip.frame, clip.info.rotation);
-    if (!source) throw new Error(`Video "${asset.fileName}" has an invalid frame.`);
-    return { item, source };
+    // Each frame has its own decoder, so one clip placed twice yields two
+    // frames that stay open until this export frame is drawn.
+    return withExportClip(url, `frame:${item.id}`, async (clip) => {
+      await clip.seek(item.clipStart + time, signal);
+      if (!clip.frame) throw new Error(`Video "${asset.fileName}" has no frame at this time.`);
+      return { item, source: frameDrawable(clip.frame, clip.info.rotation) };
+    });
   }));
 }
 

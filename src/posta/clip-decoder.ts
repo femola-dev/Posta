@@ -7,7 +7,18 @@
 // pixels. Sequential requests (playback, export) keep decoding forward from
 // the current frame instead of restarting at a keyframe.
 
-import { ALL_FORMATS, BlobSource, Input, VideoSampleSink, type InputVideoTrack, type VideoSample } from "mediabunny";
+import type { Input, InputVideoTrack, VideoSample, VideoSampleSink } from "mediabunny";
+
+type Mediabunny = typeof import("mediabunny");
+
+// Mediabunny loads on first use, so the editor starts without it (MP4 export
+// imports it the same way).
+let mediabunny: Promise<Mediabunny> | null = null;
+function loadMediabunny(): Promise<Mediabunny> {
+  mediabunny ??= import("mediabunny");
+  mediabunny.catch(() => { mediabunny = null; });
+  return mediabunny;
+}
 
 export type ClipRotation = 0 | 90 | 180 | 270;
 
@@ -67,6 +78,7 @@ function describeError(error: unknown): string {
 
 export class ClipDecoder {
   readonly info: ClipInfo;
+  readonly #mediabunny: Mediabunny;
   readonly #input: Input;
   readonly #track: InputVideoTrack;
   #sink: VideoSampleSink;
@@ -84,11 +96,12 @@ export class ClipDecoder {
   #queue: Promise<void> = Promise.resolve();
   #closed = false;
 
-  private constructor(input: Input, track: InputVideoTrack, acceleration: Acceleration, start: number, info: ClipInfo) {
+  private constructor(mediabunny: Mediabunny, input: Input, track: InputVideoTrack, acceleration: Acceleration, start: number, info: ClipInfo) {
+    this.#mediabunny = mediabunny;
     this.#input = input;
     this.#track = track;
     this.#acceleration = acceleration;
-    this.#sink = new VideoSampleSink(track, { hardwareAcceleration: acceleration });
+    this.#sink = new mediabunny.VideoSampleSink(track, { hardwareAcceleration: acceleration });
     this.#start = start;
     this.info = info;
   }
@@ -97,7 +110,13 @@ export class ClipDecoder {
     if (typeof VideoDecoder === "undefined") {
       throw new ClipDecodeError("This browser cannot decode video. Use Google Chrome.");
     }
-    const input = new Input({ formats: ALL_FORMATS, source: new BlobSource(file) });
+    let mb: Mediabunny;
+    try {
+      mb = await loadMediabunny();
+    } catch {
+      throw new ClipDecodeError("The video reader couldn't load. Check your connection and reload Posta.");
+    }
+    const input = new mb.Input({ formats: mb.ALL_FORMATS, source: new mb.BlobSource(file) });
     try {
       const track = await input.getPrimaryVideoTrack();
       if (!track) throw new ClipDecodeError("This file has no video in it.");
@@ -115,7 +134,7 @@ export class ClipDecoder {
         track.getRotation(),
         track.getCodecParameterString(),
       ]);
-      return new ClipDecoder(input, track, initialAcceleration(codecString), start, {
+      return new ClipDecoder(mb, input, track, initialAcceleration(codecString), start, {
         codec,
         durationSeconds: Math.max(0, end - start),
         height,
@@ -201,7 +220,7 @@ export class ClipDecoder {
       // software from here on.
       this.#acceleration = "prefer-software";
       await this.#stopIterator();
-      this.#sink = new VideoSampleSink(this.#track, { hardwareAcceleration: "prefer-software" });
+      this.#sink = new this.#mediabunny.VideoSampleSink(this.#track, { hardwareAcceleration: "prefer-software" });
       await this.#seekWith(timeSeconds, signal).catch(unsupported);
     }
   }
@@ -253,6 +272,11 @@ export class ClipDecoder {
   }
 }
 
+// Decoders by purpose, consumer and file. Every placement of a clip (the
+// slide's own video, each media frame, on every slide) has its own decoder:
+// a decoder owns one current frame and closes it on the next seek, so two
+// placements sharing one would fight over the position and could draw a
+// frame the other had already closed.
 const clipCache = new Map<string, Promise<ClipDecoder>>();
 // Why a file's clip couldn't open, by URL, so Selection can say so instead
 // of leaving a silent black frame.
@@ -262,10 +286,10 @@ export function readClipError(url: string | null | undefined): string | null {
   return url ? (clipErrors.get(url) ?? null) : null;
 }
 
-// One decoder per purpose and file, so export seeking never disturbs preview
-// playback position.
-export function openClip(url: string, purpose: "export" | "preview"): Promise<ClipDecoder> {
-  const key = `${purpose}|${url}`;
+const clipKey = (purpose: string, consumer: string, url: string) => `${purpose}\u0000${consumer}\u0000${url}`;
+const keyUrl = (key: string) => key.slice(key.lastIndexOf("\u0000") + 1);
+
+function openKey(key: string, url: string): Promise<ClipDecoder> {
   let clip = clipCache.get(key);
   if (!clip) {
     // A Blob, not its bytes: Mediabunny reads only the parts it needs.
@@ -275,7 +299,7 @@ export function openClip(url: string, purpose: "export" | "preview"): Promise<Cl
     clip.then(
       () => clipErrors.delete(url),
       (error: unknown) => {
-        clipCache.delete(key);
+        if (clipCache.get(key) === clip) clipCache.delete(key);
         clipErrors.set(url, error instanceof Error ? error.message : String(error));
       },
     );
@@ -284,13 +308,60 @@ export function openClip(url: string, purpose: "export" | "preview"): Promise<Cl
   return clip;
 }
 
+function closeKey(key: string): void {
+  const clip = clipCache.get(key);
+  if (!clip) return;
+  clipCache.delete(key);
+  void clip.then((decoder) => decoder.close(), () => undefined);
+}
+
+/** The preview decoder for one placement; release it when the placement goes. */
+export function openPreviewClip(url: string, consumer: string): Promise<ClipDecoder> {
+  return openKey(clipKey("preview", consumer, url), url);
+}
+
+export function releasePreviewClip(url: string, consumer: string): void {
+  closeKey(clipKey("preview", consumer, url));
+}
+
+// Export decoders stay open between frames (a video export seeks forward one
+// frame at a time) and close once no frame has used them for this long.
+const exportIdleMs = 2000;
+const exportTimers = new Map<string, ReturnType<typeof setTimeout>>();
+const exportUses = new Map<string, number>();
+
+/**
+ * Runs `use` with the export decoder for one placement. The decoder is
+ * released in `finally`; it closes when unused for a moment, so the frame
+ * `use` returns stays valid while that export frame is drawn.
+ */
+export async function withExportClip<Result>(url: string, consumer: string, use: (clip: ClipDecoder) => Promise<Result>): Promise<Result> {
+  const key = clipKey("export", consumer, url);
+  clearTimeout(exportTimers.get(key));
+  exportTimers.delete(key);
+  exportUses.set(key, (exportUses.get(key) ?? 0) + 1);
+  try {
+    return await use(await openKey(key, url));
+  } finally {
+    const uses = (exportUses.get(key) ?? 1) - 1;
+    if (uses > 0) exportUses.set(key, uses);
+    else {
+      exportUses.delete(key);
+      exportTimers.set(key, setTimeout(() => {
+        exportTimers.delete(key);
+        if (!exportUses.has(key)) closeKey(key);
+      }, exportIdleMs));
+    }
+  }
+}
+
+/** Closes every decoder whose file is no longer on a slide. */
 export function closeClipsExcept(activeUrls: ReadonlySet<string>): void {
-  for (const [key, clip] of clipCache) {
-    const url = key.slice(key.indexOf("|") + 1);
+  for (const key of [...clipCache.keys()]) {
+    const url = keyUrl(key);
     if (!activeUrls.has(url)) {
-      clipCache.delete(key);
       clipErrors.delete(url);
-      void clip.then((decoder) => decoder.close(), () => undefined);
+      if (!exportUses.has(key)) closeKey(key);
     }
   }
 }

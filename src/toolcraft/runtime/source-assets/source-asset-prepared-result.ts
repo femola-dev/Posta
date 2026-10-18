@@ -3,6 +3,7 @@ import type { ToolcraftBinaryAssetLease } from "./repository/binary-asset-reposi
 import type {
   ToolcraftPreparedSourceAsset,
   ToolcraftPreparedSourceAssetRecord,
+  ToolcraftSourceAssetKind,
   ToolcraftSourceAssetRegistrableHandler,
 } from "./source-asset-types";
 
@@ -33,7 +34,7 @@ export function validateToolcraftSourceAssetPlan(
 
 export function validateToolcraftPreparedSourceAssets(
   prepared: ToolcraftPreparedSourceAsset<PreparedAsset>,
-  expectedKind: PreparedAsset["assetKind"],
+  expectedKind: ToolcraftSourceAssetKind,
   expectedAssetCount: number,
   lease: ToolcraftBinaryAssetLease,
 ): void {
@@ -92,18 +93,6 @@ export function freezeToolcraftPreparedAssetDraft(
       policy: "prepared-source",
     });
   }
-  if (asset.assetKind === "file") {
-    const {
-      sourceTarget: _handlerSourceTarget,
-      ...assetWithoutSourceTarget
-    } = asset;
-    return Object.freeze({
-      ...assetWithoutSourceTarget,
-      position: Object.freeze({ ...asset.position }),
-      ...(sourceTarget ? { sourceTarget } : {}),
-    });
-  }
-
   const {
     sourceTarget: _handlerSourceTarget,
     ...assetWithoutSourceTarget
@@ -111,7 +100,6 @@ export function freezeToolcraftPreparedAssetDraft(
   return Object.freeze({
     ...assetWithoutSourceTarget,
     position: Object.freeze({ ...asset.position }),
-    size: Object.freeze({ ...asset.size }),
     ...(sourceTarget ? { sourceTarget } : {}),
   });
 }

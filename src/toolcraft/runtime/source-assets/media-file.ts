@@ -1,12 +1,14 @@
 import type { ToolcraftCanvasSize } from "../schema/types";
 
+// Posta: imports keep the File itself (a Blob); nothing is copied into memory
+// except while hashing it.
 export type ToolcraftImportedImageFile = {
-  bytes: Uint8Array;
+  blob: Blob;
   size: ToolcraftCanvasSize;
 };
 
 export type ToolcraftImportedFile = {
-  bytes: Uint8Array;
+  blob: Blob;
 };
 
 function createAbortError(): Error {
@@ -15,26 +17,14 @@ function createAbortError(): Error {
   return error;
 }
 
-export async function readToolcraftFileBytes(
-  file: File,
-  signal?: AbortSignal,
-): Promise<Uint8Array> {
+function throwIfAborted(signal?: AbortSignal): void {
   if (signal?.aborted) {
     throw createAbortError();
   }
-
-  const bytes = new Uint8Array(await file.arrayBuffer());
-
-  if (signal?.aborted) {
-    throw createAbortError();
-  }
-
-  return bytes;
 }
 
-function readImageBytesSize(
-  bytes: Uint8Array,
-  contentType: string,
+function readImageBlobSize(
+  blob: Blob,
   signal?: AbortSignal,
 ): Promise<ToolcraftCanvasSize | null> {
   if (signal?.aborted) {
@@ -48,10 +38,7 @@ function readImageBytesSize(
     return Promise.resolve(null);
   }
 
-  const blobBytes = new Uint8Array(bytes);
-  const objectUrl = URL.createObjectURL(
-    new Blob([blobBytes.buffer], { type: contentType }),
-  );
+  const objectUrl = URL.createObjectURL(blob);
 
   return new Promise((resolve, reject) => {
     const image = new Image();
@@ -127,7 +114,8 @@ export async function readImportedFile(
   file: File,
   signal?: AbortSignal,
 ): Promise<ToolcraftImportedFile | null> {
-  return { bytes: await readToolcraftFileBytes(file, signal) };
+  throwIfAborted(signal);
+  return { blob: file };
 }
 
 export async function readImportedImageFile(
@@ -135,12 +123,10 @@ export async function readImportedImageFile(
   fallbackSize: ToolcraftCanvasSize,
   signal?: AbortSignal,
 ): Promise<ToolcraftImportedImageFile | null> {
-  const bytes = await readToolcraftFileBytes(file, signal);
+  throwIfAborted(signal);
 
   return {
-    bytes,
-    size:
-      (await readImageBytesSize(bytes, file.type || "image/*", signal)) ??
-      fallbackSize,
+    blob: file,
+    size: (await readImageBlobSize(file, signal)) ?? fallbackSize,
   };
 }

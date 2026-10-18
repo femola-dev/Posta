@@ -7,7 +7,6 @@ import { validateContribution as timeline } from "../modules/built-ins/timeline/
 import { validateContribution as svg_export } from "../modules/built-ins/svg-export/declaration";
 import { validateContribution as image_export } from "../modules/built-ins/image-export/declaration";
 import { validateContribution as video_export } from "../modules/built-ins/video-export/declaration";
-import { validateContribution as model_3d } from "../modules/built-ins/model-3d/declaration";
 import type { ToolcraftProductModuleId } from "../modules/contract/capability";
 import type { ToolcraftProductModuleContribution } from "../modules/contract/contribution";
 import type { ToolcraftContributionValidator } from "../modules/contract/validate-module-contribution";
@@ -22,7 +21,6 @@ const validators = Object.freeze({
   "svg-export": svg_export,
   "image-export": image_export,
   "video-export": video_export,
-  "model-3d": model_3d,
 } satisfies Record<ToolcraftProductModuleId, ToolcraftContributionValidator>);
 
 export function validateBuiltInModuleContribution(contribution: ToolcraftProductModuleContribution): ToolcraftProductModuleContribution {

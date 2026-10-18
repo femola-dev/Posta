@@ -3,7 +3,6 @@ import { createToolcraftArtifactExportResources } from "../../../export/artifact
 import type { ToolcraftArtifactJobContext } from "../../../export/artifact-export-owner";
 import type { ToolcraftSourceAssetCoordinator } from "../../../source-assets/source-asset-coordinator";
 import type { ToolcraftState } from "../../../state/types";
-import type { ToolcraftModelRenderHost } from "../../model-rendering/model-render-binding";
 import type { createToolcraftPipelineExportLifetime } from "../../app-shell/toolcraft-pipeline-export-lifetime";
 import { renderToolcraftRuntimeSceneToCanvas } from "../../canvas/runtime-scene-export";
 import { runToolcraftExportAction, type ToolcraftExportActionRequest } from "./export-action-runner";
@@ -13,7 +12,6 @@ type ExportSessionRequest = ToolcraftArtifactJobContext & Pick<
 > & Readonly<{
   cancel: () => void;
   coordinator: ToolcraftSourceAssetCoordinator;
-  host: ToolcraftModelRenderHost | null;
   pipelineLifetime: ReturnType<typeof createToolcraftPipelineExportLifetime> | null;
   retainSourceOwner: () => () => void;
   state: ToolcraftState;
@@ -28,7 +26,6 @@ export async function runToolcraftExportSession(request: ExportSessionRequest): 
   try {
     releases.push(request.retainSourceOwner());
     if (request.pipelineLifetime) releases.push(request.pipelineLifetime.retain(request.cancel));
-    if (request.host) releases.push(request.host.retain());
     resources = createToolcraftArtifactExportResources({
       state,
       signal: request.signal,
@@ -40,7 +37,6 @@ export async function runToolcraftExportSession(request: ExportSessionRequest): 
       action: request.action,
       renderRuntimeScene: (canvas, frame, frameState) => renderToolcraftRuntimeSceneToCanvas({
         canvas,
-        host: request.host,
         outputFrame: frame,
         loadImage,
         signal: request.signal,

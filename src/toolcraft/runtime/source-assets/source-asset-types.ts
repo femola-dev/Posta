@@ -106,7 +106,7 @@ export type ToolcraftSourceAssetPrepareContext = {
   signal: AbortSignal;
   stageResource: (
     ref: string,
-    bytes: Uint8Array,
+    blob: Blob,
     options: ToolcraftBinaryAssetPutOptions,
   ) => Promise<void>;
 };

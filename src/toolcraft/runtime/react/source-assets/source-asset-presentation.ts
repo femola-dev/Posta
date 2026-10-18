@@ -1,5 +1,5 @@
 import type { ToolcraftControlSchema } from "../../schema/types";
-import type { ToolcraftMediaAsset, ToolcraftModelAsset } from "../../state/types";
+import type { ToolcraftMediaAsset } from "../../state/types";
 import type {
   ToolcraftSourceAssetKind,
   ToolcraftSourceAssetOperation,
@@ -32,35 +32,6 @@ const IMAGE_TRANSFORM_ACTIONS = [
   },
 ] as const;
 
-const MODEL_REPAIR_ACTION_VALUE = "model.fix";
-
-function createModelRepairActions(
-  assets: readonly ToolcraftMediaAsset[],
-  operation: ToolcraftSourceAssetOperation,
-) {
-  const repairableAsset = assets.find(
-    (asset) => asset.assetKind === "model" && asset.lifecycle === "repairable",
-  );
-  if (!repairableAsset) return [];
-
-  const repairing = operation.phase === "repairing";
-  return [
-    {
-      ariaLabel: "Repair model geometry",
-      icon: "wand-sparkles" as const,
-      label: "Fix model",
-      state: repairing
-        ? {
-            disabled: true,
-            loading: true,
-            loadingAriaLabel: "Fixing model",
-          }
-        : undefined,
-      value: MODEL_REPAIR_ACTION_VALUE,
-    },
-  ];
-}
-
 const OPERATION_LABELS: Record<Exclude<ToolcraftSourceAssetOperation["phase"], "idle">, string> = {
   analyzing: "Analyzing files",
   decoding: "Decoding files",
@@ -88,35 +59,6 @@ function createStatus(
     phase: operation.phase,
     ...(operation.progress === undefined ? {} : { progress: operation.progress }),
   };
-}
-
-function createModelPersistenceStatus(
-  assets: readonly ToolcraftMediaAsset[],
-): ToolcraftFileDropPresentationStatus | undefined {
-  return assets.some((asset) => asset.assetKind === "model" && asset.lifecycle === "restoring")
-    ? { label: "Restoring model", phase: "analyzing" }
-    : undefined;
-}
-
-function getModelPersistenceFeedback(assets: readonly ToolcraftMediaAsset[]) {
-  return assets.find(
-    (asset): asset is ToolcraftModelAsset =>
-      asset.assetKind === "model" && asset.lifecycle === "unavailable",
-  )?.lastRepairError;
-}
-
-function getModelDiagnosticFeedback(assets: readonly ToolcraftMediaAsset[]) {
-  const diagnostic = assets
-    .find((asset): asset is ToolcraftModelAsset => asset.assetKind === "model")
-    ?.analysis.diagnostics.find(({ severity }) => severity === "warning");
-
-  return diagnostic
-    ? {
-        category: "format" as const,
-        code: diagnostic.code,
-        message: diagnostic.explanation,
-      }
-    : undefined;
 }
 
 export function createToolcraftSourceAssetPresentation(
@@ -148,14 +90,9 @@ export function createToolcraftSourceAssetPresentation(
         : control.multiple === true && items.length > 1
           ? "image-grid"
           : "single-image";
-  const persistenceStatus = kind === "model" ? createModelPersistenceStatus(assets) : undefined;
-  const feedback =
-    operation.feedback ??
-    operation.presentationFeedback ??
-    (kind === "model"
-      ? (getModelPersistenceFeedback(assets) ?? getModelDiagnosticFeedback(assets))
-      : undefined);
-  const status = createStatus(operation) ?? persistenceStatus;
+  // Posta: model assets (and their repair status) were removed with the 3D runtime.
+  const feedback = operation.feedback ?? operation.presentationFeedback;
+  const status = createStatus(operation);
 
   return {
     accept: control.accept ?? (kind === "image" ? IMAGE_ACCEPT : ""),
@@ -176,9 +113,7 @@ export function createToolcraftSourceAssetPresentation(
     secondaryActions:
       kind === "image" && items.length > 0
         ? IMAGE_TRANSFORM_ACTIONS
-        : kind === "model"
-          ? createModelRepairActions(assets, operation)
-          : [],
+        : [],
     ...(status ? { status } : {}),
   };
 }

@@ -4,12 +4,16 @@
 
 import { ensureInstalledFace } from "../posta/installed-fonts";
 import { resolveLetterSpacing, resolveLineHeight, type TextBox } from "../posta/layout";
-import { textBoxFont, wrapText } from "../posta/render-slide";
+import { cachedWrapText, textBoxFont } from "../posta/render-slide";
 
 type Frame = Readonly<{ height: number; width: number }>;
 
+// One canvas for every measurement (typing measures on each keystroke).
+let measuring: CanvasRenderingContext2D | null | undefined;
+
 function measuringContext(box: TextBox): CanvasRenderingContext2D | null {
-  const ctx = document.createElement("canvas").getContext("2d");
+  measuring ??= document.createElement("canvas").getContext("2d");
+  const ctx = measuring;
   if (!ctx) return null;
   ctx.font = textBoxFont(box);
   ctx.letterSpacing = `${resolveLetterSpacing(box)}px`;
@@ -20,7 +24,7 @@ function measuringContext(box: TextBox): CanvasRenderingContext2D | null {
 export function fitTextHeight(box: TextBox): Pick<TextBox, "height" | "y"> {
   const ctx = measuringContext(box);
   if (!ctx) return { height: box.height, y: box.y };
-  const lines = wrapText((line) => ctx.measureText(line).width, box.text, box.width);
+  const lines = cachedWrapText(ctx.font, resolveLetterSpacing(box), box.width, box.text, (line) => ctx.measureText(line).width);
   const height = Math.max(16, Math.ceil(Math.max(1, lines.length) * resolveLineHeight(box)));
   return {
     height,
@@ -33,7 +37,7 @@ export function fitTextDimensions(box: TextBox, text: string, frame: Frame): Pic
   const ctx = measuringContext(box);
   if (!ctx) return { height: box.height, width: box.width, x: box.x, y: box.y };
   const maxWidth = Math.max(16, frame.width - box.x);
-  const lines = wrapText((line) => ctx.measureText(line).width, text, maxWidth);
+  const lines = cachedWrapText(ctx.font, resolveLetterSpacing(box), maxWidth, text, (line) => ctx.measureText(line).width);
   const width = Math.max(16, Math.min(maxWidth, Math.ceil(Math.max(0, ...lines.map((line) => ctx.measureText(line).width)) + 2)));
   const height = Math.max(16, Math.ceil(Math.max(1, lines.length) * resolveLineHeight(box)));
   return {

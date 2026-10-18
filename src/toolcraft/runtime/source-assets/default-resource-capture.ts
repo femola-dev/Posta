@@ -1,4 +1,4 @@
-import { bytesToHex, sha256 } from "../model-import/canonical/sha256";
+import { bytesToHex, sha256 } from "./sha256";
 import type { ToolcraftDefaultResource } from "../schema/workspace-defaults-types";
 import type { ToolcraftMediaAsset } from "../state/types";
 import type { ToolcraftBinaryAssetRepository } from "./repository/binary-asset-repository";
@@ -26,10 +26,11 @@ export async function captureToolcraftDefaultResources(
       seen.add(ref);
       const entry = await repository.get(ref);
       if (!entry) throw new Error(`Cannot save defaults: a file is unavailable (${ref}).`);
-      const digest = bytesToHex(sha256(entry.bytes));
-      uploads.push({ bytes: entry.bytes, resource: {
+      const bytes = new Uint8Array(await entry.blob.arrayBuffer());
+      const digest = bytesToHex(sha256(bytes));
+      uploads.push({ bytes, resource: {
         ref, path: getToolcraftDefaultResourcePath(ref, digest), sha256: digest,
-        byteLength: entry.bytes.byteLength, contentType: entry.contentType,
+        byteLength: bytes.byteLength, contentType: entry.contentType,
         dependencies: [...entry.dependencies], durable: entry.durable,
       } });
       pending.push(...entry.dependencies);

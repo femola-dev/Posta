@@ -2,7 +2,7 @@ import {
   isToolcraftImageFile,
   readImportedImageFile,
 } from "./media-file";
-import { createToolcraftMediaResourceRef } from "./media-resource-ref";
+import { computeToolcraftMediaResourceRef } from "./media-resource-ref";
 import {
   doesToolcraftControlAcceptBatch,
 } from "./file-source-asset-handler";
@@ -74,11 +74,12 @@ export const toolcraftImageSourceAssetHandler: ToolcraftSourceAssetHandler<
         }
 
         const mimeType = file.type || "image/*";
-        const resourceRef = createToolcraftMediaResourceRef(
+        const resourceRef = await computeToolcraftMediaResourceRef(
           "image",
-          imported.bytes,
+          imported.blob,
         );
-        await context.stageResource(resourceRef, imported.bytes, {
+        throwIfAborted(signal);
+        await context.stageResource(resourceRef, imported.blob, {
           contentType: mimeType,
           durable: true,
         });

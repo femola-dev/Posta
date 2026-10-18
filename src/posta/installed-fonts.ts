@@ -7,11 +7,14 @@
 // a different site, so they ask separately.
 //
 // Reading the list is slow on a Mac with thousands of fonts (about 12 s for
-// 3,500), so the last list is kept in localStorage: once permission is granted
-// the picker shows it at once while Chrome reads the current list behind it.
+// 3,500, over a minute in Brave), so the last list is kept in localStorage:
+// once permission is granted the picker shows it at once. It is read again
+// only when it is a day old (when the browser is idle), when the user asks
+// for it, or when a text box needs a face whose file isn't saved yet.
 
 import { useSyncExternalStore } from "react";
 
+import { notifyFontsChanged } from "./font-events";
 import { readFaceProperties, singleFace, weightFromName } from "./font-files";
 
 export type InstalledFace = Readonly<{
@@ -125,6 +128,11 @@ function setState(next: InstalledFontsState): void {
 // --- The saved list -----------------------------------------------------------
 
 const cacheKey = "posta:installed-fonts:v1";
+const cacheTimeKey = "posta:installed-fonts:v1:read-at";
+const maxCacheAgeMs = 24 * 60 * 60 * 1000;
+// The JSON last saved or read, so an unchanged list isn't written again
+// (it can be a few hundred kB).
+let savedJson: string | null = null;
 
 // [postscriptName, fullName, styleName, weight, width, italic, verified]
 type CachedFace = [string, string, string, number, number, 0 | 1, 0 | 1];
@@ -160,16 +168,35 @@ export function unpackFamilies(value: unknown): InstalledFamily[] | null {
 function readCache(): InstalledFamily[] | null {
   try {
     const raw = localStorage.getItem(cacheKey);
+    savedJson = raw;
     return raw ? unpackFamilies(JSON.parse(raw)) : null;
   } catch {
     return null;
   }
 }
 
-function writeCache(families: readonly InstalledFamily[] | null): void {
+function cacheIsStale(): boolean {
   try {
-    if (families && families.length > 0) localStorage.setItem(cacheKey, JSON.stringify(packFamilies(families)));
-    else localStorage.removeItem(cacheKey);
+    const readAt = Number(localStorage.getItem(cacheTimeKey));
+    return !readAt || Date.now() - readAt > maxCacheAgeMs;
+  } catch {
+    return true;
+  }
+}
+
+/** Saves the list; `read` marks a fresh read from the browser (its age restarts). */
+function writeCache(families: readonly InstalledFamily[] | null, read = false): void {
+  try {
+    if (families && families.length > 0) {
+      const json = JSON.stringify(packFamilies(families));
+      if (json !== savedJson) localStorage.setItem(cacheKey, json);
+      savedJson = json;
+      if (read) localStorage.setItem(cacheTimeKey, String(Date.now()));
+    } else {
+      localStorage.removeItem(cacheKey);
+      localStorage.removeItem(cacheTimeKey);
+      savedJson = null;
+    }
   } catch {
     // Storage full or blocked: the list is just read again next time.
   }
@@ -246,7 +273,7 @@ export async function loadInstalledFonts(): Promise<void> {
         return { ...entry, faces: entry.faces.map((face) => known.get(face.postscriptName) ?? face).sort(compareFaces) };
       });
       setState({ error: null, families: merged, status: "ready" });
-      writeCache(merged);
+      writeCache(merged, true);
       for (const family of inspected) void inspectInstalledFamily(family);
     } catch (error) {
       const denied = error instanceof DOMException && (error.name === "NotAllowedError" || error.name === "SecurityError");
@@ -265,9 +292,15 @@ export async function loadInstalledFonts(): Promise<void> {
   return reading;
 }
 
+function whenIdle(run: () => void): void {
+  if (typeof requestIdleCallback === "function") requestIdleCallback(run, { timeout: 10_000 });
+  else setTimeout(run, 2000);
+}
+
 /**
- * Lists the fonts straight away when this site already has permission: the
- * saved list at once, then the current one.
+ * Shows the saved list straight away when this site already has permission.
+ * The browser's list is read again only when the saved one is missing or a
+ * day old, and then only once the page is idle.
  */
 export async function loadInstalledFontsIfPermitted(): Promise<void> {
   if (state.status !== "idle") return;
@@ -281,7 +314,7 @@ export async function loadInstalledFontsIfPermitted(): Promise<void> {
     if (permission?.state !== "granted") return;
     const saved = readCache();
     if (saved && state.status === "idle") setState({ error: null, families: saved, status: "ready" });
-    await loadInstalledFonts();
+    if (!saved || cacheIsStale()) whenIdle(() => void loadInstalledFonts());
   } catch {
     // Browsers without the "local-fonts" permission name wait for a click.
   }
@@ -343,6 +376,11 @@ export function inspectInstalledFamily(family: string): Promise<void> {
     writeCache(state.families);
   })();
   inspections.set(family, pending);
+  // A failed read is tried again the next time the family is picked.
+  const current = pending;
+  current.catch(() => {
+    if (inspections.get(family) === current) inspections.delete(family);
+  });
   return pending;
 }
 
@@ -391,26 +429,51 @@ const quote = (name: string) => `local("${name.replace(/"/gu, '\\"')}")`;
 const bytesDb = "posta-installed-fonts";
 const bytesStore = "faces";
 
+// One connection for the page, opened on first use; reopened if the browser
+// closes it (another tab upgrading the database, storage being cleared).
+let bytesConnection: Promise<IDBDatabase | null> | null = null;
+
 function openBytesDb(): Promise<IDBDatabase | null> {
-  return new Promise((resolve) => {
+  bytesConnection ??= new Promise((resolve) => {
     try {
       const request = indexedDB.open(bytesDb, 1);
       request.onupgradeneeded = () => request.result.createObjectStore(bytesStore);
-      request.onsuccess = () => resolve(request.result);
-      request.onerror = () => resolve(null);
+      request.onsuccess = () => {
+        const db = request.result;
+        db.onversionchange = () => {
+          bytesConnection = null;
+          db.close();
+        };
+        db.onclose = () => {
+          bytesConnection = null;
+        };
+        resolve(db);
+      };
+      request.onerror = () => {
+        bytesConnection = null;
+        resolve(null);
+      };
     } catch {
+      bytesConnection = null;
       resolve(null);
     }
   });
+  return bytesConnection;
 }
 
 async function readSavedBytes(postscriptName: string): Promise<ArrayBuffer | null> {
   const db = await openBytesDb();
   if (!db) return null;
   return new Promise((resolve) => {
-    const request = db.transaction(bytesStore).objectStore(bytesStore).get(postscriptName);
-    request.onsuccess = () => resolve(request.result instanceof ArrayBuffer ? request.result : null);
-    request.onerror = () => resolve(null);
+    try {
+      const request = db.transaction(bytesStore).objectStore(bytesStore).get(postscriptName);
+      request.onsuccess = () => resolve(request.result instanceof ArrayBuffer ? request.result : null);
+      request.onerror = () => resolve(null);
+    } catch {
+      // The connection closed under us: open a new one next time.
+      bytesConnection = null;
+      resolve(null);
+    }
   });
 }
 
@@ -420,7 +483,8 @@ async function saveBytes(postscriptName: string, bytes: ArrayBuffer): Promise<vo
   try {
     db.transaction(bytesStore, "readwrite").objectStore(bytesStore).put(bytes, postscriptName);
   } catch {
-    // Storage full or blocked: the face is read from the list next time.
+    // Storage full, blocked or closed: the face is read from the list next time.
+    bytesConnection = null;
   }
 }
 
@@ -445,6 +509,7 @@ async function loadFace(cssName: string, sources: readonly (ArrayBuffer | string
   for (const source of sources) {
     try {
       document.fonts.add(await new FontFace(cssName, source, descriptors).load());
+      notifyFontsChanged();
       return true;
     } catch {
       // Try the next source.
@@ -471,8 +536,10 @@ export function ensureInstalledFace(request: InstalledFontRequest): Promise<bool
       const byName = (face ? [face.postscriptName, face.fullName] : [request.family]).map(quote).join(", ");
       const bytes = face ? await faceBytes(face.postscriptName) : null;
       if (await loadFace(cssName, bytes ? [bytes, byName] : [byName], descriptors)) return true;
-      // Not drawable yet (Brave or Safari before the list is read): wait for
-      // the list in progress and use the file from it.
+      // Not drawable yet (Brave or Safari before the list is read): read the
+      // list (permission is already granted when a saved list is showing) and
+      // use the file from it.
+      if (!reading && face && !bytes && fontData.size === 0 && state.status === "ready") void loadInstalledFonts();
       if (reading && face) {
         await reading;
         const listed = await faceBytes(face.postscriptName);
@@ -481,9 +548,15 @@ export function ensureInstalledFace(request: InstalledFontRequest): Promise<bool
       return false;
     })();
     // A failure may be fixed by granting permission later; allow a retry then.
-    void pending.then((ok) => {
-      if (!ok) registered.delete(key);
-    });
+    const current = pending;
+    void current.then(
+      (ok) => {
+        if (!ok && registered.get(key) === current) registered.delete(key);
+      },
+      () => {
+        if (registered.get(key) === current) registered.delete(key);
+      },
+    );
     registered.set(key, pending);
   }
   return pending;

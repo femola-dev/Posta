@@ -34,6 +34,24 @@ Releases before 2026-10-14 used patch numbers such as 1.2.1 for new features. Th
 4. Run `npm run version:archive` to freeze the build.
 5. Commit and push to `main`. GitHub keeps every frozen copy; Cloudflare deploys only the latest app (`npm run build:deploy` + `npx wrangler deploy`, see "Deploying" in `AGENTS.md`).
 
+## v4.9 — 2026-10-18
+
+From a full review of performance, UX and the codebase.
+
+- **Export all slides.** One click saves every slide in order as `posta-01.png`, `posta-02.mp4` … (video slides as MP4, the rest as images) in one zip, with progress and Cancel. Single-slide exports carry the slide number too.
+- **Your work is safer.** Download project / Open project (Posta menu) saves and restores slides, media, logos and uploaded fonts in one file. Posta asks the browser to keep its storage, says so when a save fails because storage is full, and a crash shows a screen with Download backup, Reload and Reset instead of a blank page.
+- **Brand colors are editable** in Insert > Brand; text in a brand color follows the change.
+- **Slides.** Each slide label has a menu (Duplicate, Insert before/after, Move, Delete) and labels drag to reorder. Lowering the slide count asks before deleting slides with content.
+- **Layers.** Arrange buttons and Cmd+] / Cmd+[ in Selection, a Layers list with hide and lock, and Alt-click to pick what's underneath.
+- **Editing.** Snapping to slide edges, centre, margins and other elements with guides (its own switch; Cmd drags freely), 1 px / 10 px nudges, copy, paste, Cmd+D, Escape, a selection box, and Cmd+A for the elements on a slide.
+- **Text effects.** Shadow, outline and highlight; spellcheck while typing on the canvas.
+- **Video.** A start–end range per clip, limited to the clip's length; the same clip can play in two places at once; conversion can be cancelled.
+- **Media.** Drag photos and videos in from Finder; uploads queue instead of being ignored; deleting media, a logo or a font asks first and undoes in one step.
+- **Clearer feedback.** Errors look different from hints, missing fonts are flagged on the slide, the version menu is "App version", and copy no longer assumes a Mac or Chrome. Built-in Bebas Neue, Playfair Display and Inter for browsers that can't list installed fonts.
+- **Accessibility.** Elements on a slide can be reached with Tab, the font list previews each font, and motion respects Reduce motion.
+- **Faster and lighter.** Only the slide that changed redraws, at screen resolution; the first load is about a third smaller; media is kept as files rather than copies; caches are bounded; installed fonts are re-listed only when stale.
+- **Under the hood.** Saved work carries a data version with tested upgrades (a deck you set to Carousel stays a Carousel). Frozen builds each get their own storage. The video converter's download is checked against known fingerprints. Security headers, ESLint, CI on GitHub, unit tests before every deploy, unused Toolcraft 3D code removed, and `npm run release`.
+
 ## v4.8 — 2026-10-16
 
 - **Every browser, not just Chrome.** Checked feature by feature in Chrome, Brave, Edge, Dia and Safari's engine (`npm run test:e2e:safari` runs the browser tests in WebKit).

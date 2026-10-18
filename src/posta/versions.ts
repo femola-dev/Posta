@@ -104,6 +104,11 @@ export const postaVersions: readonly PostaVersion[] = [
     summary: "Works the same in Chrome, Brave, Edge, Dia and Safari: installed fonts drawn from their files, unplayable videos converted on import, an eyedropper everywhere; Infinity canvas and Timeline back; Reel by default.",
     version: "4.8",
   },
+  {
+    date: "2026-10-18",
+    summary: "Export all slides, editable brand colors, slide and layer menus, snapping, copy and paste, text effects, clip ranges, project backup and a crash screen, and a faster, lighter editor.",
+    version: "4.9",
+  },
 ];
 
 export const latestPostaVersion = postaVersions[postaVersions.length - 1]!.version;

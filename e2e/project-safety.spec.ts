@@ -39,7 +39,7 @@ function readProject(download: Download, path: string): { files: Record<string, 
 }
 
 async function openPostaMenu(page: Page): Promise<void> {
-  await page.getByRole("button", { name: "Posta version" }).click();
+  await page.getByRole("button", { name: "App version" }).click();
 }
 
 async function downloadProjectFromMenu(page: Page): Promise<Download> {

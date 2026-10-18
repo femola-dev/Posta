@@ -3,8 +3,6 @@ import * as React from "react";
 
 export const spatialHandleLayer = Object.freeze({
   controlType: "orientationGizmo" as const,
-  Layer: React.lazy(async () => {
-    const module = await import("../../../../react/orientation-gizmo/orientation-gizmo-layer");
-    return { default: module.ToolcraftOrientationGizmoLayer };
-  }),
+  // Posta: the orientation gizmo went with the 3D runtime; nothing is drawn.
+  Layer: React.lazy(async () => ({ default: () => null })),
 });

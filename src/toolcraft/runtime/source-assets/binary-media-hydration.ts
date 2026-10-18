@@ -23,10 +23,6 @@ export function createToolcraftDefaultBinaryMediaHydrationJobs(
   schema: ResolvedToolcraftAppSchema,
 ): ToolcraftBinaryMediaHydrationJob[] {
   return schema.media.defaultAssets.flatMap((asset, index) => {
-    if (asset.assetKind === "model") {
-      return [];
-    }
-
     const kind = asset.assetKind === "file" ? "file" : "image";
 
     return [

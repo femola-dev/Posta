@@ -1,4 +1,4 @@
-import { bytesToHex, sha256 } from "../model-import/canonical/sha256";
+import { bytesToHex, sha256 } from "./sha256";
 import type { ToolcraftDefaultResource } from "../schema/workspace-defaults-types";
 import { createToolcraftBinaryAssetRepositoryEntry, type ToolcraftBinaryAssetRepository, type ToolcraftBinaryAssetRepositoryEntry } from "./repository/binary-asset-repository";
 
@@ -35,10 +35,11 @@ export function withToolcraftDefaultResources(
           if (bytes.byteLength !== resource.byteLength || bytesToHex(sha256(bytes)) !== resource.sha256) {
             throw new Error("Default asset failed its integrity check.");
           }
-          const entry = createToolcraftBinaryAssetRepositoryEntry(ref, bytes, resource);
+          const blob = new Blob([bytes], { type: resource.contentType });
+          const entry = createToolcraftBinaryAssetRepositoryEntry(ref, blob, resource);
           const lease = await repository.beginLease(`default-resource:${ref}`);
           try {
-            await lease.put(ref, bytes, resource);
+            await lease.put(ref, blob, resource);
             await lease.commit();
           } catch (error) { await lease.rollback(); throw error; }
           return entry;

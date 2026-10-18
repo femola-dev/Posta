@@ -48,7 +48,7 @@ function getBinaryPresentationAssets(
   mediaAssets: readonly ToolcraftMediaAsset[],
 ): BinaryPresentationAsset[] {
   return mediaAssets.flatMap((asset) =>
-    asset.assetKind === "model" || asset.lifecycle === "unavailable"
+    asset.lifecycle === "unavailable"
       ? []
       : [{
           id: asset.id,

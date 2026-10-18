@@ -32,17 +32,8 @@ import {
 } from "../app-shell/use-toolcraft";
 import { hasToolcraftProductSceneContent } from "../app-shell/product-scene-requirement";
 import { ToolcraftCanvasHandleLayers } from "../canvas-handles/canvas-handle-layer-registry";
-import {
-  getVisibleCanvasModelAssets,
-  ToolcraftModelCanvasLayers,
-} from "../model-rendering/model-canvas-layer";
-import { useToolcraftModelPresentationMode } from "../model-rendering/model-presentation-mode";
 import { createToolcraftSourceAssetPresentation } from "../source-assets/source-asset-presentation";
 import { FiniteCanvasBackgroundLayer } from "./finite-canvas-background-layer";
-
-const directCanvasModelOperationTargets = [
-  DIRECT_CANVAS_OPERATION_TARGET,
-] as const;
 
 export type CanvasShellProps = {
   children?: React.ReactNode;
@@ -85,14 +76,6 @@ export function CanvasShell({
   const dispatch = useToolcraftDispatch();
   const store = useToolcraftStore();
   const sourceAssetCoordinator = useToolcraftSourceAssetCoordinator();
-  const modelPresentation = useToolcraftModelPresentationMode();
-  const suppressedModelTargets = React.useMemo(
-    () =>
-      modelPresentation.mode === "custom"
-        ? modelPresentation.consumers.map(({ sourceTarget }) => sourceTarget)
-        : [],
-    [modelPresentation],
-  );
   const [dragOver, setDragOver] = React.useState(false);
   const [uploadPresentation, setUploadPresentation] =
     React.useState<ToolcraftCanvasUploadPresentationState>({
@@ -155,10 +138,6 @@ export function CanvasShell({
     getVisibleCanvasImageAssets,
     mediaAssetListsEqual,
   );
-  const visibleModelAssets = useToolcraftCommittedSelector(
-    getVisibleCanvasModelAssets,
-    mediaAssetListsEqual,
-  );
   const getDirectCanvasOperation = React.useCallback(
     () => sourceAssetCoordinator.getOperation(DIRECT_CANVAS_OPERATION_TARGET),
     [sourceAssetCoordinator],
@@ -205,7 +184,7 @@ export function CanvasShell({
     uploadEnabled,
   });
   const hasCanvasContent =
-    visibleMediaAssets.length > 0 || visibleModelAssets.length > 0;
+    visibleMediaAssets.length > 0;
   const hasCanvasSlot = hasToolcraftProductSceneContent(children);
   const renderEditableCanvas =
     canvasSchema.sizing.mode !== "intrinsic-media" ||
@@ -273,12 +252,6 @@ export function CanvasShell({
                 size={canvasFrame.size}
               />
             ) : null}
-            <ToolcraftModelCanvasLayers
-              dispatch={dispatch}
-              operationTargets={directCanvasModelOperationTargets}
-              operationSource={sourceAssetCoordinator}
-              suppressedTargets={suppressedModelTargets}
-            />
             {renderDefaultMedia
               ? visibleMediaAssets.map((mediaAsset) => (
                   <CanvasDefaultMediaLayer

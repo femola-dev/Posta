@@ -14,14 +14,13 @@ import { useToolcraftStore } from "@/toolcraft/runtime/react/app-shell/toolcraft
 import type { ToolcraftControlSchema } from "@/toolcraft/runtime/schema/types";
 import { Button } from "@/toolcraft/ui";
 
-import { convertClip } from "../posta/clip-convert";
 import { ClipDecoder, ClipUnsupportedError } from "../posta/clip-decoder";
 import { initialMediaFrame, type MediaItem } from "../posta/media-frame";
-import { getPresentationUrl } from "../posta/media-resources";
 import { readSlideLayout, withSlideLayout } from "../posta/layout";
 import { getMediaKind, postaTargets, readDeck, type MediaAsset, type MediaKind } from "../posta/slide-model";
 import { readEditorContext } from "./editor-context";
 import { writeDeck, writeSelection, writeSlideLayout } from "./layout-commands";
+import { MediaThumbnail } from "./media-thumbnails";
 import { markSelectionIntent } from "./selection-intent";
 import styles from "./PanelControls.module.css";
 import libraryStyles from "./MediaLibrary.module.css";
@@ -110,6 +109,8 @@ async function prepare(file: File): Promise<{ file: File; width: number; height:
       if (!(error instanceof ClipUnsupportedError)) throw named(error);
     }
     try {
+      // The converter (and ffmpeg's loader) loads only when a file needs it.
+      const { convertClip } = await import("../posta/clip-convert");
       const converted = await convertClip(file, ({ fraction, stage }) => setLibraryState({
         status: stage === "loading"
           ? `"${file.name}" uses a video format this browser can't play. Loading the converter (31 MB, first time only)…`
@@ -232,12 +233,11 @@ export function MediaLibraryHost() {
             return [...items.filter((item) => item.assetId === asset.id).map((item) => ({ slideId: entry.id, id: item.id, number: index + 1 })),
               ...(entry.media?.assetId === asset.id ? [{ slideId: entry.id, id: undefined, number: index + 1 }] : [])];
           });
-          const url = getPresentationUrl(asset.id);
           return <article key={asset.id} className={libraryStyles.item} data-media-library-item={asset.id}>
             <button className={libraryStyles.select} disabled={!placements.length} onClick={() => {
               const placed = placements[0]; if (placed) writeSelection(dispatch, { element: "media", slideId: placed.slideId, ...(placed.id ? { id: placed.id } : {}) });
             }}>
-              {url && (getMediaKind(asset) === "image" ? <img src={url} alt="" /> : <video src={url} muted preload="metadata" />)}
+              <MediaThumbnail asset={asset} />
               <span><span className={libraryStyles.name}>{asset.fileName}</span><small>{placements.length ? `Slide ${[...new Set(placements.map((p) => p.number))].join(", ")}` : "Not on a slide"}</small></span>
             </button>
             <div className={styles.row}>

@@ -31,7 +31,7 @@ export type ToolcraftSourceAssetCoordinator = {
   resolveResource?: (
     ref: string,
     options: Readonly<{ signal: AbortSignal; }>,
-  ) => Promise<Uint8Array | null>;
+  ) => Promise<Blob | null>;
   subscribe: (listener: () => void) => () => void;
 };
 

@@ -2,8 +2,6 @@ import type { ReadonlyToolcraftState } from "../../state/readonly-state";
 import type { ToolcraftExportFrame } from "../../export/export-frame";
 import type { ToolcraftRuntimeSceneVisibility } from "../../scene";
 import type { ToolcraftImageAsset } from "../../state/types";
-import type { ToolcraftModelRenderHost } from "../model-rendering/model-render-binding";
-import { renderToolcraftModelsInWorldContext } from "../model-rendering/model-export-world-context";
 import { getVisibleCanvasImageAssets } from "./canvas-default-media-layer";
 import { normalizeCanvasMediaRotation } from "./canvas-media-transform";
 
@@ -56,15 +54,12 @@ function drawImageAsset(
 
 export async function renderToolcraftRuntimeSceneToCanvas({
   canvas,
-  host,
   loadImage,
   signal,
   state,
   visibility,
-  outputFrame,
 }: Readonly<{
   canvas: HTMLCanvasElement;
-  host: ToolcraftModelRenderHost | null;
   loadImage: ToolcraftCanvasImageLoader;
   signal: AbortSignal;
   state: ReadonlyToolcraftState;
@@ -77,18 +72,8 @@ export async function renderToolcraftRuntimeSceneToCanvas({
     throw new Error("Toolcraft scene export requires a 2D target canvas.");
   }
 
-  const modelCount = host
-    ? await renderToolcraftModelsInWorldContext({
-        canvas,
-        context,
-        exportFrame: outputFrame,
-        host,
-        signal,
-        state,
-        suppressedTargets: visibility.suppressedModelTargets,
-      })
-    : 0;
-  signal.throwIfAborted();
+  // Posta: the 3D model runtime was removed; scenes hold images only.
+  const modelCount = 0;
   const images = visibility.renderDefaultImages
     ? getVisibleCanvasImageAssets(state)
     : [];

@@ -5,7 +5,7 @@
 // Everything here is editor chrome laid over the canvas; exports never
 // include it.
 
-import { type CSSProperties, type PointerEvent as ReactPointerEvent, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { type CSSProperties, memo, type PointerEvent as ReactPointerEvent, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 
 import type { ToolcraftCommand } from "@/toolcraft/runtime/state/types";
 
@@ -56,12 +56,13 @@ export type SlideEditorProps = Readonly<{
   dispatch: React.Dispatch<ToolcraftCommand>;
   editingId: string | null;
   frame: Frame;
+  // The whole layout map (every slide), read when writing this slide's layout.
+  getLayoutValue: () => unknown;
+  // Placed size of the photo/video in slide pixels, for dragging it.
+  getMediaSize: () => Readonly<{ height: number; width: number }> | null;
   // Whether this slide holds a photo or video (clicking it selects the media).
   hasMedia: boolean;
   layout: SlideLayout;
-  layoutValue: unknown;
-  // Placed size of the photo/video in slide pixels, for dragging it.
-  mediaSize: Readonly<{ height: number; width: number }> | null;
   // A logo file dragged from Insert > Brand was dropped at this point (slide pixels).
   onDropLogo: (assetId: string, point: Readonly<{ x: number; y: number }>) => void;
   // This slide is the selected one (what export saves and the panel edits).
@@ -113,18 +114,55 @@ const edgeNames: Readonly<Record<FrameEdge, string>> = {
   e: "right", n: "top", ne: "top-right", nw: "top-left", s: "bottom", se: "bottom-right", sw: "bottom-left", w: "left",
 };
 
-export function SlideEditor(props: SlideEditorProps) {
+// Whether Shift is held, shared by every slide editor: one set of window
+// listeners for the page (attached when the first editor mounts), instead of
+// four per slide, and a Shift press re-renders only the rulers.
+let shiftDown = false;
+const shiftListeners = new Set<() => void>();
+const setShiftDown = (next: boolean) => {
+  if (shiftDown === next) return;
+  shiftDown = next;
+  for (const listener of shiftListeners) listener();
+};
+const onShiftKeyDown = (event: KeyboardEvent) => { if (event.key === "Shift") setShiftDown(true); };
+const onShiftKeyUp = (event: KeyboardEvent) => { if (event.key === "Shift") setShiftDown(false); };
+const onShiftBlur = () => setShiftDown(false);
+
+let watchingShift = false;
+function watchShift(): void {
+  if (watchingShift) return;
+  watchingShift = true;
+  window.addEventListener("keydown", onShiftKeyDown);
+  window.addEventListener("keyup", onShiftKeyUp);
+  window.addEventListener("blur", onShiftBlur);
+}
+
+function subscribeShift(listener: () => void): () => void {
+  shiftListeners.add(listener);
+  return () => shiftListeners.delete(listener);
+}
+
+/** Spacing rulers while Shift is held; only this re-renders when Shift changes. */
+function ShiftSpacingRulers(props: Readonly<{ layout: SlideLayout; refs: readonly ElementRef[]; frame: Frame; zoom: number }>) {
+  const held = useSyncExternalStore(subscribeShift, () => shiftDown, () => false);
+  return held ? <SpacingRulers {...props} /> : null;
+}
+
+// Memoized so the playhead and edits on other slides don't re-render it.
+export const SlideEditor = memo(function SlideEditor(props: SlideEditorProps) {
   const { dispatch, editingId, frame, layout, selection, slideId } = props;
-  const [shiftHeld, setShiftHeld] = useState(false);
   const [menu, setMenu] = useState<{ref: ElementRef; x: number; y: number} | null>(null);
+  // The arrange menu closes on Escape, a click elsewhere or leaving the window;
+  // its listeners exist only while it is open.
+  useEffect(watchShift, []);
+  const menuOpen = menu !== null;
   useEffect(() => {
-    const down = (event: KeyboardEvent) => { if (event.key === "Shift") setShiftHeld(true); if (event.key === "Escape") setMenu(null); };
-    const up = (event: KeyboardEvent) => { if (event.key === "Shift") setShiftHeld(false); };
-    const blur = () => { setShiftHeld(false); setMenu(null); };
+    if (!menuOpen) return;
     const close = () => setMenu(null);
-    window.addEventListener("keydown", down); window.addEventListener("keyup", up); window.addEventListener("blur", blur); window.addEventListener("pointerdown", close);
-    return () => { window.removeEventListener("keydown", down); window.removeEventListener("keyup", up); window.removeEventListener("blur", blur); window.removeEventListener("pointerdown", close); };
-  }, []);
+    const key = (event: KeyboardEvent) => { if (event.key === "Escape") close(); };
+    window.addEventListener("keydown", key); window.addEventListener("blur", close); window.addEventListener("pointerdown", close);
+    return () => { window.removeEventListener("keydown", key); window.removeEventListener("blur", close); window.removeEventListener("pointerdown", close); };
+  }, [menuOpen]);
   const order = orderedElements(layout);
   const layerStyle = (box: MediaFrame, ref: ElementRef) => ({ ...boxStyle(box, frame), zIndex: order.findIndex(item => sameRef(item, ref)) + 1 });
   const rootRef = useRef<HTMLDivElement | null>(null);
@@ -139,6 +177,17 @@ export function SlideEditor(props: SlideEditorProps) {
     startX: number;
     startY: number;
   } | null>(null);
+  // Pointer moves are applied once per animation frame: the latest one wins.
+  const pendingMove = useRef<(() => void) | null>(null);
+  const moveFrame = useRef(0);
+  const flushMove = () => {
+    cancelAnimationFrame(moveFrame.current);
+    moveFrame.current = 0;
+    const move = pendingMove.current;
+    pendingMove.current = null;
+    move?.();
+  };
+  useEffect(() => () => cancelAnimationFrame(moveFrame.current), []);
   const snap = (value: number) => props.snapToGrid ? Math.round(value / pixelGridSize) * pixelGridSize : Math.round(value);
   const refs = selectionRefs(selection);
   const isSelected = (ref: ElementRef) => refs.some((item) => sameRef(item, ref));
@@ -153,7 +202,7 @@ export function SlideEditor(props: SlideEditorProps) {
 
   const write = (next: SlideLayout, label: string, historyGroup?: string) => {
     const current = latest.current;
-    writeSlideLayout(current.dispatch, current.layoutValue, current.slideId, next, { historyGroup, label });
+    writeSlideLayout(current.dispatch, current.getLayoutValue(), current.slideId, next, { historyGroup, label });
   };
 
   const startDrag = (event: ReactPointerEvent<HTMLElement>, drag: Drag) => {
@@ -179,6 +228,12 @@ export function SlideEditor(props: SlideEditorProps) {
     const dyScreen = event.clientY - state.startY;
     if (!state.moved && Math.hypot(dxScreen, dyScreen) < dragThreshold) return;
     state.moved = true;
+    const shiftKey = event.shiftKey;
+    pendingMove.current = () => applyMove(state, dxScreen, dyScreen, shiftKey);
+    if (!moveFrame.current) moveFrame.current = requestAnimationFrame(flushMove);
+  };
+
+  const applyMove = (state: NonNullable<typeof dragRef.current>, dxScreen: number, dyScreen: number, shiftKey: boolean) => {
     const dx = dxScreen * state.scale;
     const dy = dyScreen * state.scale;
     const current = latest.current;
@@ -202,12 +257,12 @@ export function SlideEditor(props: SlideEditorProps) {
     if (drag.kind === "frame-move" || drag.kind === "frame-resize") {
       const next = drag.kind === "frame-move"
         ? { ...drag.frame, x: snap(drag.frame.x + dx), y: snap(drag.frame.y + dy) }
-        : { ...drag.frame, width: Math.max(16, snap(drag.frame.width + dx)), height: Math.max(16, snap(drag.frame.height + dy)), ...(event.shiftKey ? proportionalSize(drag.frame, dx, dy) : {}) };
+        : { ...drag.frame, width: Math.max(16, snap(drag.frame.width + dx)), height: Math.max(16, snap(drag.frame.height + dy)), ...(shiftKey ? proportionalSize(drag.frame, dx, dy) : {}) };
       write({ ...current.layout, mediaFrames: current.layout.mediaFrames?.map((item) => item.id === next.id ? next : item) }, drag.kind === "frame-move" ? "Move media frame" : "Resize media frame", state.group);
       return;
     }
     if (drag.kind === "media") {
-      const media = current.mediaSize;
+      const media = current.getMediaSize();
       if (!media) return;
       // x = slack * (1 + p), so a drag of dx changes p by dx / slack.
       const slackX = (frame.width - media.width) / 2;
@@ -247,6 +302,8 @@ export function SlideEditor(props: SlideEditorProps) {
   const onPointerUp = (event: ReactPointerEvent<HTMLElement>) => {
     const state = dragRef.current;
     if (!state || state.pointerId !== event.pointerId) return;
+    // The last move lands before the gesture ends.
+    flushMove();
     dragRef.current = null;
     if (event.currentTarget.hasPointerCapture(event.pointerId)) {
       event.currentTarget.releasePointerCapture(event.pointerId);
@@ -504,7 +561,7 @@ export function SlideEditor(props: SlideEditorProps) {
             onPointerDown={(event) => startDrag(event, { kind: "logo-resize", logo })} /> : null}
         </div>;
       })}
-      {shiftHeld && refs.length > 0 && !editingId ? <SpacingRulers layout={layout} refs={refs} frame={frame} zoom={props.zoom} /> : null}
+      {refs.length > 0 && !editingId ? <ShiftSpacingRulers layout={layout} refs={refs} frame={frame} zoom={props.zoom} /> : null}
       {menu ? <div className={styles.contextMenu} role="menu" aria-label="Arrange element"
         style={{left: menu.x, top: menu.y}} onPointerDown={event => event.stopPropagation()}>
         {([-1, 1] as const).map(direction => <button type="button" role="menuitem" key={direction}
@@ -516,7 +573,7 @@ export function SlideEditor(props: SlideEditorProps) {
       {multiBounds ? <div aria-hidden className={styles.groupBox} data-posta-group="" style={boxStyle(multiBounds, frame)} /> : null}
     </div>
   );
-}
+});
 
 function SpacingRulers({layout, refs, frame, zoom}: {layout: SlideLayout; refs: readonly ElementRef[]; frame: Frame; zoom: number}) {
   const box = boundsOf(layout, refs);

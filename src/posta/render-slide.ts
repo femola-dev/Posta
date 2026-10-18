@@ -17,6 +17,8 @@ import {
   type VectorElement,
 } from "./layout";
 import type { BrandSettings, Slide, SlideFormat } from "./slide-model";
+import { onFontsChanged } from "./font-events";
+import { vectorRecolors } from "./vector-image";
 
 export type SceneRect = Readonly<{
   height: number;
@@ -35,7 +37,65 @@ export type DrawableSource = Readonly<{
   width: number;
 }>;
 
-const tintedSourceCache = new WeakMap<object, Map<string, CanvasImageSource>>();
+type Surface = HTMLCanvasElement | OffscreenCanvas;
+
+function createSurface(width: number, height: number): Surface {
+  return typeof OffscreenCanvas !== "undefined" ? new OffscreenCanvas(width, height) : Object.assign(document.createElement("canvas"), { width, height });
+}
+
+// Device pixels per slide pixel under the context's current transform, so a
+// tinted copy is as sharp as drawing the source directly would be.
+function deviceScale(ctx: CanvasRenderingContext2D): number {
+  const m = ctx.getTransform();
+  return Math.max(Math.hypot(m.a, m.b), Math.hypot(m.c, m.d), 1e-3);
+}
+
+// One tinted copy per image (keyed by colour and device size, so a resize
+// re-tints instead of stretching an old, smaller copy). Video frames change
+// every frame, so they are tinted on one shared scratch canvas instead.
+const tintedSourceCache = new WeakMap<object, { key: string; surface: Surface }>();
+let videoTintSurface: Surface | null = null;
+
+function isVideoFrame(source: CanvasImageSource): boolean {
+  return typeof VideoFrame !== "undefined" && source instanceof VideoFrame;
+}
+
+/**
+ * The source drawn at width×height device pixels with a colour laid over it:
+ * "tint" (half-strength overlay, media and logos) or "recolor" (every opaque
+ * pixel becomes the colour, single-colour icons).
+ */
+function colored(media: DrawableSource, color: string, mode: "recolor" | "tint", width: number, height: number): CanvasImageSource | null {
+  const w = Math.max(1, Math.ceil(width));
+  const h = Math.max(1, Math.ceil(height));
+  const key = `${mode}|${color}|${w}x${h}`;
+  const video = isVideoFrame(media.source);
+  if (!video) {
+    const cached = tintedSourceCache.get(media.source as object);
+    if (cached?.key === key) return cached.surface;
+  }
+  let surface: Surface;
+  if (video) {
+    videoTintSurface ??= createSurface(w, h);
+    surface = videoTintSurface;
+    if (surface.width !== w) surface.width = w;
+    if (surface.height !== h) surface.height = h;
+  } else {
+    surface = createSurface(w, h);
+  }
+  const surfaceContext = surface.getContext("2d") as CanvasRenderingContext2D | null;
+  if (!surfaceContext) return null;
+  surfaceContext.globalCompositeOperation = "copy";
+  drawSource(surfaceContext, media, 0, 0, w, h);
+  surfaceContext.globalCompositeOperation = mode === "tint" ? "source-atop" : "source-in";
+  surfaceContext.globalAlpha = mode === "tint" ? 0.5 : 1;
+  surfaceContext.fillStyle = color;
+  surfaceContext.fillRect(0, 0, w, h);
+  surfaceContext.globalAlpha = 1;
+  surfaceContext.globalCompositeOperation = "source-over";
+  if (!video) tintedSourceCache.set(media.source as object, { key, surface });
+  return surface;
+}
 
 function drawSource(
   ctx: CanvasRenderingContext2D,
@@ -47,24 +107,9 @@ function drawSource(
   tint?: string,
 ): void {
   if (tint) {
-    let cache = tintedSourceCache.get(media.source as object);
-    if (!cache) { cache = new Map(); tintedSourceCache.set(media.source as object, cache); }
-    let tinted = cache.get(tint);
-    if (!tinted) {
-      const w = Math.max(1, Math.ceil(width)); const h = Math.max(1, Math.ceil(height));
-      const surface = typeof OffscreenCanvas !== "undefined" ? new OffscreenCanvas(w, h) : Object.assign(document.createElement("canvas"), { width: w, height: h });
-      const surfaceContext = surface.getContext("2d") as CanvasRenderingContext2D | null;
-      if (!surfaceContext) return;
-      drawSource(surfaceContext, media, 0, 0, w, h);
-      surfaceContext.globalCompositeOperation = "source-atop";
-      surfaceContext.globalAlpha = 0.5;
-      surfaceContext.fillStyle = tint;
-      surfaceContext.fillRect(0, 0, w, h);
-      surfaceContext.globalAlpha = 1;
-      tinted = surface as CanvasImageSource;
-      cache.set(tint, tinted);
-    }
-    ctx.drawImage(tinted, x, y, width, height);
+    const scale = deviceScale(ctx);
+    const tinted = colored(media, tint, "tint", width * scale, height * scale);
+    if (tinted) ctx.drawImage(tinted, x, y, width, height);
     return;
   }
   const rotation = media.rotation ?? 0;
@@ -206,11 +251,41 @@ export type TextBoxLayout = Readonly<{
   x: number;
 }>;
 
+// Wrapped lines by font, spacing, width and text: measuring is the expensive
+// part of drawing text, and a drag or a playback frame redraws the same boxes.
+// Cleared whenever a font finishes loading (measurements change with it).
+const wrappedLines = new Map<string, readonly string[]>();
+const maxWrappedLines = 512;
+let watchingFonts = false;
+
+export function invalidateTextLayout(): void {
+  wrappedLines.clear();
+}
+
+/** The cached wrap of `text` in `font` at `width`; `measure` runs on a miss. */
+export function cachedWrapText(font: string, letterSpacing: number, width: number, text: string, measure: (value: string) => number): readonly string[] {
+  if (!watchingFonts && typeof document !== "undefined" && document.fonts) {
+    watchingFonts = true;
+    document.fonts.addEventListener("loadingdone", invalidateTextLayout);
+    onFontsChanged(invalidateTextLayout);
+  }
+  const key = `${font}\u0000${letterSpacing}\u0000${width}\u0000${text}`;
+  let lines = wrappedLines.get(key);
+  if (!lines) {
+    lines = wrapText(measure, text, width);
+    if (wrappedLines.size >= maxWrappedLines) wrappedLines.delete(wrappedLines.keys().next().value!);
+    wrappedLines.set(key, lines);
+  }
+  return lines;
+}
+
 /** Wraps a box's text inside its width and places the block by its alignment. */
 export function layoutTextBox(ctx: CanvasRenderingContext2D, box: TextBox): TextBoxLayout {
-  ctx.font = textBoxFont(box);
-  ctx.letterSpacing = `${resolveLetterSpacing(box)}px`;
-  const lines = wrapText((value) => ctx.measureText(value).width, box.text, box.width);
+  const font = textBoxFont(box);
+  const letterSpacing = resolveLetterSpacing(box);
+  ctx.font = font;
+  ctx.letterSpacing = `${letterSpacing}px`;
+  const lines = cachedWrapText(font, letterSpacing, box.width, box.text, (value) => ctx.measureText(value).width);
   const lineAdvance = resolveLineHeight(box);
   const blockHeight = lines.length * lineAdvance;
   const top =
@@ -250,7 +325,11 @@ function drawVector(ctx: CanvasRenderingContext2D, vector: VectorElement, source
   ctx.lineWidth = Math.max(2, vector.width * 0.035);
   const { x, y, width, height } = vector;
   if (vector.kind !== "shape") {
-    if (source) ctx.drawImage(source.source, x, y, width, height);
+    // A single-colour icon is decoded once in black and recoloured here, so
+    // changing its colour needs no new SVG decode (vector-image.ts).
+    const scale = deviceScale(ctx);
+    const image = source && vectorRecolors(vector) ? colored(source, vector.color, "recolor", width * scale, height * scale) : source?.source;
+    if (image) ctx.drawImage(image, x, y, width, height);
     ctx.restore();
     return;
   }

@@ -8,15 +8,12 @@ import {
 import type { ToolcraftBinaryAssetRepository } from "./repository/binary-asset-repository";
 import type { ToolcraftSourceAssetCleanupManager } from "./source-asset-cleanup-manager";
 
-type ToolcraftBinaryMediaAsset = Exclude<
-  ToolcraftMediaAsset,
-  { assetKind: "model" }
->;
+type ToolcraftBinaryMediaAsset = ToolcraftMediaAsset;
 
 function isRestoringBinaryMedia(
   asset: ToolcraftMediaAsset,
 ): asset is ToolcraftBinaryMediaAsset & { lifecycle: "restoring" } {
-  return asset.assetKind !== "model" && asset.lifecycle === "restoring";
+  return asset.lifecycle === "restoring";
 }
 
 export function createToolcraftSourceAssetBinaryMediaHydrator({
@@ -103,7 +100,7 @@ export function createToolcraftSourceAssetBinaryMediaHydrator({
     );
 
     try {
-      await lease.put(resourceRef, bytes, {
+      await lease.put(resourceRef, new Blob([new Uint8Array(bytes)], { type: job.mimeType }), {
         contentType: job.mimeType,
         durable: true,
       });

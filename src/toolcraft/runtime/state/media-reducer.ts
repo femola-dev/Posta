@@ -1,10 +1,4 @@
 import { commitToolcraftStatePatch } from "./history-patches";
-import {
-  cloneToolcraftModelAnalysisSummary,
-  cloneToolcraftModelAssetRecord,
-  cloneToolcraftSourceAssetFeedback,
-} from "../model-import/model-asset-metadata";
-import { isToolcraftDefaultModelPlaceholder } from "../model-import/default-model-source-assets";
 import { createToolcraftMediaImportAllocation } from "./media-import-allocation";
 import { cloneToolcraftMediaAssets } from "./media-defaults";
 import { normalizeToolcraftMediaImportIngress } from "./media-import-ingress";
@@ -22,14 +16,10 @@ type ToolcraftMediaCommand = Extract<
   {
     type:
       | "media.delete"
-      | "media.commitModelRepair"
       | "media.commitCanonicalImportAllocation"
-      | "media.hydrateDefaultModel"
-      | "media.hydrateModel"
       | "media.importBatch"
       | "media.reorder"
       | "media.setBinaryResourceState"
-      | "media.setModelRepairError"
       | "media.transform";
   }
 >;
@@ -215,163 +205,12 @@ export function reduceToolcraftMediaCommand(
   command: ToolcraftMediaCommand,
 ): ToolcraftState {
   switch (command.type) {
-    case "media.commitModelRepair": {
-      const targetModel = state.mediaAssets.find(
-        (asset) => asset.id === command.assetId && asset.assetKind === "model",
-      );
-
-      if (!targetModel || targetModel.assetKind !== "model") {
-        return state;
-      }
-
-      if (
-        targetModel.lifecycle !== "repairable" ||
-        targetModel.activeDocumentRef !== command.expectedActiveDocumentRef ||
-        targetModel.sourceBundleDigest !== command.expectedSourceBundleDigest ||
-        targetModel.topologyProfile !== command.expectedTopologyProfile ||
-        targetModel.analysis.repairPlanRef !== command.expectedRepairPlanRef ||
-        command.analysis.outcome !== "clean" ||
-        command.analysis.repairPlanRef !== undefined ||
-        command.activeDocumentRef !== command.repairedDocumentRef
-      ) {
-        return state;
-      }
-
-      const mediaAssets = state.mediaAssets.map((asset) => {
-        if (asset.id !== targetModel.id || asset.assetKind !== "model") {
-          return asset;
-        }
-
-        const {
-          lastRepairError: _lastRepairError,
-          ...modelWithoutRepairError
-        } = asset;
-
-        return {
-          ...modelWithoutRepairError,
-          activeDocumentRef: command.activeDocumentRef,
-          analysis: cloneToolcraftModelAnalysisSummary(command.analysis),
-          appliedRepairRecipeId: command.appliedRepairRecipeId,
-          lifecycle: "fixed" as const,
-          repairedDocumentRef: command.repairedDocumentRef,
-        };
-      });
-
-      return commitToolcraftStatePatch(state, {
-        after: { mediaAssets },
-        before: { mediaAssets: state.mediaAssets },
-        label: "Fix model",
-      });
-    }
-
-    case "media.hydrateModel": {
-      const targetModel = state.mediaAssets.find(
-        (asset) => asset.id === command.asset.id && asset.assetKind === "model",
-      );
-
-      if (
-        !targetModel ||
-        targetModel.assetKind !== "model" ||
-        targetModel.lifecycle !== "restoring" ||
-        targetModel.sourceBundleDigest !== command.expectedSourceBundleDigest ||
-        targetModel.topologyProfile !== command.expectedTopologyProfile ||
-        command.asset.sourceBundleDigest !==
-          command.expectedSourceBundleDigest ||
-        command.asset.topologyProfile !== command.expectedTopologyProfile ||
-        command.asset.lifecycle === "restoring"
-      ) {
-        return state;
-      }
-
-      const hydratedRecord = cloneToolcraftModelAssetRecord(command.asset);
-
-      const {
-        appliedRepairRecipeId: _appliedRepairRecipeId,
-        lastRepairError: _lastRepairError,
-        repairedDocumentRef: _repairedDocumentRef,
-        ...targetWithoutHydrationResult
-      } = targetModel;
-
-      return {
-        ...state,
-        mediaAssets: state.mediaAssets.map((asset) =>
-          asset.id === targetModel.id
-            ? {
-                ...targetWithoutHydrationResult,
-                activeDocumentRef: hydratedRecord.activeDocumentRef,
-                analysis: hydratedRecord.analysis,
-                lifecycle: hydratedRecord.lifecycle,
-                originalAnalysis: hydratedRecord.originalAnalysis,
-                originalDocumentRef: hydratedRecord.originalDocumentRef,
-                ...(hydratedRecord.appliedRepairRecipeId !== undefined
-                  ? {
-                      appliedRepairRecipeId:
-                        hydratedRecord.appliedRepairRecipeId,
-                    }
-                  : {}),
-                ...(hydratedRecord.lastRepairError !== undefined
-                  ? { lastRepairError: hydratedRecord.lastRepairError }
-                  : {}),
-                ...(hydratedRecord.repairedDocumentRef !== undefined
-                  ? { repairedDocumentRef: hydratedRecord.repairedDocumentRef }
-                  : {}),
-              }
-            : asset,
-        ),
-      };
-    }
-
-    case "media.hydrateDefaultModel": {
-      const targetModel = state.mediaAssets.find(
-        (asset) => asset.id === command.asset.id && asset.assetKind === "model",
-      );
-      if (
-        !targetModel ||
-        targetModel.assetKind !== "model" ||
-        !isToolcraftDefaultModelPlaceholder(targetModel) ||
-        targetModel.sourceBundleRef !== command.expectedPlaceholderRef ||
-        command.asset.lifecycle === "restoring" ||
-        command.asset.id !== targetModel.id ||
-        command.asset.layerId !== targetModel.layerId ||
-        command.asset.sourceTarget !== targetModel.sourceTarget
-      ) {
-        return state;
-      }
-
-      const hydrated = cloneToolcraftModelAssetRecord(command.asset);
-      return {
-        ...state,
-        mediaAssets: state.mediaAssets.map((asset) =>
-          asset.id === targetModel.id
-            ? {
-                ...hydrated,
-                assetKind: "model" as const,
-                fileName: command.asset.fileName,
-                ...(command.asset.sourcePaths ? { sourcePaths: [...command.asset.sourcePaths] } : {}),
-                id: targetModel.id,
-                layerId: targetModel.layerId,
-                mimeType: command.asset.mimeType,
-                position: { ...targetModel.position },
-                size: { ...targetModel.size },
-                ...(targetModel.sourceTarget
-                  ? { sourceTarget: targetModel.sourceTarget }
-                  : {}),
-              }
-            : asset,
-        ),
-      };
-    }
-
     case "media.setBinaryResourceState": {
       const target = state.mediaAssets.find(
-        (asset) => asset.id === command.assetId && asset.assetKind !== "model",
+        (asset) => asset.id === command.assetId,
       );
 
-      if (
-        !target ||
-        target.assetKind === "model" ||
-        target.resourceRef !== command.expectedResourceRef
-      ) {
+      if (!target || target.resourceRef !== command.expectedResourceRef) {
         return state;
       }
 
@@ -379,7 +218,7 @@ export function reduceToolcraftMediaCommand(
         return {
           ...state,
           mediaAssets: state.mediaAssets.map((asset) =>
-            asset.id === target.id && asset.assetKind !== "model"
+            asset.id === target.id
               ? { ...asset, lifecycle: "ready" as const }
               : asset,
           ),
@@ -395,7 +234,7 @@ export function reduceToolcraftMediaCommand(
       return {
         ...state,
         mediaAssets: state.mediaAssets.map((asset) => {
-          if (asset.id !== target.id || asset.assetKind === "model") {
+          if (asset.id !== target.id) {
             return asset;
           }
 
@@ -413,46 +252,6 @@ export function reduceToolcraftMediaCommand(
 
     case "media.commitCanonicalImportAllocation":
       return commitCanonicalMediaImportAllocation(state, command.allocation);
-
-    case "media.setModelRepairError": {
-      const targetModel = state.mediaAssets.find(
-        (asset) => asset.id === command.assetId && asset.assetKind === "model",
-      );
-
-      if (
-        !targetModel ||
-        targetModel.assetKind !== "model" ||
-        targetModel.lifecycle !== "repairable" ||
-        targetModel.activeDocumentRef !== command.expectedActiveDocumentRef ||
-        targetModel.sourceBundleDigest !== command.expectedSourceBundleDigest
-      ) {
-        return state;
-      }
-
-      return {
-        ...state,
-        mediaAssets: state.mediaAssets.map((asset) => {
-          if (asset.id !== targetModel.id || asset.assetKind !== "model") {
-            return asset;
-          }
-
-          if (command.feedback) {
-            return {
-              ...asset,
-              lastRepairError: cloneToolcraftSourceAssetFeedback(
-                command.feedback,
-              ),
-            };
-          }
-
-          const {
-            lastRepairError: _lastRepairError,
-            ...modelWithoutRepairError
-          } = asset;
-          return modelWithoutRepairError;
-        }),
-      };
-    }
 
     case "media.delete": {
       if (!state.mediaAssets.some((asset) => asset.id === command.mediaId)) {

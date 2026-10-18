@@ -208,7 +208,9 @@ export function createToolcraftPersistenceController({
 
       clearScheduledFlush();
       pending = true;
-      publishStatus({ status: "pending" });
+      // Posta: a drag schedules a save per frame; re-publishing an unchanged
+      // "pending" status re-rendered every status subscriber each time.
+      if (status.status !== "pending") publishStatus({ status: "pending" });
       timer = setTimeout(() => {
         timer = undefined;
         flush();

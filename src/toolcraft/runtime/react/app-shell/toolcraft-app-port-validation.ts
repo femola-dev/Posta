@@ -1,6 +1,6 @@
 import { getToolcraftModulePortErrors } from "../../modules/resolution/validate-module-ports";
 import type { ResolvedToolcraftAppSchema } from "../../schema/resolved-app-schema";
-import type { ToolcraftModelPresentationMode } from "../model-rendering/model-render-binding";
+import type { ToolcraftModelPresentationMode } from "./model-presentation-mode";
 import {
   getToolcraftProvidedIntegrationPortIds,
   type ToolcraftAppPorts,

@@ -14,7 +14,7 @@ export type ToolcraftArtifactExportResources = Readonly<{
 
 export type ToolcraftArtifactExportResourceOptions = Readonly<{
   decodeImage?: ToolcraftArtifactImageDecoder;
-  resolveResource?: (ref: string, options: Readonly<{ signal: AbortSignal }>) => Promise<Uint8Array | null>;
+  resolveResource?: (ref: string, options: Readonly<{ signal: AbortSignal }>) => Promise<Blob | null>;
   retainResourceRef?: (ref: string) => () => void;
   signal: AbortSignal;
   state: ToolcraftArtifactSnapshot;

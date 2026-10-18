@@ -82,11 +82,11 @@ class MemoryToolcraftBinaryAssetRepository
         const entry = staged.get(ref) ?? this.entries.get(ref);
         return entry ? cloneToolcraftBinaryAssetRepositoryEntry(entry) : null;
       },
-      put: async (ref, bytes, options) => {
+      put: async (ref, blob, options) => {
         assertActive();
         const entry = createToolcraftBinaryAssetRepositoryEntry(
           ref,
-          bytes,
+          blob,
           options,
         );
         const existing = staged.get(ref);

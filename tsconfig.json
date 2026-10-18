@@ -33,9 +33,6 @@
       ]
     }
   },
-  "exclude": [
-    "src/toolcraft/integrations/vgpu"
-  ],
   "include": [
     "src",
     "vite.config.ts"

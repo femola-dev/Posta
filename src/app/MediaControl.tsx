@@ -7,7 +7,7 @@ import { Images, RefreshCw } from "lucide-react";
 import type { ToolcraftCustomControlRendererProps } from "@/toolcraft/runtime/react";
 import { Button, Segmented, Slider } from "@/toolcraft/ui";
 
-import { openClip, readClipError } from "../posta/clip-decoder";
+import { readClipError, withExportClip } from "../posta/clip-decoder";
 import { getPresentationUrl } from "../posta/media-resources";
 import type { MediaItem } from "../posta/media-frame";
 import { selectionRefs } from "../posta/elements";
@@ -63,8 +63,8 @@ export function MediaControl({ dispatch, state }: ToolcraftCustomControlRenderer
       {several ? null : <Button variant="secondary" onClick={() => { void (async () => {
         try {
           const url = getPresentationUrl(selectedAsset.id); if (!url) return;
-          const clip = await openClip(url, "export");
-          dispatch({ type: "timeline.setDuration", durationSeconds: Math.min(60, Math.max(0.5, clip.info.durationSeconds - clipStart)) });
+          const duration = await withExportClip(url, "duration", async (clip) => clip.info.durationSeconds);
+          dispatch({ type: "timeline.setDuration", durationSeconds: Math.min(60, Math.max(0.5, duration - clipStart)) });
         } catch (err) { setMediaError(err instanceof Error ? err.message : "Could not read the clip."); }
       })(); }}>Match timeline to clip length</Button>}
     </>}

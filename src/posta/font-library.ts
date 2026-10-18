@@ -5,6 +5,7 @@
 
 import { useSyncExternalStore } from "react";
 
+import { notifyFontsChanged } from "./font-events";
 import { readFontInfo, type FontInfo } from "./font-files";
 import { ensureInstalledFace, installedCssFontName, installedFaceCssName } from "./installed-fonts";
 import type { FontSource, FontStyle } from "./layout";
@@ -89,6 +90,7 @@ async function loadFont(asset: PostaMediaAsset, url: string): Promise<LoadedFont
     });
     await face.load();
     document.fonts.add(face);
+    notifyFontsChanged();
     faces.set(asset.id, face);
     return { assetId: asset.id, error: null, fileName: asset.fileName, info, status: "ready" };
   } catch (error) {

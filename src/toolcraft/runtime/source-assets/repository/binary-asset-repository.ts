@@ -1,5 +1,7 @@
 export type ToolcraftBinaryAssetRepositoryEntry = {
-  readonly bytes: Uint8Array;
+  // Posta: entries hold a Blob (a File on import), never a byte copy. IndexedDB
+  // stores it as-is and object URLs point at it directly.
+  readonly blob: Blob;
   readonly contentType: string;
   readonly dependencies: readonly string[];
   readonly durable: boolean;
@@ -28,7 +30,7 @@ export type ToolcraftBinaryAssetLease = {
   get: (ref: string) => Promise<ToolcraftBinaryAssetRepositoryEntry | null>;
   put: (
     ref: string,
-    bytes: Uint8Array,
+    blob: Blob,
     options: ToolcraftBinaryAssetPutOptions,
   ) => Promise<void>;
   /** Returns staged refs while active and an empty list after termination. */
@@ -86,7 +88,7 @@ function snapshotToolcraftBinaryAssetDependencies(
 
 export function createToolcraftBinaryAssetRepositoryEntry(
   ref: string,
-  bytes: Uint8Array,
+  blob: Blob,
   options: ToolcraftBinaryAssetPutOptions,
 ): ToolcraftBinaryAssetRepositoryEntry {
   assertToolcraftBinaryAssetRef(ref);
@@ -101,7 +103,7 @@ export function createToolcraftBinaryAssetRepositoryEntry(
   );
 
   return Object.freeze({
-    bytes: new Uint8Array(bytes),
+    blob,
     contentType: options.contentType,
     dependencies,
     durable: options.durable,
@@ -112,7 +114,7 @@ export function createToolcraftBinaryAssetRepositoryEntry(
 export function cloneToolcraftBinaryAssetRepositoryEntry(
   entry: ToolcraftBinaryAssetRepositoryEntry,
 ): ToolcraftBinaryAssetRepositoryEntry {
-  return createToolcraftBinaryAssetRepositoryEntry(entry.ref, entry.bytes, {
+  return createToolcraftBinaryAssetRepositoryEntry(entry.ref, entry.blob, {
     contentType: entry.contentType,
     dependencies: entry.dependencies,
     durable: entry.durable,
@@ -130,13 +132,14 @@ export function areToolcraftBinaryAssetRepositoryEntriesEqual(
     left.dependencies.length !== right.dependencies.length ||
     left.dependencies.some(
       (dependency, index) => dependency !== right.dependencies[index],
-    ) ||
-    left.bytes.byteLength !== right.bytes.byteLength
+    )
   ) {
     return false;
   }
 
-  return left.bytes.every((value, index) => value === right.bytes[index]);
+  // Refs are SHA-256 digests of the content (createToolcraftMediaResourceRef),
+  // so the same ref and size is the same file; no byte-by-byte comparison.
+  return left.blob.size === right.blob.size;
 }
 
 export function createToolcraftBinaryAssetConflictError(ref: string): Error {

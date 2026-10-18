@@ -20,7 +20,6 @@ import type { ActionControlRunAction } from "../renderers/controls-panel-action-
 import { useToolcraftPipeline } from "../../app-shell/use-toolcraft-pipeline";
 import { useToolcraftSourceAssetCoordinator, useToolcraftSourceAssetRetention } from "../../app-shell/toolcraft-source-asset-context";
 import { useToolcraftPipelineExportRetention } from "../../app-shell/toolcraft-pipeline-context";
-import { useOptionalToolcraftModelRenderHost } from "../../model-rendering/model-render-provider";
 import {
   type ToolcraftControlsSceneExport,
 } from "./export-action-runner";
@@ -41,7 +40,7 @@ export type ToolcraftPanelActionContext = {
   resolveMediaResource: (
     resourceRef: string,
     options: Readonly<{ signal: AbortSignal }>,
-  ) => Promise<Uint8Array | null>;
+  ) => Promise<Blob | null>;
   rendererPipeline?: ToolcraftRendererPipelineClient | null;
   state: ToolcraftState;
 };
@@ -114,7 +113,6 @@ export function useControlsPanelActions({
   const exportStatus = React.useSyncExternalStore(
     exportOwner.subscribe, exportOwner.getStatus, exportOwner.getStatus,
   );
-  const modelRenderHost = useOptionalToolcraftModelRenderHost();
   const sourceAssetCoordinator = useToolcraftSourceAssetCoordinator();
   const retainSourceOwner = useToolcraftSourceAssetRetention();
   const pipelineLifetime = useToolcraftPipelineExportRetention();
@@ -234,7 +232,6 @@ export function useControlsPanelActions({
           action,
           cancel: exportOwner.cancel,
           coordinator: sourceAssetCoordinator,
-          host: modelRenderHost,
           pipelineLifetime,
           rendererPipeline,
           retainSourceOwner,

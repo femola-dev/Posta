@@ -2,7 +2,6 @@ import { createToolcraftPersistenceCodec } from "../modules/contract/persistence
 import { timelinePersistenceCodec } from "../modules/built-ins/timeline/core/persistence";
 import { layersPersistenceCodec } from "../modules/built-ins/layers/core/persistence";
 import { createMediaPersistenceCodec } from "../modules/built-ins/media-source/core/persistence";
-import { projectToolcraftPersistedModel } from "../state/persistence-model-projection";
 import type { ToolcraftInitialState, ToolcraftState } from "../state/types";
 import type { ResolvedToolcraftAppSchema } from "../schema/resolved-app-schema";
 import type { ToolcraftPersistableStateSlice } from "../schema/types";
@@ -12,5 +11,5 @@ export const workspacePersistenceCodec = createToolcraftPersistenceCodec<Toolcra
   ...documentPersistenceCodecs,
   timeline: timelinePersistenceCodec,
   layers: layersPersistenceCodec,
-  media: createMediaPersistenceCodec(projectToolcraftPersistedModel),
+  media: createMediaPersistenceCodec((asset) => asset),
 });

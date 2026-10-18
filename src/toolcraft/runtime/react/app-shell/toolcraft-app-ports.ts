@@ -7,7 +7,7 @@ import type { AnyToolcraftRendererPipelineRegistration } from "../../rendering";
 import type { ToolcraftProductSceneBoundsProvider } from "../../scene";
 import type { ToolcraftControlRendererMap } from "../controls-panel/control-renderers";
 import type { ToolcraftPanelActionHandler } from "../controls-panel/controls-panel";
-import type { ToolcraftModelPresentationMode } from "../model-rendering/model-render-binding";
+import type { ToolcraftModelPresentationMode } from "./model-presentation-mode";
 import { hasToolcraftProductSceneContent } from "./product-scene-requirement";
 
 type ToolcraftAppModelPresentationPort = Extract<

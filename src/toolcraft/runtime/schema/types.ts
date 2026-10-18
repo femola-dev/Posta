@@ -416,24 +416,7 @@ export type ToolcraftDefaultImageOrFileAssetSchema =
   | ToolcraftDefaultFileAssetSchema
   | ToolcraftDefaultPreparedImageAssetSchema;
 
-export type ToolcraftDefaultModelAssetSchema = {
-  assetKind: "model";
-  fileName: string;
-  id?: string;
-  layerId?: string;
-  layerName?: string;
-  mimeType?: string;
-  sourceFiles: readonly {
-    dataUrl: string;
-    mimeType?: string;
-    path: string;
-  }[];
-  sourceTarget?: string;
-};
-
-export type ToolcraftDefaultMediaAssetSchema =
-  | ToolcraftDefaultImageOrFileAssetSchema
-  | ToolcraftDefaultModelAssetSchema;
+export type ToolcraftDefaultMediaAssetSchema = ToolcraftDefaultImageOrFileAssetSchema;
 
 export type ToolcraftMediaSchema = {
   defaultAssets?: readonly ToolcraftDefaultMediaAssetSchema[];

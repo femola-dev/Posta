@@ -9,6 +9,7 @@ import {
   type ToolcraftPersistenceCheckpoint,
   type ToolcraftPersistenceStatus,
 } from "../../composition/public-persistence";
+import { persistedTimeline } from "../../modules/built-ins/timeline/core/persistence";
 import { getToolcraftPersistedValueTargets } from "../../state/persistence-value-targets";
 import type { ToolcraftExternalStore } from "../../state/toolcraft-external-store";
 import type { ToolcraftState } from "../../state/types";
@@ -40,7 +41,8 @@ function getPersistedStateReferences(
         references.push(state.panels);
         break;
       case "timeline":
-        references.push(state.timeline);
+        // Posta: moving the playhead or pressing play is not a change to save.
+        references.push(...Object.values(persistedTimeline(state.timeline)));
         break;
       case "values":
         references.push(state.controlRanges);

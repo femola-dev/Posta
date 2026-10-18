@@ -299,11 +299,11 @@ export function createToolcraftSourceAssetImportRunner({
             }
           },
           signal: job.controller.signal,
-          stageResource: async (ref, bytes, options) => {
+          stageResource: async (ref, blob, options) => {
             if (!jobManager.isCurrent(job)) {
               throw createToolcraftSourceAssetAbortError();
             }
-            await lease?.put(ref, bytes, options);
+            await lease?.put(ref, blob, options);
             job.stagedResourceRefs.add(ref);
             if (!jobManager.isCurrent(job)) {
               throw createToolcraftSourceAssetAbortError();
@@ -349,35 +349,8 @@ export function createToolcraftSourceAssetImportRunner({
 
         let assetIds: readonly string[];
         if (defaultReplacement) {
-          const draft = prepared.assets[0];
-          if (prepared.assets.length !== 1 || draft?.assetKind !== "model") {
-            throw new Error(
-              "Default model import must prepare exactly one model asset.",
-            );
-          }
-          dispatch({
-            asset: Object.freeze({
-              ...draft,
-              id: defaultReplacement.assetId,
-              layerId: defaultReplacement.layerId,
-              sourceTarget: defaultReplacement.sourceTarget,
-            }),
-            expectedPlaceholderRef: defaultReplacement.placeholderRef,
-            type: "media.hydrateDefaultModel",
-          });
-          const current = getState().mediaAssets.find(
-            (asset) => asset.id === defaultReplacement.assetId,
-          );
-          if (
-            current?.assetKind !== "model" ||
-            current.lifecycle === "restoring" ||
-            current.sourceBundleDigest !== draft.sourceBundleDigest
-          ) {
-            jobManager.removeJob(job);
-            await cleanupManager.collect();
-            return { kind: "cancelled" };
-          }
-          assetIds = Object.freeze([defaultReplacement.assetId]);
+          // Posta: only 3D models had default replacements; that runtime was removed.
+          throw new Error("Default model import is not supported.");
         } else {
           const state = getState();
           const canonicalAssets = normalizeToolcraftMediaImportIngress(

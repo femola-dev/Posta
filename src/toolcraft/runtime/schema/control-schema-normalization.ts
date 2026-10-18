@@ -3,7 +3,6 @@ import { isToolcraftRuntimeOwnedTarget } from "./runtime-targets";
 import { getToolcraftSegmentedStaticFitError } from "../contracts/segmented-control-fit";
 import type { DistributiveOmit } from "./control-schema-common";
 import { isToolcraftBuiltInControlSchema } from "./control-schema";
-import { normalizeToolcraftModelFileDrop } from "../model-import/model-import-limits";
 import { isToolcraftCollectionItemControlType } from "./collection-item-controls";
 import {
   assertToolcraftCollectionItemKeyframe,
@@ -373,7 +372,8 @@ function normalizeFileDropControlSchema(
   control: ControlWithResolvedApplicability,
 ): ResolvedToolcraftControlSchema {
   if (control.assetKind === "model") {
-    return normalizeToolcraftModelFileDrop(control);
+    // Posta: the 3D model runtime was removed.
+    throw new Error('Toolcraft fileDrop validation [filedrop-asset-kind]: 3D model uploads are not supported.');
   }
 
   if (

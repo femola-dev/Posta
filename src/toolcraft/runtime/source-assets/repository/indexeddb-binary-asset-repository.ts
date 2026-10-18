@@ -43,6 +43,9 @@ import {
 export type { IndexedDbHeartbeatScheduler } from "./indexeddb-binary-asset-lifecycle";
 export type { IndexedDbOwnerLivenessProvider } from "./indexeddb-binary-asset-liveness";
 export type { IndexedDbToolcraftBinaryAssetRepositoryOptions } from "./indexeddb-binary-asset-options";
+// Whether this browser stores Blobs in IndexedDB: unknown until the first write.
+let blobStorage: boolean | undefined;
+
 class IndexedDbToolcraftBinaryAssetRepository
   implements ToolcraftBinaryAssetRepository
 {
@@ -199,10 +202,10 @@ class IndexedDbToolcraftBinaryAssetRepository
           finish();
         }),
       get: (ref) => run((context) => this.getLeaseEntry(context, leaseId, ref)),
-      put: async (ref, bytes, options) => {
+      put: async (ref, blob, options) => {
         const entry = createToolcraftBinaryAssetRepositoryEntry(
           ref,
-          bytes,
+          blob,
           options,
         );
         await run(async (context) => {
@@ -268,7 +271,9 @@ class IndexedDbToolcraftBinaryAssetRepository
 
         stagedRecords.forEach((record, index) => {
           if (!committedRecords[index]) {
-            entryStore.put(asRepositoryEntry(record));
+            // The staged record as stored (Blob or bytes), without its lease fields.
+            const { jobId: _jobId, leaseId: _leaseId, ownerId: _ownerId, ...stored } = record;
+            entryStore.put(stored);
           }
           leaseStore.delete([leaseId, record.ref]);
         });
@@ -327,6 +332,31 @@ class IndexedDbToolcraftBinaryAssetRepository
     jobId: string,
     entry: ToolcraftBinaryAssetRepositoryEntry,
   ): Promise<void> {
+    // Posta: files are stored as Blobs. Safari won't store a Blob in
+    // IndexedDB in a private window (nor WebKit in Playwright): there the
+    // first failed write switches this page to storing bytes, the format
+    // older saves use (asRepositoryEntry reads both).
+    if (blobStorage !== false) {
+      try {
+        await this.putLeaseRecord(context, leaseId, jobId, entry, { blob: entry.blob });
+        blobStorage = true;
+        return;
+      } catch (error) {
+        if (blobStorage === true) throw error;
+        blobStorage = false;
+      }
+    }
+    const bytes = new Uint8Array(await entry.blob.arrayBuffer());
+    await this.putLeaseRecord(context, leaseId, jobId, entry, { bytes });
+  }
+
+  private async putLeaseRecord(
+    context: IndexedDbRepositoryOperationContext,
+    leaseId: string,
+    jobId: string,
+    entry: ToolcraftBinaryAssetRepositoryEntry,
+    data: Readonly<{ blob: Blob }> | Readonly<{ bytes: Uint8Array }>,
+  ): Promise<void> {
     await runIndexedDbTransaction(
       context.database,
       [LEASES_STORE, METADATA_STORE],
@@ -348,9 +378,10 @@ class IndexedDbToolcraftBinaryAssetRepository
           }
           return;
         }
+        const { blob: _blob, ...fields } = entry;
         store.put({
-          ...entry,
-          bytes: new Uint8Array(entry.bytes),
+          ...fields,
+          ...data,
           jobId,
           leaseId,
           ownerId: this.ownerId,

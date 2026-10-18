@@ -88,7 +88,7 @@ export function decorateToolcraftUnavailableResourceProofCoordinator(
   const proofResolveResource = async (
     ref: string,
     options: Readonly<{ signal: AbortSignal }>,
-  ): Promise<Uint8Array | null> =>
+  ): Promise<Blob | null> =>
     unavailableResourceRefs.has(ref)
       ? null
       : resolveResource(ref, options);
@@ -140,7 +140,7 @@ export function decorateToolcraftUnavailableResourceProofCoordinator(
           { signal: abortController.signal },
         );
         assertRequestActive();
-        if (!restoredBytes?.byteLength) {
+        if (!restoredBytes?.size) {
           throw new Error(
             "Unavailable-resource proof cleanup could not restore the real resolver.",
           );
@@ -211,7 +211,7 @@ export function decorateToolcraftUnavailableResourceProofCoordinator(
         { signal: abortController.signal },
       );
       assertRequestActive();
-      if (!initialBytes?.byteLength) {
+      if (!initialBytes?.size) {
         throw new Error(
           "Unavailable-resource proof requires a resource available through the real resolver before fault activation.",
         );

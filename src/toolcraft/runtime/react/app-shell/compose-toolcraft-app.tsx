@@ -1,5 +1,5 @@
 import type { ResolvedToolcraftAppSchema } from "../../schema/resolved-app-schema";
-import { resolveToolcraftModelPresentationMode } from "../model-rendering/model-presentation-mode";
+import { resolveToolcraftModelPresentationMode } from "./model-presentation-mode";
 import type { ToolcraftAppComposition } from "./toolcraft-app";
 import {
   createToolcraftAppPortsSnapshot,

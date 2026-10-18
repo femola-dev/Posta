@@ -15,6 +15,7 @@ export function publishPresentationUrls(urls: ReadonlyMap<string, string>): void
   if (!changed) return;
   presentationUrls.clear();
   for (const [id, url] of urls) presentationUrls.set(id, url);
+  evictUnpublishedImages();
   for (const listener of urlListeners) listener();
 }
 
@@ -31,19 +32,55 @@ export function subscribePresentationUrls(listener: () => void): () => void {
 
 const imageLoads = new Map<string, Promise<HTMLImageElement>>();
 const loadedImages = new Map<string, HTMLImageElement>();
+// Images from other URLs (icon SVGs as data URLs) are kept for the most
+// recently used few; Map order is the use order.
+const maxOtherImages = 64;
+
+function forgetImage(url: string): void {
+  imageLoads.delete(url);
+  loadedImages.delete(url);
+}
+
+// A file's object URL is revoked once nothing uses it; its decoded image goes too.
+function evictUnpublishedImages(): void {
+  const published = new Set(presentationUrls.values());
+  for (const url of [...imageLoads.keys()]) {
+    if (url.startsWith("blob:") && !published.has(url)) forgetImage(url);
+  }
+}
+
+function touchImage(url: string): void {
+  if (url.startsWith("blob:")) return;
+  const load = imageLoads.get(url);
+  if (!load) return;
+  imageLoads.delete(url);
+  imageLoads.set(url, load);
+  let others = 0;
+  for (const key of imageLoads.keys()) if (!key.startsWith("blob:")) others += 1;
+  for (const key of imageLoads.keys()) {
+    if (others <= maxOtherImages) break;
+    if (key.startsWith("blob:")) continue;
+    forgetImage(key);
+    others -= 1;
+  }
+}
 
 export function loadImage(url: string): Promise<HTMLImageElement> {
   let load = imageLoads.get(url);
-  if (!load) {
+  if (load) {
+    touchImage(url);
+  } else {
     const image = new Image();
     image.decoding = "async";
     image.src = url;
-    load = image.decode().then(() => {
-      loadedImages.set(url, image);
+    const current: Promise<HTMLImageElement> = image.decode().then(() => {
+      if (imageLoads.get(url) === current) loadedImages.set(url, image);
       return image;
     });
-    load.catch(() => imageLoads.delete(url));
+    load = current;
+    load.catch(() => { if (imageLoads.get(url) === current) imageLoads.delete(url); });
     imageLoads.set(url, load);
+    touchImage(url);
   }
   return load;
 }

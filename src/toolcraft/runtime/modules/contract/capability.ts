@@ -6,7 +6,6 @@ export type ToolcraftProductModuleId =
   | "masks"
   | "layers"
   | "media-source"
-  | "model-3d"
   | "spatial-view"
   | "svg-export"
   | "timeline"

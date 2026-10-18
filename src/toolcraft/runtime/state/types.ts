@@ -3,7 +3,6 @@ import type { ToolcraftTimelineCommand } from "../modules/built-ins/timeline/con
 import type { ToolcraftLayersCommand } from "../modules/built-ins/layers/contracts";
 import type { ToolcraftCanvasSize } from "../schema/types";
 import type { ResolvedToolcraftAppSchema } from "../schema/resolved-app-schema";
-import type { ToolcraftModelAssetRecord } from "../model-import/model-import-types";
 import type { ToolcraftPanelSnapEdge } from "../contracts/types";
 import type { ToolcraftCanvasAspectRatioValue } from "./canvas-state";
 
@@ -119,41 +118,11 @@ export type ToolcraftCommand =
       type: "media.commitCanonicalImportAllocation";
     }
   | {
-      activeDocumentRef: string;
-      analysis: ToolcraftModelAsset["analysis"];
-      appliedRepairRecipeId: string;
-      assetId: string;
-      expectedActiveDocumentRef: string;
-      expectedRepairPlanRef: string;
-      expectedSourceBundleDigest: string;
-      expectedTopologyProfile: ToolcraftModelAsset["topologyProfile"];
-      repairedDocumentRef: string;
-      type: "media.commitModelRepair";
-    }
-  | {
-      asset: ToolcraftModelAsset;
-      expectedSourceBundleDigest: string;
-      expectedTopologyProfile: ToolcraftModelAsset["topologyProfile"];
-      type: "media.hydrateModel";
-    }
-  | {
-      asset: ToolcraftModelAsset;
-      expectedPlaceholderRef: string;
-      type: "media.hydrateDefaultModel";
-    }
-  | {
       assetId: string;
       error?: ToolcraftMediaResourceError;
       expectedResourceRef: string;
       lifecycle: "ready" | "unavailable";
       type: "media.setBinaryResourceState";
-    }
-  | {
-      assetId: string;
-      expectedActiveDocumentRef: string;
-      expectedSourceBundleDigest: string;
-      feedback: ToolcraftModelAsset["lastRepairError"] | null;
-      type: "media.setModelRepairError";
     }
   | { mediaId: string; type: "media.delete" }
   | { mediaIds: string[]; type: "media.reorder" }
@@ -201,11 +170,7 @@ export const toolcraftRuntimeCommandTypes = [
   "media.importBatch",
   "settings.apply",
   "media.commitCanonicalImportAllocation",
-  "media.commitModelRepair",
-  "media.hydrateDefaultModel",
-  "media.hydrateModel",
   "media.setBinaryResourceState",
-  "media.setModelRepairError",
   "media.delete",
   "media.reorder",
   "media.transform",
@@ -266,7 +231,7 @@ export type ToolcraftLayerDraft = {
   visible?: boolean;
 };
 
-export type ToolcraftMediaAssetBase<AssetKind extends "file" | "image" | "model"> = {
+export type ToolcraftMediaAssetBase<AssetKind extends "file" | "image"> = {
   assetKind: AssetKind;
   fileName: string;
   id: string;
@@ -303,11 +268,8 @@ export type ToolcraftFileAsset = ToolcraftBinaryMediaAssetBase<"file"> & {
   position: ToolcraftPoint;
 };
 
-export type ToolcraftModelAsset = ToolcraftMediaAssetBase<"model"> &
-  ToolcraftSceneElementFrame &
-  ToolcraftModelAssetRecord;
-
-export type ToolcraftMediaAsset = ToolcraftFileAsset | ToolcraftImageAsset | ToolcraftModelAsset;
+// Posta: 3D model assets were removed with the rest of the 3D runtime.
+export type ToolcraftMediaAsset = ToolcraftFileAsset | ToolcraftImageAsset;
 
 type ToolcraftAssetDraftFor<Asset extends { id: string; layerId: string }> = Asset extends unknown
   ? Omit<Asset, "id" | "layerId"> & {
@@ -333,12 +295,9 @@ export type ToolcraftPreparedSourceImageAssetDraft =
 export type ToolcraftPreparedSourceImageAsset =
   ToolcraftImageAssetWithoutSceneSize<ToolcraftImageAsset>;
 
-export type ToolcraftModelAssetDraft = ToolcraftMediaAssetDraftFor<ToolcraftModelAsset>;
-
 export type ToolcraftMediaAssetDraft =
   | ToolcraftFileAssetDraft
-  | ToolcraftImageAssetDraft
-  | ToolcraftModelAssetDraft;
+  | ToolcraftImageAssetDraft;
 
 export type ToolcraftImageAssetIngress =
   | { asset: ToolcraftImageAssetDraft; policy: "canonical-runtime" }
@@ -353,8 +312,7 @@ export type ToolcraftInitialImageAssetIngress =
 
 export type ToolcraftMediaBatchImportAsset =
   | ToolcraftFileAssetDraft
-  | ToolcraftImageAssetIngress
-  | ToolcraftModelAssetDraft;
+  | ToolcraftImageAssetIngress;
 
 export type ToolcraftCanonicalMediaImportAllocationItem = {
   draft: ToolcraftMediaAssetDraft;

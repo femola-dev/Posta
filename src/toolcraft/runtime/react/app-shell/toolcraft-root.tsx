@@ -19,11 +19,11 @@ import { ToolcraftPipelineProvider } from "./toolcraft-pipeline-context";
 import { ToolcraftSourceAssetProvider } from "./toolcraft-source-asset-context";
 import { ToolcraftExportProvider } from "./toolcraft-export-context";
 import { ToolcraftStoreContext } from "./toolcraft-store-context";
-import type { ToolcraftModelPresentationMode } from "../model-rendering/model-render-binding";
+import type { ToolcraftModelPresentationMode } from "./model-presentation-mode";
 import {
   resolveToolcraftModelPresentationMode,
   ToolcraftModelPresentationModeContext,
-} from "../model-rendering/model-presentation-mode";
+} from "./model-presentation-mode";
 import {
   ToolcraftPersistenceStatusProvider,
   useToolcraftPersistence,

@@ -1,6 +1,6 @@
 import type { ToolcraftControlSchema } from "../schema/types";
 import { readImportedFile } from "./media-file";
-import { createToolcraftMediaResourceRef } from "./media-resource-ref";
+import { computeToolcraftMediaResourceRef } from "./media-resource-ref";
 import { prepareToolcraftSourceAssetBatch } from "./source-asset-batch-preparation";
 import type {
   ToolcraftPreparedSourceAssetRecord,
@@ -111,11 +111,12 @@ export const toolcraftFileSourceAssetHandler: ToolcraftSourceAssetHandler<
         }
 
         const mimeType = file.type || "application/octet-stream";
-        const resourceRef = createToolcraftMediaResourceRef(
+        const resourceRef = await computeToolcraftMediaResourceRef(
           "file",
-          imported.bytes,
+          imported.blob,
         );
-        await context.stageResource(resourceRef, imported.bytes, {
+        throwIfAborted(signal);
+        await context.stageResource(resourceRef, imported.blob, {
           contentType: mimeType,
           durable: true,
         });

@@ -191,3 +191,129 @@ export function proportionalSize(frame: Rect, dx: number, dy: number): Pick<Rect
   const scale = Math.max(16 / frame.width, 16 / frame.height, 1 + delta);
   return { width: frame.width * scale, height: frame.height * scale };
 }
+
+// --- Layer order, hide and lock ---------------------------------------------
+
+export type LayerMove = "front" | "forward" | "backward" | "back";
+
+/** Bring to front / forward / backward / send to back, like Figma's Arrange. */
+export function arrangeLayers(layout: SlideLayout, refs: readonly ElementRef[], move: LayerMove): SlideLayout {
+  if (refs.length === 1 && (move === "forward" || move === "backward")) return moveLayer(layout, refs[0]!, move === "forward" ? 1 : -1);
+  const order = orderedElements(layout);
+  const chosen = order.filter((item) => refs.some((ref) => sameRef(item, ref)));
+  if (chosen.length === 0) return layout;
+  const rest = order.filter((item) => !chosen.some((ref) => sameRef(item, ref)));
+  let next: ElementRef[];
+  if (move === "front") next = [...rest, ...chosen];
+  else if (move === "back") next = [...chosen, ...rest];
+  else {
+    // Several elements step together past the nearest unselected neighbour.
+    const indexOf = (ref: ElementRef) => order.findIndex((item) => sameRef(item, ref));
+    const top = indexOf(chosen.at(-1)!);
+    const bottom = indexOf(chosen[0]!);
+    const neighbour = move === "forward"
+      ? rest.find((item) => indexOf(item) > top)
+      : rest.filter((item) => indexOf(item) < bottom).at(-1);
+    if (!neighbour) return layout;
+    const at = rest.findIndex((item) => sameRef(item, neighbour)) + (move === "forward" ? 1 : 0);
+    next = [...rest.slice(0, at), ...chosen, ...rest.slice(at)];
+  }
+  return next.every((item, index) => sameRef(item, order[index]!)) ? layout : { ...layout, order: next };
+}
+
+export const isHidden = (layout: SlideLayout, ref: ElementRef): boolean => !!layout.hidden?.includes(opacityKey(ref));
+export const isLocked = (layout: SlideLayout, ref: ElementRef): boolean => !!layout.locked?.includes(opacityKey(ref));
+
+/** Shows or hides (or locks and unlocks) one layer. */
+export function toggleLayerFlag(layout: SlideLayout, ref: ElementRef, flag: "hidden" | "locked"): SlideLayout {
+  const key = opacityKey(ref);
+  const current = layout[flag] ?? [];
+  const next = current.includes(key) ? current.filter((item) => item !== key) : [...current, key];
+  const { [flag]: _old, ...rest } = layout;
+  return next.length ? { ...rest, [flag]: next } : rest;
+}
+
+// --- Picking ------------------------------------------------------------------
+
+const contains = (rect: Rect, point: Readonly<{ x: number; y: number }>) =>
+  point.x >= rect.x && point.x <= rect.x + rect.width && point.y >= rect.y && point.y <= rect.y + rect.height;
+
+/** Visible, unlocked elements under a point, topmost first. */
+export function elementsAt(layout: SlideLayout, point: Readonly<{ x: number; y: number }>): ElementRef[] {
+  return orderedElements(layout).reverse().filter((ref) => {
+    if (isHidden(layout, ref) || isLocked(layout, ref)) return false;
+    const rect = elementRect(layout, ref);
+    return rect ? contains(rect, point) : false;
+  });
+}
+
+/**
+ * Alt/Cmd-click: the element under the one picked last at this point, cycling
+ * back to the top one after the bottom one.
+ */
+export function elementBelow(layout: SlideLayout, point: Readonly<{ x: number; y: number }>, current: readonly ElementRef[]): ElementRef | null {
+  const stack = elementsAt(layout, point);
+  if (stack.length === 0) return null;
+  const at = stack.findIndex((ref) => current.some((item) => sameRef(item, ref)));
+  return stack[at < 0 ? Math.min(1, stack.length - 1) : (at + 1) % stack.length]!;
+}
+
+/** Marquee selection: visible, unlocked elements the box touches. */
+export function elementsInRect(layout: SlideLayout, box: Rect): ElementRef[] {
+  return orderedElements(layout).filter((ref) => {
+    if (isHidden(layout, ref) || isLocked(layout, ref)) return false;
+    const rect = elementRect(layout, ref);
+    return !!rect && rect.x < box.x + box.width && rect.x + rect.width > box.x && rect.y < box.y + box.height && rect.y + rect.height > box.y;
+  });
+}
+
+// --- Copy, paste and duplicate ------------------------------------------------
+
+type ElementData =
+  | Readonly<{ element: "text"; item: SlideLayout["texts"][number] }>
+  | Readonly<{ element: "vector"; item: NonNullable<SlideLayout["vectors"]>[number] }>
+  | Readonly<{ element: "media"; item: NonNullable<SlideLayout["mediaFrames"]>[number] }>
+  | Readonly<{ element: "logo"; item: NonNullable<SlideLayout["logos"]>[number] }>;
+
+/** Copied elements, back to front, with their opacity. */
+export type ElementClip = Readonly<{ items: readonly (ElementData & Readonly<{ opacity?: number }>)[] }>;
+
+export function copyElements(layout: SlideLayout, refs: readonly ElementRef[]): ElementClip {
+  const items = orderedElements(layout).filter((ref) => refs.some((item) => sameRef(item, ref))).flatMap((ref): ElementClip["items"][number][] => {
+    const opacity = layout.opacity?.[opacityKey(ref)];
+    const extra = opacity === undefined ? {} : { opacity };
+    switch (ref.element) {
+      case "text": { const item = layout.texts.find((entry) => entry.id === ref.id); return item ? [{ element: "text", item, ...extra }] : []; }
+      case "vector": { const item = layout.vectors?.find((entry) => entry.id === ref.id); return item ? [{ element: "vector", item, ...extra }] : []; }
+      case "media": { const item = layout.mediaFrames?.find((entry) => entry.id === ref.id); return item ? [{ element: "media", item, ...extra }] : []; }
+      case "logo": { const item = layout.logos?.find((entry) => entry.id === ref.id); return item ? [{ element: "logo", item, ...extra }] : []; }
+    }
+  });
+  return { items };
+}
+
+let pasteCounter = 0;
+const freshId = (element: ElementRef["element"]) => `${element}-${Date.now().toString(36)}-p${(pasteCounter += 1).toString(36)}`;
+
+/**
+ * Adds copies of the clip's elements on top, shifted by `offset`, with new
+ * ids. Returns the layout and the new elements (to select them).
+ */
+export function pasteElements(layout: SlideLayout, clip: ElementClip, offset: Readonly<{ x: number; y: number }>): { layout: SlideLayout; refs: ElementRef[] } {
+  let next: SlideLayout = layout;
+  const refs: ElementRef[] = [];
+  const opacity: Record<string, number> = { ...layout.opacity };
+  for (const entry of clip.items) {
+    const id = freshId(entry.element);
+    const moved = { ...entry.item, id, x: entry.item.x + offset.x, y: entry.item.y + offset.y };
+    if (entry.element === "text") next = { ...next, texts: [...next.texts, moved as SlideLayout["texts"][number]] };
+    if (entry.element === "vector") next = { ...next, vectors: [...(next.vectors ?? []), moved as NonNullable<SlideLayout["vectors"]>[number]] };
+    if (entry.element === "media") next = { ...next, mediaFrames: [...(next.mediaFrames ?? []), moved as NonNullable<SlideLayout["mediaFrames"]>[number]] };
+    if (entry.element === "logo") next = { ...next, logos: [...(next.logos ?? []), moved as NonNullable<SlideLayout["logos"]>[number]] };
+    const ref = { element: entry.element, id };
+    if (entry.opacity !== undefined) opacity[opacityKey(ref)] = entry.opacity;
+    refs.push(ref);
+  }
+  next = { ...next, order: [...orderedElements(layout), ...refs], ...(Object.keys(opacity).length ? { opacity } : {}) };
+  return { layout: next, refs };
+}

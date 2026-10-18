@@ -24,7 +24,7 @@ test("the live site serves the latest Posta and every export works", async ({ pa
   await setGuides(page, false);
 
   // The latest version, with a read-only release history (no frozen copies deployed).
-  const menu = page.getByRole("button", { name: "Posta version" });
+  const menu = page.getByRole("button", { name: "App version" });
   await expect(menu).toContainText(`v${latestPostaVersion}`);
   await menu.click();
   await expect(page.getByText("Release history", { exact: true })).toBeVisible();

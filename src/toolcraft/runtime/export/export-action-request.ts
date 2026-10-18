@@ -1,4 +1,5 @@
 import type { ReadonlyToolcraftState } from "../state/readonly-state";
+import type { ToolcraftArtifactExportRequest } from "./artifact-export-request";
 import type { ToolcraftExportFrame } from "./export-frame";
 import type { ToolcraftProductExportRenderer } from "./product-export-renderer";
 import type { ToolcraftProductSvgExportRenderer } from "./product-svg-export-renderer";
@@ -15,6 +16,7 @@ export type ToolcraftControlsSceneExport = Readonly<{
 
 export type ToolcraftExportActionRequest = Readonly<{
   action: ToolcraftActionSchema;
+  downloadArtifact?: ToolcraftArtifactExportRequest["downloadArtifact"];
   renderRuntimeScene: (
     canvas: HTMLCanvasElement,
     frame: ToolcraftExportFrame,

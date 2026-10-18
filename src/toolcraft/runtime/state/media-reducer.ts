@@ -1,4 +1,4 @@
-import { commitToolcraftStatePatch } from "./history-patches";
+import { commitToolcraftStatePatch, commitToolcraftStructuralPatch } from "./history-patches";
 import {
   cloneToolcraftModelAnalysisSummary,
   cloneToolcraftModelAssetRecord,
@@ -469,7 +469,7 @@ export function reduceToolcraftMediaCommand(
       );
       const shouldCommitTimeline = timeline !== state.timeline;
 
-      return commitToolcraftStatePatch(state, {
+      const patch = {
         after: {
           mediaAssets,
           ...(shouldCommitTimeline ? { timeline } : {}),
@@ -478,8 +478,13 @@ export function reduceToolcraftMediaCommand(
           mediaAssets: state.mediaAssets,
           ...(shouldCommitTimeline ? { timeline: state.timeline } : {}),
         },
-        label: "Delete media",
-      });
+        label: command.label ?? "Delete media",
+      };
+      // Posta: with a history group, the deletion joins the edit that removed
+      // the file's uses from the slides, so one undo brings both back.
+      return command.historyGroup
+        ? commitToolcraftStructuralPatch(state, patch, { group: command.historyGroup, mode: "merge" })
+        : commitToolcraftStatePatch(state, patch);
     }
 
     case "media.reorder": {

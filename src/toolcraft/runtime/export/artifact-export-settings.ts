@@ -33,7 +33,7 @@ function getSettingValue(
 function invalidSetting(target: string): never {
   throw new ToolcraftArtifactExportError({
     code: "invalid-export-setting",
-    message: `Toolcraft export setting ${target} is invalid.`,
+    message: `The export setting ${target} is invalid. Pick it again in Settings.`,
     target,
   });
 }

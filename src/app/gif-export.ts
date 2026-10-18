@@ -70,26 +70,39 @@ export async function encodeDeckGif(
       ...(index === 0 ? { repeat: settings.loop ? 0 : -1 } : {}),
     });
     onProgress((index + 1) / slides.length);
-    // Let the progress bar paint between frames.
+    // Let the progress bar paint (and Cancel export land) between frames.
     await new Promise((resolve) => setTimeout(resolve, 0));
+    signal.throwIfAborted();
   }
   gif.finish();
   return gif.bytes();
 }
 
-/** The Export GIF footer action. */
+/**
+ * The Export GIF footer action. It runs as an export job, so the footer shows
+ * its progress and Cancel export stops it (nothing is saved then).
+ */
 export async function exportDeckGif(context: ToolcraftPanelActionContext): Promise<void> {
-  context.reportProgress(0);
-  const bytes = await encodeDeckGif(context.state, (progress) => context.reportProgress(progress));
-  const url = URL.createObjectURL(new Blob([bytes as BlobPart], { type: "image/gif" }));
-  try {
-    const link = document.createElement("a");
-    link.download = "posta-carousel.gif";
-    link.href = url;
-    document.body.append(link);
-    link.click();
-    link.remove();
-  } finally {
-    setTimeout(() => URL.revokeObjectURL(url), 10_000);
+  const job = context.exportArtifacts(async ({ reportProgress, signal }) => {
+    reportProgress(0, "Exporting GIF");
+    const bytes = await encodeDeckGif(context.state, (progress) => reportProgress(progress * 0.98, "Exporting GIF"), signal);
+    signal.throwIfAborted();
+    const url = URL.createObjectURL(new Blob([bytes as BlobPart], { type: "image/gif" }));
+    try {
+      const link = document.createElement("a");
+      link.download = "posta-carousel.gif";
+      link.href = url;
+      document.body.append(link);
+      link.click();
+      link.remove();
+    } finally {
+      setTimeout(() => URL.revokeObjectURL(url), 10_000);
+    }
+    reportProgress(1);
+  });
+  if (!job) {
+    context.reportFeedback({ code: "export-busy", message: "An export is already in progress." });
+    return;
   }
+  await job;
 }

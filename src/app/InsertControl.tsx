@@ -18,6 +18,7 @@ import { readEditorContext } from "./editor-context";
 import { IconPicker } from "./IconPicker";
 import { writeSelection, writeSlideLayout } from "./layout-commands";
 import { chooseMediaFile, setMediaLibraryOpen, slideMediaAssets, useMediaLibraryState } from "./MediaLibrary";
+import { onInsertPopoverRequest } from "./insert-requests";
 import { addTextBox } from "./TypographyControl";
 import styles from "./PanelControls.module.css";
 
@@ -76,6 +77,11 @@ export function InsertControl({ dispatch, state }: ToolcraftCustomControlRendere
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [open]);
+  // The empty-slide card's "Upload your logo & fonts" opens Brand.
+  useEffect(() => onInsertPopoverRequest((name) => {
+    bar.current?.scrollIntoView({ block: "nearest" });
+    setOpen(name);
+  }), []);
   const { layout, layoutValue, slide } = readEditorContext(state);
   if (!slide) return <p className={styles.hint}>Add a slide in Slides to start.</p>;
   const mediaCount = slideMediaAssets(state.mediaAssets).length;
@@ -124,7 +130,7 @@ export function InsertControl({ dispatch, state }: ToolcraftCustomControlRendere
             <span>Custom SVG</span>
           </Button>
         </div>
-        {svgError ? <p className={styles.hint} role="alert">{svgError}</p> : (
+        {svgError ? <p className={styles.error} role="alert">{svgError}</p> : (
           <p className={styles.hint}>Custom SVG keeps its own colors; parts drawn in currentColor follow the color picker.</p>
         )}
       </InsertPopover>

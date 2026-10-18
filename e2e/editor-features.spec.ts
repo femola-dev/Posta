@@ -35,7 +35,7 @@ test("layer arrangement, opacity and temporary spacing rulers", async ({page}) =
   await insertVector(page, 'Shapes', 'Ellipse');
   const shapes = page.locator('[data-posta-vector]');
   await shapes.last().click({button:'right'});
-  await page.getByRole('menuitem', {name:'Move backwards'}).click();
+  await page.getByRole('menuitem', {name:'Send backward'}).click();
   await expect(shapes.first()).toHaveCSS('z-index', '2');
   await shapes.first().click();
   await page.keyboard.down('Shift');

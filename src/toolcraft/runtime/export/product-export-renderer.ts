@@ -20,6 +20,17 @@ export type ToolcraftProductExportFrameRenderer = (
 
 export type ToolcraftProductExportRenderer = Readonly<{
   baseFileName: string;
+  // Posta: names the file from the state being exported (posta-02.png for
+  // slide 2); baseFileName is the fallback.
+  fileName?: (state: ReadonlyToolcraftState) => string;
   getContentBounds?: ToolcraftProductExportBoundsProvider;
   renderFrame: ToolcraftProductExportFrameRenderer;
 }>;
+
+/** The download's base name: the renderer's fileName for this state, else its baseFileName. */
+export function resolveToolcraftExportBaseFileName(
+  renderer: ToolcraftProductExportRenderer | undefined,
+  state: ReadonlyToolcraftState,
+): string {
+  return renderer?.fileName?.(state) || renderer?.baseFileName || "toolcraft-export";
+}

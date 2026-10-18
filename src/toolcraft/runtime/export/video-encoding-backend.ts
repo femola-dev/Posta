@@ -69,7 +69,7 @@ export async function createToolcraftVideoEncoderBackend(
     if (end > TOOLCRAFT_MAX_VIDEO_ARTIFACT_BYTES && !overflowError) {
       overflowError = new ToolcraftArtifactExportError({
         code: "video-artifact-too-large",
-        message: "The encoded video exceeds Toolcraft's artifact limit.",
+        message: "The video is too large to save. Shorten it or lower the resolution.",
       });
     }
   });
@@ -129,13 +129,13 @@ export async function createToolcraftVideoEncoderBackend(
       if (!target.buffer) {
         throw new ToolcraftArtifactExportError({
           code: "video-encode-failed",
-          message: "Toolcraft video encoding produced no artifact.",
+          message: "The video encoder produced no file. Try the export again.",
         });
       }
       if (target.buffer.byteLength > TOOLCRAFT_MAX_VIDEO_ARTIFACT_BYTES) {
         throw new ToolcraftArtifactExportError({
           code: "video-artifact-too-large",
-          message: "The encoded video exceeds Toolcraft's artifact limit.",
+          message: "The video is too large to save. Shorten it or lower the resolution.",
         });
       }
       return new Blob([target.buffer], { type: policy.mediaType });

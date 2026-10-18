@@ -69,6 +69,8 @@ export type DeckSlide = Readonly<{
   // A slide-specific background; null uses the deck default.
   background: string | null;
   clipStart: number;
+  // Where a slide video stops (seconds into the file); see clipTime.
+  clipEnd?: number;
   fit: MediaFit;
   id: string;
   // Pre-v4: this slide shows the one logo file. Converted to placed logos
@@ -137,6 +139,7 @@ export function readDeckSlide(value: unknown): DeckSlide | null {
   return {
     background: readHexColor(item.background),
     clipStart: Math.max(0, finiteNumber(item.clipStart, d.clipStart)),
+    ...(typeof item.clipEnd === "number" && Number.isFinite(item.clipEnd) && item.clipEnd > finiteNumber(item.clipStart, 0) ? { clipEnd: item.clipEnd } : {}),
     fit: oneOf(item.fit, ["fill", "fit"], d.fit),
     id: item.id,
     // Slides saved without the flag predate it and showed the logo.

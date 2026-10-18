@@ -91,6 +91,7 @@ function snapshotRasterRenderer(
     ? undefined
     : Object.freeze({
         baseFileName: renderer.baseFileName,
+        fileName: renderer.fileName,
         getContentBounds: renderer.getContentBounds,
         renderFrame: renderer.renderFrame,
       });

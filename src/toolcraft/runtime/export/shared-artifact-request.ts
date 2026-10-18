@@ -6,6 +6,7 @@ export function createSharedArtifactRequest(
 ): ToolcraftArtifactExportRequest {
   return {
     boundsProvider: request.sceneExport.boundsProvider,
+    downloadArtifact: request.downloadArtifact,
     exportRenderer: request.sceneExport.exportRenderer,
     renderRuntimeScene: request.renderRuntimeScene,
     rendererPipeline: request.rendererPipeline,

@@ -2,6 +2,8 @@
 
 import * as React from "react";
 
+import type { ToolcraftArtifactFileExtension } from "../../../export/artifact-download";
+import type { ToolcraftArtifactJobOutcome } from "../../../export/artifact-export-owner";
 import { ToolcraftArtifactExportError } from "../../../export/export-error";
 import { useToolcraftExportOwner } from "../../app-shell/toolcraft-export-context";
 import { ToolcraftSceneExportError } from "../../../export/export-frame";
@@ -33,9 +35,34 @@ export type ToolcraftPanelActionFeedback = Readonly<{
   message: string;
 }>;
 
+/** One file rendered by a runtime export (PNG/JPG or MP4/WebM), kept in memory. */
+export type ToolcraftRenderedArtifact = Readonly<{
+  blob: Blob;
+  extension: ToolcraftArtifactFileExtension;
+}>;
+
+export type ToolcraftArtifactBatchSession = Readonly<{
+  /** Renders `state` with the runtime's image or video export, without downloading it. */
+  renderArtifact: (
+    role: "export-image" | "export-video",
+    state: ToolcraftState,
+    reportProgress?: (progress: number) => void,
+  ) => Promise<ToolcraftRenderedArtifact>;
+  reportProgress: (progress: number, detail?: string) => void;
+  signal: AbortSignal;
+}>;
+
 export type ToolcraftPanelActionContext = {
   action: ToolcraftActionSchema;
   dispatch: React.Dispatch<ToolcraftCommand>;
+  /**
+   * Posta: runs a multi-file export (Export all slides) as one export job, so
+   * it gets the footer's progress and Cancel and never overlaps another
+   * export. Returns null when an export is already running.
+   */
+  exportArtifacts: <T>(
+    run: (session: ToolcraftArtifactBatchSession) => Promise<T>,
+  ) => Promise<ToolcraftArtifactJobOutcome<T>> | null;
   reportProgress: (progress: number) => void;
   reportFeedback: (feedback: ToolcraftPanelActionFeedback) => void;
   resolveMediaResource: (
@@ -197,6 +224,37 @@ export function useControlsPanelActions({
     return { reportProgress, trackResult };
   }
 
+  const exportArtifacts: ToolcraftPanelActionContext["exportArtifacts"] = (run) => {
+    const admitted = exportOwner.start((job) => run({
+      renderArtifact: async (role, state, reportProgress = noopReportProgress) => {
+        let rendered: ToolcraftRenderedArtifact | null = null;
+        await runToolcraftExportSession({
+          ...job,
+          action: { role, value: `export.${role}` },
+          cancel: exportOwner.cancel,
+          coordinator: sourceAssetCoordinator,
+          downloadArtifact: ({ blob, extension }) => {
+            rendered = { blob, extension };
+            return { fileName: `export${extension}` };
+          },
+          host: modelRenderHost,
+          pipelineLifetime,
+          rendererPipeline,
+          reportProgress,
+          retainSourceOwner,
+          sceneExport,
+          state,
+        });
+        job.signal.throwIfAborted();
+        if (!rendered) throw new Error(`The ${role} export produced no file.`);
+        return rendered;
+      },
+      reportProgress: job.reportProgress,
+      signal: job.signal,
+    }));
+    return admitted.status === "busy" ? null : admitted.completion;
+  };
+
   function runAction(
     action: ToolcraftActionSchema,
     options: { trackFooterPending?: boolean } = {},
@@ -250,6 +308,7 @@ export function useControlsPanelActions({
         result = onPanelAction?.({
           action,
           dispatch,
+          exportArtifacts,
           reportFeedback,
           reportProgress,
           resolveMediaResource,

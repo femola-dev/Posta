@@ -51,14 +51,36 @@ export function convertedName(name: string): string {
   return `${name.replace(/\.[^.]+$/u, "")} (converted).mp4`;
 }
 
-export async function convertClip(file: File, onProgress: (progress: ConvertProgress) => void): Promise<File> {
+/**
+ * Converts `file`. Aborting `signal` stops ffmpeg at once (it is terminated
+ * and loads again next time) and rejects with the signal's reason.
+ */
+export async function convertClip(file: File, onProgress: (progress: ConvertProgress) => void, signal?: AbortSignal): Promise<File> {
   onProgress({ fraction: 0, stage: "loading" });
+  signal?.throwIfAborted();
   let ffmpeg: FFmpeg;
   try {
     ffmpeg = await loadFfmpeg();
   } catch {
     throw new Error("The video converter couldn't load. Check your connection and try again.");
   }
+  signal?.throwIfAborted();
+  const stop = () => {
+    ffmpeg.terminate();
+    loaded = null;
+  };
+  signal?.addEventListener("abort", stop, { once: true });
+  try {
+    return await runConversion(ffmpeg, file, onProgress);
+  } catch (error) {
+    if (signal?.aborted) throw signal.reason;
+    throw error;
+  } finally {
+    signal?.removeEventListener("abort", stop);
+  }
+}
+
+async function runConversion(ffmpeg: FFmpeg, file: File, onProgress: (progress: ConvertProgress) => void): Promise<File> {
   const input = `input${/\.[^.]+$/u.exec(file.name)?.[0] ?? ".mp4"}`;
   const output = "output.mp4";
   const report = ({ progress }: { progress: number }) =>

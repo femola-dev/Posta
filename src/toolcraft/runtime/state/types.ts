@@ -155,7 +155,7 @@ export type ToolcraftCommand =
       feedback: ToolcraftModelAsset["lastRepairError"] | null;
       type: "media.setModelRepairError";
     }
-  | { mediaId: string; type: "media.delete" }
+  | { historyGroup?: string; label?: string; mediaId: string; type: "media.delete" }
   | { mediaIds: string[]; type: "media.reorder" }
   | {
       mediaId: string;

@@ -228,6 +228,8 @@ test("Selection's color block shows the picker itself, and the eyedropper sample
   await settledCanvasHash(page);
   const before = await readSlideHash(page, 1);
   // Clicking in the color area recolors the shape.
+  // Keep the area clear of the sticky export footer.
+  await picker.getByLabel("Color saturation and brightness", { exact: true }).scrollIntoViewIfNeeded();
   const area = (await picker.getByLabel("Color saturation and brightness", { exact: true }).boundingBox())!;
   await page.mouse.click(area.x + area.width * 0.2, area.y + area.height * 0.8);
   await expect.poll(() => readSlideHash(page, 1)).not.toBe(before);

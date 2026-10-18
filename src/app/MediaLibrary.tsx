@@ -35,8 +35,9 @@ const mediaUploadControl = {
 // --- Shared UI state --------------------------------------------------------
 
 // `status` replaces "Uploading media…" while a long step runs (a conversion).
-type LibraryState = Readonly<{ busy: boolean; error: string | null; open: boolean; status: string | null }>;
-let libraryState: LibraryState = { busy: false, error: null, open: false, status: null };
+// `cancel` stops the conversion in progress (it can take minutes).
+type LibraryState = Readonly<{ busy: boolean; cancel: (() => void) | null; error: string | null; open: boolean; status: string | null }>;
+let libraryState: LibraryState = { busy: false, cancel: null, error: null, open: false, status: null };
 const listeners = new Set<() => void>();
 function setLibraryState(patch: Partial<LibraryState>): void {
   libraryState = { ...libraryState, ...patch };
@@ -58,6 +59,17 @@ let chooser: ((replaceAssetId: string | null) => void) | null = null;
 export function chooseMediaFile(replaceAssetId: string | null = null): void {
   chooser?.(replaceAssetId);
 }
+
+// Files dropped on a slide (from Finder or the desktop) go through the same upload.
+let dropper: ((files: File[], slideId: string, point: Readonly<{ x: number; y: number }> | null) => void) | null = null;
+
+/** Adds photos and videos to `slideId`, centered on `point` (slide pixels) when given. */
+export function uploadMediaFiles(files: File[], slideId: string, point: Readonly<{ x: number; y: number }> | null = null): void {
+  dropper?.(files, slideId, point);
+}
+
+const mediaFile = /\.(jpe?g|png|webp|mp4|m4v|mov|webm|mkv)$/iu;
+export const isMediaFile = (file: File): boolean => file.type.startsWith("image/") || file.type.startsWith("video/") || mediaFile.test(file.name);
 
 export function setMediaLibraryOpen(open: boolean): void {
   setLibraryState({ open });
@@ -97,7 +109,7 @@ async function videoSize(file: File): Promise<{ width: number; height: number }>
  * browser has no decoder for (it plays in others) is converted once into one
  * every browser plays.
  */
-async function prepare(file: File): Promise<{ file: File; width: number; height: number }> {
+async function prepare(file: File, signal: AbortSignal): Promise<{ file: File; width: number; height: number }> {
   if (file.size > maxMediaBytes) {
     const gb = (file.size / 1024 ** 3).toFixed(1);
     throw new Error(`"${file.name}" is ${gb} GB; Posta takes files up to 1 GB. Trim it or export it smaller (QuickTime: File > Export As > 1080p) and upload it again.`);
@@ -114,9 +126,10 @@ async function prepare(file: File): Promise<{ file: File; width: number; height:
         status: stage === "loading"
           ? `"${file.name}" uses a video format this browser can't play. Loading the converter (31 MB, first time only)…`
           : `Converting "${file.name}" so this browser can play it… ${Math.round(fraction * 100)}%`,
-      }));
+      }), signal);
       return { file: converted, ...(await videoSize(converted)) };
     } catch (error) {
+      if (signal.aborted) throw error;
       throw named(error);
     } finally {
       setLibraryState({ status: null });
@@ -139,7 +152,9 @@ export function MediaLibraryHost() {
   const dispatch = useToolcraftDispatch();
   const input = useRef<HTMLInputElement>(null);
   const replaceId = useRef<string | null>(null);
-  const { busy, error, open, status } = useMediaLibraryState();
+  const { busy, cancel, error, open, status } = useMediaLibraryState();
+  // The file whose Delete is waiting for a yes.
+  const [confirming, setConfirming] = useState<string | null>(null);
   const mediaAssets = useToolcraftSelector((s) => s.mediaAssets);
   const deckValue = useToolcraftSelector((s) => s.values[postaTargets.deck]);
   const layoutValue = useToolcraftSelector((s) => s.values[postaTargets.layout]);
@@ -172,22 +187,49 @@ export function MediaLibraryHost() {
     dispatch({ type: "controls.setValue", target: postaTargets.layout, value: nextLayout, history: "merge", historyGroup: group, label: replacement ? "Replace media" : "Delete media" });
     writeDeck(dispatch, { ...currentDeck, slides: currentDeck.slides.map((entry) => entry.media?.assetId === assetId
       ? { ...entry, media: replacement ? { assetId: replacement } : null, ...(kind ? { mediaKind: kind } : {}) } : entry) }, { label: replacement ? "Replace media" : "Delete media", historyGroup: group });
-    dispatch({ type: "media.delete", mediaId: assetId });
+    // Same history group: one undo brings the file and its frames back.
+    if (!replacement) dispatch({ historyGroup: group, label: "Delete media", type: "media.delete", mediaId: assetId });
+    else dispatch({ type: "media.delete", mediaId: assetId });
   };
 
-  const upload = async (files: File[]) => {
-    if (!files.length || libraryState.busy) return;
-    const targetSlide = readEditorContext(store.getState()).slide?.id;
-    if (!targetSlide) return;
-    const replacing = replaceId.current;
-    replaceId.current = null;
+  // Uploads run one batch at a time; files picked or dropped meanwhile wait
+  // their turn instead of being dropped.
+  const queue = useRef<{ files: File[]; replacing: string | null; slideId: string; point: Readonly<{ x: number; y: number }> | null }[]>([]);
+  const running = useRef(false);
+
+  const enqueue = (files: File[], slideId: string | null, replacing: string | null, point: Readonly<{ x: number; y: number }> | null = null) => {
+    const targetSlide = slideId ?? readEditorContext(store.getState()).slide?.id;
+    if (!files.length || !targetSlide) return;
+    queue.current.push({ files, point, replacing, slideId: targetSlide });
+    if (!running.current) void drain();
+  };
+
+  const drain = async () => {
+    running.current = true;
     setLibraryState({ busy: true, error: null, open: true });
+    const errors: string[] = [];
+    try {
+      while (queue.current.length) {
+        const batch = queue.current.shift()!;
+        errors.push(...(await upload(batch.files, batch.slideId, batch.replacing, batch.point)));
+      }
+    } finally {
+      running.current = false;
+      setLibraryState({ busy: false, cancel: null, error: errors.length ? errors.join("\n") : null });
+    }
+  };
+
+  /** One batch. A file that fails is reported and the rest still upload. */
+  const upload = async (files: File[], targetSlide: string, replacing: string | null, point: Readonly<{ x: number; y: number }> | null): Promise<string[]> => {
+    const errors: string[] = [];
     // Persist the deck before importing so legacy migration cannot turn files into slides.
     const before = store.getState();
     if (!before.values[postaTargets.deck]) writeDeck(dispatch, readDeck(before.values, before.mediaAssets), { label: "Initialize slides" });
-    try {
-      for (const original of replacing ? files.slice(0, 1) : files) {
-        const { file, ...source } = await prepare(original);
+    for (const [index, original] of (replacing ? files.slice(0, 1) : files).entries()) {
+      const controller = new AbortController();
+      setLibraryState({ cancel: () => controller.abort() });
+      try {
+        const { file, ...source } = await prepare(original, controller.signal);
         const result = await coordinator.importBatch({ files: [file], origin: "panel", target: postaTargets.media }, mediaUploadControl);
         if (result.kind === "rejected") throw new Error(`Could not upload ${file.name}: ${result.feedback.message}`);
         if (result.kind !== "committed" || !result.assetIds[0]) throw new Error(`Could not upload ${file.name}.`);
@@ -200,17 +242,30 @@ export function MediaLibraryHost() {
           const currentLayout = readSlideLayout(current.values[postaTargets.layout], targetSlide);
           const id = crypto.randomUUID();
           const frame = initialMediaFrame(current.canvas.size, source);
-          const stagger = ((currentLayout.mediaFrames?.length ?? 0) % 5) * 24;
-          const item: MediaItem = { ...frame, x: frame.x + stagger, y: frame.y + stagger, id, assetId, fit: "fit", zoom: 100, clipStart: 0 };
+          // Dropped files land where they were dropped; the rest stagger.
+          const stagger = point ? index * 24 : ((currentLayout.mediaFrames?.length ?? 0) % 5) * 24;
+          const at = point ? { x: Math.round(point.x - frame.width / 2), y: Math.round(point.y - frame.height / 2) } : frame;
+          const item: MediaItem = { ...frame, x: at.x + stagger, y: at.y + stagger, id, assetId, fit: "fit", zoom: 100, clipStart: 0 };
           writeSlideLayout(dispatch, current.values[postaTargets.layout], targetSlide, { ...currentLayout, mediaFrames: [...(currentLayout.mediaFrames ?? []), item] }, { label: "Add media frame" });
           // The upload the user started is done: open Selection for it.
           markSelectionIntent();
           writeSelection(dispatch, { element: "media", id, slideId: targetSlide });
         }
+      } catch (err) {
+        errors.push(controller.signal.aborted
+          ? `Stopped converting "${original.name}".`
+          : err instanceof Error ? err.message : `"${original.name}" couldn't be uploaded.`);
+      } finally {
+        setLibraryState({ cancel: null });
       }
-    } catch (err) { setLibraryState({ error: err instanceof Error ? err.message : "Upload failed. Please try again." }); }
-    finally { setLibraryState({ busy: false }); }
+    }
+    return errors;
   };
+
+  useEffect(() => {
+    dropper = (files, slideId, point) => enqueue(files, slideId, null, point);
+    return () => { dropper = null; };
+  });
 
   const assets = slideMediaAssets(mediaAssets);
   const deck = readDeck({ [postaTargets.deck]: deckValue }, mediaAssets);
@@ -218,13 +273,22 @@ export function MediaLibraryHost() {
 
   return <>
     <input ref={input} type="file" accept={accept} multiple className={styles.hiddenInput} data-posta-media-input="" aria-label="Upload media"
-      onChange={(event) => { const files = Array.from(event.target.files ?? []); event.target.value = ""; void upload(files); }} />
+      onChange={(event) => {
+        const files = Array.from(event.target.files ?? []);
+        event.target.value = "";
+        const replacing = replaceId.current;
+        replaceId.current = null;
+        enqueue(files, null, replacing);
+      }} />
     {open && portalRoot && createPortal(<section role="dialog" aria-label="Uploaded media" aria-modal="false" className={libraryStyles.panel}
       onKeyDown={(event) => { event.stopPropagation(); if (event.key === "Escape") close(); }}>
       <header className={libraryStyles.header}><strong>Uploaded media</strong><Button size="icon" variant="ghost" aria-label="Close media library" onClick={close}><X /></Button></header>
       <p className={styles.hint}>All media in this deck. Select a file to find its frame.</p>
-      {busy && <p role="status" className={styles.hint}>{status ?? "Uploading media…"}</p>}
-      {error && <p role="alert" className={styles.hint}>{error}</p>}
+      {busy && <div className={styles.row}>
+        <p role="status" className={`${styles.hint} ${styles.grow}`}>{status ?? "Uploading media…"}</p>
+        {cancel && status ? <Button onClick={cancel} size="sm" variant="outline">Cancel</Button> : null}
+      </div>}
+      {error && <p role="alert" className={styles.error}>{error}</p>}
       <div className={libraryStyles.list}>
         {assets.map((asset) => {
           const placements = deck.slides.flatMap((entry, index) => {
@@ -240,15 +304,23 @@ export function MediaLibraryHost() {
               {url && (getMediaKind(asset) === "image" ? <img src={url} alt="" /> : <video src={url} muted preload="metadata" />)}
               <span><span className={libraryStyles.name}>{asset.fileName}</span><small>{placements.length ? `Slide ${[...new Set(placements.map((p) => p.number))].join(", ")}` : "Not on a slide"}</small></span>
             </button>
-            <div className={styles.row}>
+            {confirming === asset.id ? <div className={styles.confirm} role="group" aria-label={`Delete ${asset.fileName}?`}>
+              <p className={styles.hint}>{placements.length
+                ? `Used on slide${new Set(placements.map((p) => p.number)).size > 1 ? "s" : ""} ${[...new Set(placements.map((p) => p.number))].join(", ")}. Delete it from ${placements.length > 1 ? "them" : "it"} too?`
+                : "Delete this file?"}</p>
+              <div className={styles.row}>
+                <Button size="sm" variant="destructive" onClick={() => { setConfirming(null); changeReferences(asset.id, null); }}>Delete</Button>
+                <Button size="sm" variant="ghost" onClick={() => setConfirming(null)}>Cancel</Button>
+              </div>
+            </div> : <div className={styles.row}>
               <Button disabled={busy} variant="outline" onClick={() => chooseMediaFile(asset.id)}>Replace</Button>
-              <Button disabled={busy} variant="ghost" aria-label={`Delete ${asset.fileName}`} onClick={() => changeReferences(asset.id, null)}><Trash2 /> Delete</Button>
-            </div>
+              <Button disabled={busy} variant="ghost" aria-label={`Delete ${asset.fileName}`} onClick={() => setConfirming(asset.id)}><Trash2 /> Delete</Button>
+            </div>}
           </article>;
         })}
         {!assets.length && !busy && <p className={styles.hint}>No media uploaded yet.</p>}
       </div>
-      <Button disabled={busy} variant="outline" onClick={() => chooseMediaFile()}><Upload /> Add media</Button>
+      <Button variant="outline" onClick={() => chooseMediaFile()}><Upload /> {busy ? "Add more (they upload next)" : "Add media"}</Button>
     </section>, portalRoot)}
   </>;
 }

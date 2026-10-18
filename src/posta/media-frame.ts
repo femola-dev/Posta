@@ -24,8 +24,21 @@ export function readMediaFrame(value: unknown): MediaFrame | null {
 
 export type MediaItem = MediaFrame & Readonly<{
   id: string; assetId: string; fit: "fill" | "fit"; zoom: number; clipStart: number;
+  // Where the clip stops, in seconds into the file; past it the clip loops
+  // back to clipStart. Missing: it plays to its end.
+  clipEnd?: number;
   tint?: string;
 }>;
+
+/**
+ * Seconds into a clip at timeline time `seconds`: from clipStart, looping
+ * within clipStart–clipEnd when an end is set (before v4.9 no clip had one).
+ */
+export function clipTime(clipStart: number, clipEnd: number | undefined, seconds: number): number {
+  if (clipEnd === undefined || clipEnd <= clipStart) return clipStart + seconds;
+  const length = clipEnd - clipStart;
+  return clipStart + (((seconds % length) + length) % length);
+}
 
 export function readMediaItems(value: unknown): MediaItem[] {
   if (!Array.isArray(value)) return [];
@@ -37,6 +50,7 @@ export function readMediaItems(value: unknown): MediaItem[] {
     return [{ ...frame, id: item.id, assetId: item.assetId, fit: item.fit === "fill" ? "fill" as const : "fit" as const,
       ...(typeof item.tint === "string" && /^#[0-9a-f]{6}$/iu.test(item.tint) ? { tint: item.tint } : {}),
       zoom: Number.isFinite(item.zoom) ? Math.max(100, Math.min(300, item.zoom)) : 100,
-      clipStart: Number.isFinite(item.clipStart) ? Math.max(0, item.clipStart) : 0 }];
+      clipStart: Number.isFinite(item.clipStart) ? Math.max(0, item.clipStart) : 0,
+      ...(Number.isFinite(item.clipEnd) && item.clipEnd > (Number.isFinite(item.clipStart) ? item.clipStart : 0) ? { clipEnd: item.clipEnd } : {}) }];
   });
 }

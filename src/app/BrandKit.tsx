@@ -1,22 +1,25 @@
-// The brand kit: any number of logo files and the brand font files, shared by
-// every slide. Insert > Brand opens BrandPanel in a popover: drag a logo onto
+// The brand kit: the three brand colors, any number of logo files and the
+// brand font files, shared by every slide. Text set to a brand color (Light,
+// Dark, Accent) follows an edit here on every slide. Insert > Brand opens BrandPanel in a popover: drag a logo onto
 // a slide (or click it to add it to the selected slide). The file inputs and the
 // "use the font once it has loaded" step live in BrandUploadsHost, which is
 // always mounted (EditorHosts.tsx), so an upload still finishes after the
 // popover closes.
 
 import { Plus, Trash2, Upload, X } from "lucide-react";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { useToolcraftDispatch, useToolcraftMediaPresentationUrls, type ToolcraftCustomControlRendererProps } from "@/toolcraft/runtime/react";
 import { useToolcraftSourceAssetCoordinator } from "@/toolcraft/runtime/react/app-shell/toolcraft-source-asset-context";
 import { useToolcraftStore } from "@/toolcraft/runtime/react/app-shell/toolcraft-store-context";
 import type { ToolcraftControlSchema } from "@/toolcraft/runtime/schema/types";
-import { Button } from "@/toolcraft/ui";
+import { Button, Color } from "@/toolcraft/ui";
 
 import { fontsTarget, useFontCatalog } from "../posta/font-library";
 import { readSlideLayout, withSlideLayout } from "../posta/layout";
-import { postaTargets, readDeck, type MediaAsset } from "../posta/slide-model";
+import { brandDefaults, postaTargets, readBrand, readDeck, readHexColor, type MediaAsset } from "../posta/slide-model";
+import type { TextColorRole } from "../posta/layout";
+import { gestureGroup } from "./layout-commands";
 import { readEditorContext } from "./editor-context";
 import { logoDragType, placeLogo } from "./logo-placement";
 import { insertSection } from "./posta-controls";
@@ -118,6 +121,27 @@ export function BrandUploadsHost() {
   );
 }
 
+const brandColorTargets: Readonly<Record<TextColorRole, string>> = {
+  accent: postaTargets.colorAccent,
+  dark: postaTargets.colorDark,
+  light: postaTargets.colorLight,
+};
+
+/** Slide numbers where a placed logo uses this file. */
+function logoUses(state: Pick<ToolcraftCustomControlRendererProps, "state">["state"], assetId: string): number[] {
+  return readDeck(state.values, state.mediaAssets as readonly MediaAsset[]).slides.flatMap((item, index) =>
+    readSlideLayout(state.values[postaTargets.layout], item.id).logos?.some((logo) => logo.assetId === assetId) ? [index + 1] : []);
+}
+
+/** Slide numbers where text uses this uploaded font family. */
+function fontUses(state: Pick<ToolcraftCustomControlRendererProps, "state">["state"], family: string | undefined): number[] {
+  if (!family) return [];
+  return readDeck(state.values, state.mediaAssets as readonly MediaAsset[]).slides.flatMap((item, index) =>
+    readSlideLayout(state.values[postaTargets.layout], item.id).texts.some((box) => box.fontSource === "uploaded" && box.family === family) ? [index + 1] : []);
+}
+
+const usedOn = (numbers: readonly number[]) => numbers.length ? `Used on slide${numbers.length > 1 ? "s" : ""} ${numbers.join(", ")}. ` : "";
+
 export function logoAssets(mediaAssets: readonly MediaAsset[]): MediaAsset[] {
   return mediaAssets.filter((asset) => asset.sourceTarget === postaTargets.logo && asset.lifecycle !== "unavailable");
 }
@@ -130,8 +154,14 @@ export function BrandPanel({ dispatch, state }: Pick<ToolcraftCustomControlRende
   const urls = useToolcraftMediaPresentationUrls(state.mediaAssets);
   const { slide } = readEditorContext(state);
 
-  // Removing a logo file also removes it from every slide it was placed on.
+  const brand = readBrand(state.values);
+  // The logo or font file whose Remove is waiting for a yes.
+  const [confirming, setConfirming] = useState<string | null>(null);
+
+  // Removing a logo file also removes it from every slide it was placed on,
+  // in one undo step.
   const removeLogo = (assetId: string) => {
+    const group = `posta-remove-logo-${assetId}-${Date.now()}`;
     let layoutValue: unknown = state.values[postaTargets.layout];
     for (const item of readDeck(state.values, state.mediaAssets as readonly MediaAsset[]).slides) {
       const layout = readSlideLayout(layoutValue, item.id);
@@ -140,14 +170,54 @@ export function BrandPanel({ dispatch, state }: Pick<ToolcraftCustomControlRende
       }
     }
     if (layoutValue !== state.values[postaTargets.layout]) {
-      dispatch({ label: "Remove logo", target: postaTargets.layout, type: "controls.setValue", value: layoutValue });
+      dispatch({ history: "merge", historyGroup: group, label: "Remove logo", target: postaTargets.layout, type: "controls.setValue", value: layoutValue });
     }
-    dispatch({ mediaId: assetId, type: "media.delete" });
+    dispatch({ historyGroup: group, label: "Remove logo", mediaId: assetId, type: "media.delete" });
   };
 
   return (
     <div className={styles.stack} data-posta-brand="">
-      <div className={styles.stack}>
+      <div className={styles.stack} data-posta-brand-colors="">
+        <span className={styles.groupTitle}>Colors</span>
+        <div className={styles.brandColors}>
+          {(["light", "dark", "accent"] as const).map((role) => (
+            <Color
+              hex={brand.colors[role]}
+              key={role}
+              name={role === "light" ? "Light" : role === "dark" ? "Dark" : "Accent"}
+              onValueChange={(value, meta) => {
+                const hex = readHexColor(value.hex);
+                if (!hex || hex === brand.colors[role]) return;
+                const historyGroup = gestureGroup(meta, `posta-brand-${role}`);
+                dispatch({
+                  history: historyGroup ? "merge" : "record",
+                  ...(historyGroup ? { historyGroup } : {}),
+                  label: "Change brand color",
+                  target: brandColorTargets[role],
+                  type: "controls.setValue",
+                  value: hex,
+                });
+              }}
+              showLabel
+            />
+          ))}
+        </div>
+        <p className={styles.hint}>
+          Text set to Light, Dark or Accent follows these on every slide.
+          {(["light", "dark", "accent"] as const).some((role) => brand.colors[role] !== brandDefaults.colors[role]) ? (
+            <>
+              {" "}
+              <button className={styles.linkButton} onClick={() => dispatch({
+                label: "Reset brand colors",
+                type: "controls.apply",
+                values: Object.fromEntries((["light", "dark", "accent"] as const).map((role) => [brandColorTargets[role], brandDefaults.colors[role]])),
+              })} type="button">Reset</button>
+            </>
+          ) : null}
+        </p>
+      </div>
+
+      <div className={`${styles.stack} ${styles.group}`}>
         <span className={styles.groupTitle}>Logos</span>
         {logos.length > 0 ? (
           <ul aria-label="Brand logos" className={styles.logoGrid}>
@@ -172,7 +242,7 @@ export function BrandPanel({ dispatch, state }: Pick<ToolcraftCustomControlRende
                   <Button
                     aria-label={`Remove ${asset.fileName}`}
                     className={styles.logoRemove}
-                    onClick={() => removeLogo(asset.id)}
+                    onClick={() => setConfirming(asset.id)}
                     size="icon-xs"
                     title={`Remove ${asset.fileName} from the brand kit and every slide`}
                     type="button"
@@ -194,6 +264,17 @@ export function BrandPanel({ dispatch, state }: Pick<ToolcraftCustomControlRende
             <Upload /> Upload logos
           </Button>
         )}
+        {confirming && logos.some((asset) => asset.id === confirming) ? (
+          <div aria-label="Remove logo?" className={styles.confirm} role="group">
+            <p className={styles.hint}>
+              {usedOn(logoUses(state, confirming))}Remove {logos.find((asset) => asset.id === confirming)!.fileName}{logoUses(state, confirming).length ? " from the brand kit and those slides" : ""}?
+            </p>
+            <div className={styles.row}>
+              <Button onClick={() => { removeLogo(confirming); setConfirming(null); }} size="sm" type="button" variant="destructive">Remove</Button>
+              <Button onClick={() => setConfirming(null)} size="sm" type="button" variant="ghost">Cancel</Button>
+            </div>
+          </div>
+        ) : null}
         <p className={styles.hint}>
           {logos.length > 0
             ? "Drag a logo onto any slide, or click it to add it to the selected slide."
@@ -215,7 +296,7 @@ export function BrandPanel({ dispatch, state }: Pick<ToolcraftCustomControlRende
                 </span>
                 <Button
                   aria-label={`Remove ${file.fileName}`}
-                  onClick={() => dispatch({ mediaId: file.assetId, type: "media.delete" })}
+                  onClick={() => setConfirming(file.assetId)}
                   size="icon-sm"
                   title={`Remove ${file.fileName}`}
                   type="button"
@@ -227,10 +308,25 @@ export function BrandPanel({ dispatch, state }: Pick<ToolcraftCustomControlRende
             ))}
           </ul>
         ) : null}
+        {confirming && catalog.files.some((file) => file.assetId === confirming) ? (() => {
+          const file = catalog.files.find((item) => item.assetId === confirming)!;
+          const uses = fontUses(state, file.info?.family);
+          return (
+            <div aria-label="Remove font?" className={styles.confirm} role="group">
+              <p className={styles.hint}>
+                {usedOn(uses)}Remove {file.fileName}?{uses.length ? " That text falls back to the system font until you upload it again." : ""}
+              </p>
+              <div className={styles.row}>
+                <Button onClick={() => { dispatch({ mediaId: file.assetId, type: "media.delete" }); setConfirming(null); }} size="sm" type="button" variant="destructive">Remove</Button>
+                <Button onClick={() => setConfirming(null)} size="sm" type="button" variant="ghost">Cancel</Button>
+              </div>
+            </div>
+          );
+        })() : null}
         <Button onClick={chooseFontFiles} type="button" variant="outline">
           <Upload /> Upload font
         </Button>
-        <p className={styles.hint}>TTF, OTF or WOFF. Uploaded fonts travel with this project; fonts installed on this Mac are in the font menu.</p>
+        <p className={styles.hint}>TTF, OTF or WOFF. Uploaded fonts travel with this project; fonts installed on this computer are in the font menu.</p>
       </div>
     </div>
   );

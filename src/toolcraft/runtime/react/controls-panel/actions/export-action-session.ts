@@ -9,7 +9,7 @@ import { renderToolcraftRuntimeSceneToCanvas } from "../../canvas/runtime-scene-
 import { runToolcraftExportAction, type ToolcraftExportActionRequest } from "./export-action-runner";
 
 type ExportSessionRequest = ToolcraftArtifactJobContext & Pick<
-  ToolcraftExportActionRequest, "action" | "rendererPipeline" | "sceneExport"
+  ToolcraftExportActionRequest, "action" | "downloadArtifact" | "rendererPipeline" | "sceneExport"
 > & Readonly<{
   cancel: () => void;
   coordinator: ToolcraftSourceAssetCoordinator;
@@ -38,6 +38,7 @@ export async function runToolcraftExportSession(request: ExportSessionRequest): 
     const loadImage = resources.loadImage;
     return await runToolcraftExportAction({
       action: request.action,
+      downloadArtifact: request.downloadArtifact,
       renderRuntimeScene: (canvas, frame, frameState) => renderToolcraftRuntimeSceneToCanvas({
         canvas,
         host: request.host,

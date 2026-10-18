@@ -5,6 +5,7 @@ import {
   type ToolcraftArtifactDownloadResult,
 } from "./artifact-download";
 import type { ToolcraftArtifactExportRequest } from "./artifact-export-request";
+import { resolveToolcraftExportBaseFileName } from "./product-export-renderer";
 import { resolveToolcraftVideoExportSettings } from "./artifact-export-settings";
 import { renderToolcraftArtifactFrame } from "./artifact-frame-renderer";
 import { resolveToolcraftArtifactProductFrame } from "./artifact-scene-frame";
@@ -129,13 +130,13 @@ export async function exportToolcraftVideoArtifact(
     if (blob.size > TOOLCRAFT_MAX_VIDEO_ARTIFACT_BYTES) {
       throw new ToolcraftArtifactExportError({
         code: "video-artifact-too-large",
-        message: "The encoded video exceeds Toolcraft's artifact limit.",
+        message: "The video is too large to save. Shorten it or lower the resolution.",
       });
     }
     (request.downloadArtifact ?? downloadToolcraftArtifact)({
       blob,
       extension: backend.extension,
-      rawBaseFileName: request.exportRenderer?.baseFileName ?? "toolcraft-export",
+      rawBaseFileName: resolveToolcraftExportBaseFileName(request.exportRenderer, request.state),
     });
     request.reportProgress(1);
 
@@ -159,7 +160,7 @@ export async function exportToolcraftVideoArtifact(
     if (request.signal.aborted && error === request.signal.reason) throw error;
     throw normalizeToolcraftExportError(error, {
       code: "video-encode-failed",
-      message: "Toolcraft could not encode the video export.",
+      message: "Posta couldn't encode the video. Try a lower resolution or the other video format.",
     });
   } finally {
     canvas.width = 1;

@@ -274,15 +274,19 @@ export async function settledCanvasHash(page: Page): Promise<string> {
   throw new Error("Canvas output did not settle.");
 }
 
+// Hashes the slide's exact pixels. A 1:1 copy, not a scaled-down one: Safari
+// can scale the same pixels to slightly different results from one call to
+// the next, so a downscaled hash changed with nothing redrawn.
 export async function readSlideHash(page: Page, number: number): Promise<string> {
   return page.evaluate((n) => {
     const canvas = document.querySelector<HTMLCanvasElement>(`[data-posta-slide="${n}"] canvas`);
     if (!canvas || canvas.width === 0) return "missing";
-    const probe = new OffscreenCanvas(32, 40);
-    const ctx = probe.getContext("2d")!;
-    ctx.drawImage(canvas, 0, 0, 32, 40);
+    const probe = new OffscreenCanvas(canvas.width, canvas.height);
+    const ctx = probe.getContext("2d", { willReadFrequently: true })!;
+    ctx.drawImage(canvas, 0, 0);
+    const pixels = new Uint32Array(ctx.getImageData(0, 0, canvas.width, canvas.height).data.buffer);
     let hash = 2166136261;
-    for (const value of ctx.getImageData(0, 0, 32, 40).data) hash = Math.imul(hash ^ value, 16777619);
+    for (const value of pixels) hash = Math.imul(hash ^ value, 16777619);
     return (hash >>> 0).toString(16);
   }, number);
 }

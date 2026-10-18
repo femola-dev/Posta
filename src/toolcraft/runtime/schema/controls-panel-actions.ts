@@ -57,13 +57,20 @@ function isPrimaryPanelAction(action: ToolcraftControlActionSchema): boolean {
 function orderPanelActions(
   actions: readonly ToolcraftControlActionSchema[],
 ): ToolcraftControlActionSchema[] {
-  // Posta: with more than two footer actions (Export PNG, Export MP4 and
-  // Posta's Export GIF), the image export comes first, then the other
-  // secondary actions, then the primary one, which spans the last row.
+  // Posta: with more than two footer actions (Export PNG, Export MP4,
+  // Posta's Export GIF and Export all slides), the single-slide exports come
+  // first (image, then video), then the other secondary actions, then the
+  // primary one. When the app adds its own primary action (Export all
+  // slides), the runtime's video export is outlined like the others.
   if (actions.length > 2) {
+    const role = (action: ToolcraftControlActionSchema) => (typeof action === "string" ? undefined : action.role);
+    const appPrimary = actions.some((action) => isPrimaryPanelAction(action) && role(action) === undefined);
+    const resolved = appPrimary
+      ? actions.map((action) => (typeof action !== "string" && action.role === "export-video" ? { ...action, variant: "outline" as const } : action))
+      : actions;
     const rank = (action: ToolcraftControlActionSchema) =>
-      typeof action !== "string" && action.role === "export-image" ? 0 : isPrimaryPanelAction(action) ? 2 : 1;
-    return [...actions].sort((left, right) => rank(left) - rank(right));
+      role(action) === "export-image" ? 0 : role(action) === "export-video" ? 1 : isPrimaryPanelAction(action) ? 3 : 2;
+    return [...resolved].sort((left, right) => rank(left) - rank(right));
   }
   if (actions.length !== 2) {
     return [...actions];

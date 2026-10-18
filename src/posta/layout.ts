@@ -23,8 +23,15 @@ export type LineHeight =
   | Readonly<{ unit: "percent"; value: number }>
   | Readonly<{ unit: "px"; value: number }>;
 
+// A text effect drawn behind the letters (shadow), around them (outline) or
+// behind each line (highlight), in `effectColor`.
+export type TextEffect = "shadow" | "outline" | "highlight";
+export const textEffectDefaults: Readonly<Record<TextEffect, string>> = { highlight: "#FF5A36", outline: "#000000", shadow: "#00000099" };
+
 export type TextBox = Readonly<{
   align: TextAlignH;
+  effect?: TextEffect;
+  effectColor?: string;
   color: TextColorRole | `#${string}`;
   // Uploaded font family name; null uses the system font.
   family: string | null;
@@ -79,6 +86,10 @@ export type SlideLayout = Readonly<{
   media: MediaPosition;
   order?: readonly ElementRef[];
   opacity?: Readonly<Record<string, number>>;
+  // Layers hidden (not drawn, not exported) or locked (not picked or moved on
+  // the canvas), by opacityKey ("text:<id>").
+  hidden?: readonly string[];
+  locked?: readonly string[];
   mediaFrames?: readonly MediaItem[];
   logos?: readonly LogoItem[];
   // Before v4 a slide showed the one logo file at one frame (DeckSlide.logo
@@ -135,6 +146,8 @@ export function readTextBox(value: unknown): TextBox | null {
   if (typeof item.id !== "string" || item.id === "") return null;
   return {
     align: oneOf(item.align, ["left", "center", "right"], "left"),
+    ...(item.effect === "shadow" || item.effect === "outline" || item.effect === "highlight" ? { effect: item.effect } : {}),
+    ...(typeof item.effectColor === "string" && /^#[0-9a-f]{6}(?:[0-9a-f]{2})?$/iu.test(item.effectColor) ? { effectColor: item.effectColor } : {}),
     color: typeof item.color === "string" && /^#[0-9a-f]{6}$/iu.test(item.color)
       ? item.color as `#${string}`
       : oneOf(item.color, ["light", "dark", "accent"], "light"),
@@ -186,6 +199,8 @@ export function readSlideLayout(layout: unknown, slideId: string): SlideLayout {
     ...(typeof item.mediaTint === "string" && /^#[0-9a-f]{6}$/iu.test(item.mediaTint) ? { mediaTint: item.mediaTint } : {}),
     ...(Array.isArray(item.mediaFrames) ? { mediaFrames: readMediaItems(item.mediaFrames) } : {}),
     ...(Array.isArray(item.order) ? { order: item.order.map(readElementRef).filter((ref): ref is ElementRef => ref !== null) } : {}),
+    ...(Array.isArray(item.hidden) ? { hidden: item.hidden.filter((key): key is string => typeof key === "string") } : {}),
+    ...(Array.isArray(item.locked) ? { locked: item.locked.filter((key): key is string => typeof key === "string") } : {}),
     ...(item.opacity ? { opacity: Object.fromEntries(Object.entries(record(item.opacity)).flatMap(([key, value]) => typeof value === "number" && Number.isFinite(value) ? [[key, clamp(value, 0, 1)]] : [])) } : {}),
     media: { x: clamp(num(media.x, 0), -1, 1), y: clamp(num(media.y, 0), -1, 1) },
     texts,

@@ -109,6 +109,11 @@ export const postaVersions: readonly PostaVersion[] = [
     summary: "Export all slides, editable brand colors, slide and layer menus, snapping, copy and paste, text effects, clip ranges, project backup and a crash screen, and a faster, lighter editor.",
     version: "4.9",
   },
+  {
+    date: "2026-10-18",
+    summary: "Resolution scale removed from Canvas settings: it no longer changed the preview or exports.",
+    version: "4.10",
+  },
 ];
 
 export const latestPostaVersion = postaVersions[postaVersions.length - 1]!.version;

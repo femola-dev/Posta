@@ -34,6 +34,11 @@ Releases before 2026-10-14 used patch numbers such as 1.2.1 for new features. Th
 4. Run `npm run version:archive` to freeze the build.
 5. Commit and push to `main`. GitHub keeps every frozen copy; Cloudflare deploys only the latest app (`npm run build:deploy` + `npx wrangler deploy`, see "Deploying" in `AGENTS.md`).
 
+## v4.10 — 2026-10-18
+
+- **Resolution scale removed.** The setting in Canvas settings did nothing after v4.9: the preview draws at your screen's resolution and image and video exports at their own. Work saved with it opens as before.
+- **A steadier Safari test.** The "one video placed twice" browser test now waits for both uploads before checking, so it no longer fails at random in Safari.
+
 ## v4.9 — 2026-10-18
 
 From a full review of performance, UX and the codebase.

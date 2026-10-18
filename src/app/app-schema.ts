@@ -16,7 +16,6 @@ export const appSchema = defineToolcraft({
     canvas: {
       draggable: true,
       enabled: true,
-      renderScale: true,
       // A new workspace starts on Reel (9:16, see slideFormats in slide-model.ts).
       size: { height: 1920, unit: "px", width: 1080 },
       sizing: { mode: "editable-output" },

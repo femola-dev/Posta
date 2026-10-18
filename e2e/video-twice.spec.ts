@@ -11,7 +11,10 @@ type Point = Readonly<{ x: number; y: number }>;
 
 /** A point inside each media frame that the other frame doesn't cover, as slide fractions. */
 async function framePoints(page: Page): Promise<[Point, Point]> {
-  const boxes = await page.locator('[data-posta-slide="1"] [data-posta-media-frame]').evaluateAll((nodes) =>
+  const frames = page.locator('[data-posta-slide="1"] [data-posta-media-frame]');
+  // The second upload can still be landing (slower in WebKit).
+  await expect(frames).toHaveCount(2);
+  const boxes = await frames.evaluateAll((nodes) =>
     nodes.map((node) => {
       const style = (node as HTMLElement).style;
       const value = (name: "height" | "left" | "top" | "width") => Number.parseFloat(style[name]) / 100;

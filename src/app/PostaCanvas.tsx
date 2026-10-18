@@ -298,9 +298,8 @@ export function PostaCanvas() {
 
   if (frame.kind !== "ready") return null;
   const dpr = window.devicePixelRatio || 1;
-  // One backing pixel per screen pixel. Resolution scale (canvas.renderScale)
-  // does not supersample the preview; image and video export render at their
-  // own resolution.
+  // One backing pixel per screen pixel; image and video export render at
+  // their own resolution.
   const desiredScale = (settledZoom / 100) * dpr;
   const budgetScale = Math.sqrt(backingPixelBudget / Math.max(1, slides.length * size.width * size.height));
   const backingScale = Math.max(0.1, Math.min(desiredScale, budgetScale));

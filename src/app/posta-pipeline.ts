@@ -56,7 +56,7 @@ export const postaPipeline = registerToolcraftRendererPipeline<{
       interaction: "control-drag",
       invalidates: ["preview"],
       mustNotInvalidate: ["source-decode", "text-layout"],
-      targets: [t.logoWidth, "canvas.renderScale"],
+      targets: [t.logoWidth],
     },
     {
       interaction: "control-change",
@@ -120,8 +120,8 @@ export const postaPipeline = registerToolcraftRendererPipeline<{
     {
       cost: { dimensions: [], frequency: "frame", relationship: "constant" },
       id: "preview",
-      inputs: [...postaLayoutTargets, "timeline.time", "canvas.renderScale", "canvas.zoom"],
-      invalidatedBy: [...postaLayoutTargets, "timeline.time", "canvas.renderScale", "canvas.zoom"],
+      inputs: [...postaLayoutTargets, "timeline.time", "canvas.zoom"],
+      invalidatedBy: [...postaLayoutTargets, "timeline.time", "canvas.zoom"],
       kind: "composite",
       lifecycle: { cache: "none", resourceScope: "call" },
       output: "preview",

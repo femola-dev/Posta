@@ -86,7 +86,7 @@ export function searchToolcraftDiscreteCombinations<T>(
 
     let cursor = indices.length - 1;
     while (cursor >= 0) {
-      indices[cursor] += 1;
+      indices[cursor] = indices[cursor]! + 1;
       if (indices[cursor]! < domains[cursor]!.length) break;
       indices[cursor] = 0;
       cursor -= 1;

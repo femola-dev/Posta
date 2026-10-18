@@ -15,7 +15,7 @@ function getImplicitStandaloneSectionTitle(
     .filter((name): name is string => Boolean(name));
 
   if (names.length === 1) {
-    return names[0];
+    return names[0]!;
   }
 
   if (names.length === 2) {

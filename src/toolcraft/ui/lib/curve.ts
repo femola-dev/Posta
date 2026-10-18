@@ -34,21 +34,22 @@ export function createCurveEvaluator(
     const first = points[0];
     if (!first) return 0;
     if (x <= first.x) return first.y;
-    const last = points[points.length - 1];
+    // Indexes below stay in range: first.x < x < last.x.
+    const last = points[points.length - 1]!;
     if (x >= last.x) return last.y;
     let index = 1;
-    while (x > points[index].x) index++;
-    const left = points[index - 1],
-      right = points[index];
+    while (x > points[index]!.x) index++;
+    const left = points[index - 1]!,
+      right = points[index]!;
     const dx = right.x - left.x;
     const t = (x - left.x) / dx,
       t2 = t * t,
       t3 = t2 * t;
     return clampCurveValue(
       (2 * t3 - 3 * t2 + 1) * left.y +
-        (t3 - 2 * t2 + t) * dx * tangents[index - 1] +
+        (t3 - 2 * t2 + t) * dx * tangents[index - 1]! +
         (-2 * t3 + 3 * t2) * right.y +
-        (t3 - t2) * dx * tangents[index],
+        (t3 - t2) * dx * tangents[index]!,
     );
   };
 }
@@ -56,19 +57,19 @@ export function createCurveEvaluator(
 function getSmoothTangents(points: readonly CurvePoint[]): number[] {
   if (points.length < 2) return points.map(() => 0);
   if (points.length === 2) {
-    const slope = getSlope(points[0], 0, points);
+    const slope = getSlope(points[0]!, 0, points);
     return [slope, slope];
   }
   const tangents = points.map((_, index) => {
     if (index === 0 || index === points.length - 1) return 0;
-    const previous = points[index - 1],
-      next = points[index + 1];
+    const previous = points[index - 1]!,
+      next = points[index + 1]!;
     return (next.y - previous.y) / Math.max(Number.EPSILON, next.x - previous.x);
   });
   // Zero endpoint curvature, with each interior tangent following its neighbors.
-  tangents[0] = (3 * getSlope(points[0], 0, points) - tangents[1]) / 2;
+  tangents[0] = (3 * getSlope(points[0]!, 0, points) - tangents[1]!) / 2;
   const last = points.length - 1;
-  tangents[last] = (3 * getSlope(points[last - 1], last - 1, points) - tangents[last - 1]) / 2;
+  tangents[last] = (3 * getSlope(points[last - 1]!, last - 1, points) - tangents[last - 1]!) / 2;
   return tangents;
 }
 
@@ -78,7 +79,7 @@ function getMonotoneTangents(points: readonly CurvePoint[]): number[] {
   }
 
   if (points.length === 2) {
-    const slope = getSlope(points[0], 0, points);
+    const slope = getSlope(points[0]!, 0, points);
 
     return [slope, slope];
   }
@@ -150,7 +151,8 @@ function getEndpointTangent({
 }
 
 function getSlope(point: CurvePoint, index: number, points: readonly CurvePoint[]): number {
-  const nextPoint = points[index + 1];
+  // Only called for points that have a next point.
+  const nextPoint = points[index + 1]!;
   const deltaX = Math.max(Number.EPSILON, nextPoint.x - point.x);
 
   return (nextPoint.y - point.y) / deltaX;

@@ -76,7 +76,7 @@ function hasUnsafeInlineSwitchLabels(
     .map((controlId) => [controlId, controlsById[controlId]] as const)
     .filter(
       (entry): entry is readonly [string, ToolcraftControlSchema] =>
-        Boolean(entry[1]) && entry[1].type === "switch",
+        entry[1]?.type === "switch",
     );
 
   return (
@@ -85,7 +85,7 @@ function hasUnsafeInlineSwitchLabels(
   );
 }
 
-function isBooleanControl(control: ToolcraftControlSchema | undefined): boolean {
+function isBooleanControl(control: ToolcraftControlSchema | undefined): control is ToolcraftControlSchema {
   return control?.type === "checkbox" || control?.type === "switch";
 }
 

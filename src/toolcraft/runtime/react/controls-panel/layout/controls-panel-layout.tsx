@@ -127,7 +127,7 @@ export function getControlRenderGroups(
     while (
       entries[index] &&
       getColorBankKey(
-        entries[index][1],
+        entries[index]![1],
         sectionHasOnlyColorFields,
       ) === colorBankKey
     ) {

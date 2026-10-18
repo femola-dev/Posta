@@ -115,8 +115,8 @@ export function getCurvePath(
   const stops = [...new Set([0, ...normalized.map((point) => point.x), 1])];
   const vertices = [mapPointToSvg({ x: 0, y: evaluate(0) })];
   for (let index = 1; index < stops.length; index++) {
-    const start = stops[index - 1],
-      end = stops[index];
+    const start = stops[index - 1]!,
+      end = stops[index]!;
     // Sample each segment, retaining exact knots even for steep, narrow features.
     const count = Math.max(24, Math.ceil((end - start) * 512));
     for (let step = 1; step <= count; step++) {

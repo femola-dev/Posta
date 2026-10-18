@@ -184,7 +184,7 @@ function FileDropControlBase<
       files.forEach((file) => onFileSelect?.(file));
       return;
     }
-    onFileSelect?.(files[0]);
+    onFileSelect?.(files[0]!);
   }
 
   function openFileDialog(): void {
@@ -418,7 +418,7 @@ function FileDropControlBase<
           />
         ) : (
           <FileDropSinglePreview
-            item={renderableItems[0]}
+            item={renderableItems[0]!}
             onActivate={openFileDialog}
             onRemove={
               usesLegacyPresentation

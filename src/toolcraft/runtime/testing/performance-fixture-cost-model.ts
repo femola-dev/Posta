@@ -72,6 +72,7 @@ export function getToolcraftGenericPassPressure(
     const value = values[dimensionId];
     return dimension &&
       boundary !== undefined &&
+      value !== undefined &&
       hasOwnToolcraftFixtureKey(values, dimensionId)
       ? [getDimensionCost(dimension, boundary, value)]
       : [];

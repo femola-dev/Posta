@@ -245,7 +245,7 @@ export function areEasingControlPointsEqual(
   first: TimelineBezierControlPoints,
   second: TimelineBezierControlPoints,
 ): boolean {
-  return first.every((point, index) => Math.abs(point - second[index]) < 0.0001);
+  return first.every((point, index) => Math.abs(point - second[index]!) < 0.0001);
 }
 
 function getTimelineEasingAnimationProgress(progress: number): number {
@@ -260,7 +260,7 @@ export function interpolateTimelineEasingControlPoints(
   const easedProgress = getTimelineEasingAnimationProgress(Math.max(0, Math.min(1, progress)));
 
   return from.map(
-    (point, index) => point + (to[index] - point) * easedProgress,
+    (point, index) => point + (to[index]! - point) * easedProgress,
   ) as TimelineBezierControlPoints;
 }
 

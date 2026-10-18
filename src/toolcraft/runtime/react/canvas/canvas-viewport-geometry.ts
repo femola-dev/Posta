@@ -54,15 +54,15 @@ export function getCanvasPointerDistance(
 function getFirstTouchPair(
   pointers: ReadonlyMap<number, ToolcraftPoint>,
 ): readonly [CanvasPointerPosition, CanvasPointerPosition] | null {
-  const entries = Array.from(pointers.entries()).slice(0, 2);
+  const [first, second] = Array.from(pointers.entries());
 
-  if (entries.length < 2) {
+  if (!first || !second) {
     return null;
   }
 
   return [
-    { pointerId: entries[0][0], ...entries[0][1] },
-    { pointerId: entries[1][0], ...entries[1][1] },
+    { pointerId: first[0], ...first[1] },
+    { pointerId: second[0], ...second[1] },
   ];
 }
 

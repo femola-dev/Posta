@@ -124,7 +124,7 @@ export type ToolcraftCommand =
       lifecycle: "ready" | "unavailable";
       type: "media.setBinaryResourceState";
     }
-  | { mediaId: string; type: "media.delete" }
+  | { historyGroup?: string; label?: string; mediaId: string; type: "media.delete" }
   | { mediaIds: string[]; type: "media.reorder" }
   | {
       mediaId: string;

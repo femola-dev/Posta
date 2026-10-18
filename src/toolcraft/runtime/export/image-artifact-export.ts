@@ -9,6 +9,7 @@ import {
   type ToolcraftArtifactFileExtension,
 } from "./artifact-download";
 import type { ToolcraftArtifactExportRequest } from "./artifact-export-request";
+import { resolveToolcraftExportBaseFileName } from "./product-export-renderer";
 import { resolveToolcraftImageExportSettings } from "./artifact-export-settings";
 import { renderToolcraftArtifactFrame } from "./artifact-frame-renderer";
 import { resolveToolcraftStillArtifactContentFrame } from "./still-artifact-content-frame";
@@ -50,7 +51,7 @@ function encodeCanvas(
             reject(
               new ToolcraftArtifactExportError({
                 code: "image-encode-failed",
-                message: "Toolcraft could not encode the image export.",
+                message: "Posta couldn't encode the image. Try a lower resolution.",
               }),
             );
           }
@@ -63,7 +64,7 @@ function encodeCanvas(
         new ToolcraftArtifactExportError(
           {
             code: "image-encode-failed",
-            message: "Toolcraft could not encode the image export.",
+            message: "Posta couldn't encode the image. Try a lower resolution.",
           },
           { cause: error },
         ),
@@ -135,8 +136,7 @@ export async function exportToolcraftImageArtifact(
     (request.downloadArtifact ?? downloadToolcraftArtifact)({
       blob,
       extension,
-      rawBaseFileName:
-        request.exportRenderer?.baseFileName ?? "toolcraft-export",
+      rawBaseFileName: resolveToolcraftExportBaseFileName(request.exportRenderer, request.state),
     });
     request.reportProgress(1);
 

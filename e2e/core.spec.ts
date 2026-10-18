@@ -117,13 +117,18 @@ test("media goes on the selected slide and export saves the selected slide", asy
 
   // Removing media leaves the background.
   await mediaPanel(page).getByRole("button", { name: /Uploaded media/ }).click();
-  await page.getByRole("dialog", { name: "Uploaded media" }).getByRole("button", { name: "Delete posta-clip-h264.mp4", exact: true }).click();
+  const library = page.getByRole("dialog", { name: "Uploaded media" });
+  await library.getByRole("button", { name: "Delete posta-clip-h264.mp4", exact: true }).click();
+  // Deleting asks first, naming the slides that use the file.
+  const confirm = library.getByRole("group", { name: "Delete posta-clip-h264.mp4?" });
+  await expect(confirm).toContainText("Used on slide 3.");
+  await confirm.getByRole("button", { name: "Delete", exact: true }).click();
   await expect.poll(() => slideCenterColor(page, 3)).toEqual([0, 0, 0]);
 });
 
 test("version menu in the top-left corner lists every build and opens frozen ones", async ({ page }) => {
   await openPosta(page);
-  const trigger = page.getByRole("button", { name: "Posta version" });
+  const trigger = page.getByRole("button", { name: "App version" });
   const box = (await trigger.boundingBox())!;
   expect(box.x).toBeLessThan(40);
   expect(box.y).toBeLessThan(40);

@@ -94,9 +94,11 @@ export async function createProjectFile(): Promise<{ blob: Blob; fileName: strin
   if (!workspace) throw new ProjectFileError("There is no saved work in this browser to download.");
   const repository = openRepository();
   try {
-    const { missingRefs, resources } = await gatherProjectResources(workspaceResourceRefs(workspace), async (ref) =>
-      repository ? repository.get(ref) : null,
-    );
+    const { missingRefs, resources } = await gatherProjectResources(workspaceResourceRefs(workspace), async (ref) => {
+      // Stored files are Blobs; the zip needs their bytes.
+      const entry = repository ? await repository.get(ref) : null;
+      return entry ? { bytes: new Uint8Array(await entry.blob.arrayBuffer()), contentType: entry.contentType, dependencies: entry.dependencies } : null;
+    });
     const project: PostaProject = {
       exportedAt: new Date().toISOString(),
       missingRefs,
@@ -157,7 +159,7 @@ export async function restoreProject(project: PostaProject): Promise<void> {
       const lease = await repository.beginLease(`posta-open-project-${Date.now()}`);
       try {
         for (const resource of project.resources) {
-          await lease.put(resource.ref, resource.bytes, {
+          await lease.put(resource.ref, new Blob([resource.bytes as Uint8Array<ArrayBuffer>], { type: resource.contentType }), {
             contentType: resource.contentType,
             dependencies: resource.dependencies,
             durable: true,

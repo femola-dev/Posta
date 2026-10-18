@@ -182,7 +182,7 @@ export function IconPicker({ onPick }: Readonly<{ onPick: (full: string, svg: st
       <StaticSelect ariaLabel="Icon family" onValueChange={setPrefix} options={iconSets} size="sm" value={prefix} />
       {!searching ? <StaticSelect ariaLabel="Icon category" onValueChange={setCategory} options={categoryOptions} size="sm" value={category} /> : null}
       {status.kind === "error" ? (
-        <p className={styles.hint} role="alert">Couldn't reach Iconify. Check your connection and try again.</p>
+        <p className={styles.error} role="alert">Couldn't reach Iconify. Check your connection and try again.</p>
       ) : searching && status.kind === "done" && shown === 0 ? (
         <p className={styles.hint}>No {style} icons match "{term}". Try another style or word.</p>
       ) : (
@@ -204,7 +204,7 @@ export function IconPicker({ onPick }: Readonly<{ onPick: (full: string, svg: st
           Show more icons
         </Button>
       ) : null}
-      {insertError ? <p className={styles.hint} role="alert">{insertError}</p> : null}
+      {insertError ? <p className={styles.error} role="alert">{insertError}</p> : null}
       <p className={styles.hint}>
         {searching ? "Icons from Iconify, grouped by icon set; each set has its own open-source license." : "Popular icons from Iconify. Choose a family or search to find more."}
       </p>

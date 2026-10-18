@@ -4,8 +4,10 @@ import {
 } from "@/toolcraft/runtime";
 import { composeToolcraftApp } from "@/toolcraft/runtime/react";
 import { setToolcraftControlsSectionGroups } from "@/toolcraft/runtime/react/controls-panel/layout/controls-panel-section-group";
+import { setToolcraftPanelActionsNote } from "@/toolcraft/runtime/react/controls-panel/renderers/panel-actions-status";
 import { setToolcraftCanvasCenterResolver } from "@/toolcraft/runtime/state/canvas-reducer";
 
+import { selectedSlideBaseFileName } from "../posta/export-all";
 import { renderSlide } from "../posta/render-slide";
 import {
   resolveLogo,
@@ -23,10 +25,13 @@ import { CanvasRulers } from "./CanvasRulers";
 import { PostaCanvas } from "./PostaCanvas";
 import { EditorHosts } from "./EditorHosts";
 import { InsertControl } from "./InsertControl";
+import { LayersControl } from "./LayersControl";
 import { MovementControl } from "./MovementControl";
 import { MediaControl } from "./MediaControl";
 import {
   colorControlType,
+  exportAllActionValue,
+  layersControlType,
   gifExportActionValue,
   gifSettingsSection,
   insertControlType,
@@ -40,6 +45,7 @@ import { TypographyControl } from "./TypographyControl";
 import { ColorControl } from "./ColorControl";
 import { VersionMenu } from "./VersionMenu";
 import { takeWholeDeckFit } from "./canvas-fit";
+import { exportAllSlides, exportNoteDependencies, readExportNote } from "./export-all";
 import { exportDeckGif } from "./gif-export";
 import { postaPipeline } from "./posta-pipeline";
 
@@ -110,10 +116,18 @@ setToolcraftControlsSectionGroups([{
   title: "Settings",
 }]);
 
+// Under the footer's export buttons: what each one saves.
+setToolcraftPanelActionsNote({ dependencies: exportNoteDependencies, read: readExportNote });
+
 export const appComposition = composeToolcraftApp(appSchema, {
-  // Export GIF (panel footer) saves every slide as one animated GIF.
+  // Panel footer: Export GIF saves the slides as one animated GIF; Export all
+  // slides saves each slide as its own file, in one zip.
   actions: {
-    onPanelAction: (context) => (context.action.value === gifExportActionValue ? exportDeckGif(context) : undefined),
+    onPanelAction: (context) => {
+      if (context.action.value === gifExportActionValue) return exportDeckGif(context);
+      if (context.action.value === exportAllActionValue) return exportAllSlides(context);
+      return undefined;
+    },
   },
   // The version menu, plus the always-mounted media library and logo
   // placement (kept outside the canvas so its pointer handlers never see them).
@@ -122,6 +136,7 @@ export const appComposition = composeToolcraftApp(appSchema, {
     renderers: {
       [colorControlType]: ColorControl,
       [insertControlType]: InsertControl,
+      [layersControlType]: LayersControl,
       [mediaControlType]: MediaControl,
       [movementControlType]: MovementControl,
       [slidesControlType]: SlidesControl,
@@ -134,6 +149,8 @@ export const appComposition = composeToolcraftApp(appSchema, {
     canvasOverlay: <CanvasRulers />,
     rasterFrameRenderer: {
       baseFileName: "posta-slide",
+      // posta-02.png for slide 2: the same name Export all slides gives it.
+      fileName: (state) => selectedSlideBaseFileName(state.values, state.mediaAssets as readonly PostaMediaAsset[]),
       renderFrame: async ({ context, frame, rendererPipeline, signal, state, timeSeconds }) => {
         const mediaAssets = state.mediaAssets as readonly PostaMediaAsset[];
         // Export saves the selected slide (the first one when nothing is selected).

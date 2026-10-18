@@ -392,7 +392,7 @@ export function serializeToolcraftSvgDocument({
     throw new ToolcraftArtifactExportError(
       {
         code: "svg-serialization-failed",
-        message: "Toolcraft could not serialize the SVG export.",
+        message: "Posta couldn't write the SVG file.",
       },
       { cause: error },
     );

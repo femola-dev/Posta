@@ -333,15 +333,15 @@ const exportUses = new Map<string, number>();
 /**
  * Runs `use` with the export decoder for one placement. The decoder is
  * released in `finally`; it closes when unused for a moment, so the frame
- * `use` returns stays valid while that export frame is drawn.
+ * `run` returns stays valid while that export frame is drawn.
  */
-export async function withExportClip<Result>(url: string, consumer: string, use: (clip: ClipDecoder) => Promise<Result>): Promise<Result> {
+export async function withExportClip<Result>(url: string, consumer: string, run: (clip: ClipDecoder) => Promise<Result>): Promise<Result> {
   const key = clipKey("export", consumer, url);
   clearTimeout(exportTimers.get(key));
   exportTimers.delete(key);
   exportUses.set(key, (exportUses.get(key) ?? 0) + 1);
   try {
-    return await use(await openKey(key, url));
+    return await run(await openKey(key, url));
   } finally {
     const uses = (exportUses.get(key) ?? 1) - 1;
     if (uses > 0) exportUses.set(key, uses);

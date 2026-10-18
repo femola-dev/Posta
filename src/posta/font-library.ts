@@ -3,6 +3,7 @@
 // registered under a "Posta <family>" CSS name, so an uploaded font always wins
 // over a system font with the same name.
 
+import { bundledFamilies } from "./bundled-fonts";
 import { notifyFontsChanged } from "./font-events";
 import { readFontInfo, type FontInfo } from "./font-files";
 import { ensureInstalledFace, installedCssFontName, installedFaceCssName } from "./installed-fonts";
@@ -21,10 +22,15 @@ type LoadedFont = Readonly<{
 }>;
 
 export type FontFamilyEntry = Readonly<{
+  // Ships with Posta (bundled-fonts.ts) rather than uploaded.
+  bundled?: boolean;
   faces: readonly Readonly<{ style: "normal" | "italic"; weight: number }>[];
   family: string;
   variable: boolean;
 }>;
+
+/** Whether a family ships with Posta (it may still be loading). */
+export const isBundledFamily = (family: string): boolean => bundledFamilies.some((entry) => entry.family === family);
 
 export type FontCatalog = Readonly<{
   families: readonly FontFamilyEntry[];
@@ -65,17 +71,51 @@ function rebuildCatalog(): void {
     }
     byFamily.set(font.info.family, entry);
   }
+  // Built-in fonts, unless a file of the same family was uploaded.
+  const builtIn: FontFamilyEntry[] = bundledFamilies
+    .filter((entry) => bundledReady.has(entry.family) && !byFamily.has(entry.family))
+    .map((entry) => ({
+      bundled: true,
+      faces: [...new Set(entry.faces.map((face) => face.style))].flatMap((style) => entry.weights.map((weight) => ({ style, weight }))),
+      family: entry.family,
+      variable: entry.variable,
+    }));
   catalog = {
-    families: [...byFamily.entries()]
-      .map(([family, entry]) => ({
-        faces: [...entry.faces.values()].sort((a, b) => a.weight - b.weight || a.style.localeCompare(b.style)),
-        family,
-        variable: entry.variable,
-      }))
-      .sort((a, b) => a.family.localeCompare(b.family)),
+    families: [
+      ...[...byFamily.entries()]
+        .map(([family, entry]) => ({
+          faces: [...entry.faces.values()].sort((a, b) => a.weight - b.weight || a.style.localeCompare(b.style)),
+          family,
+          variable: entry.variable,
+        })),
+      ...builtIn,
+    ].sort((a, b) => a.family.localeCompare(b.family)),
     files: [...loaded.values()],
   };
   for (const listener of listeners) listener();
+}
+
+// Built-in fonts load once, from Posta's own files.
+const bundledReady = new Set<string>();
+let bundledLoad: Promise<void> | null = null;
+
+function loadBundledFonts(): Promise<void> {
+  if (typeof document === "undefined" || typeof FontFace === "undefined") return Promise.resolve();
+  bundledLoad ??= Promise.all(bundledFamilies.map(async (entry) => {
+    try {
+      const fontFaces = entry.faces.map((face) => new FontFace(cssFontName(entry.family), `url("${face.url}")`, {
+        style: face.style,
+        unicodeRange: face.unicodeRange,
+        weight: face.weight,
+      }));
+      await Promise.all(fontFaces.map((face) => face.load()));
+      for (const face of fontFaces) document.fonts.add(face);
+      bundledReady.add(entry.family);
+    } catch {
+      // Offline before the files were cached: the family isn't offered.
+    }
+  })).then(() => rebuildCatalog());
+  return bundledLoad;
 }
 
 async function loadFont(asset: PostaMediaAsset, url: string): Promise<LoadedFont> {
@@ -126,7 +166,7 @@ export function syncUploadedFonts(mediaAssets: readonly PostaMediaAsset[]): Prom
     loads.delete(id);
     changed = true;
   }
-  const pending: Promise<LoadedFont>[] = [];
+  const pending: Promise<unknown>[] = [loadBundledFonts()];
   for (const asset of assets) {
     const url = getPresentationUrl(asset.id);
     if (!url) continue;

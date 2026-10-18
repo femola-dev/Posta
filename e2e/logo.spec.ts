@@ -98,7 +98,12 @@ test('a slide holds several logos, and removing a logo file removes it everywher
   await placedLogos(page, 1).last().click({ modifiers: ['Shift'] });
   await expect(selectionPanel(page)).toContainText('Slide 1 · 2 logos');
 
-  await (await openBrand(page)).getByRole('button', { name: 'Remove posta-logo-2.svg', exact: true }).click();
+  const brandKit = await openBrand(page);
+  await brandKit.getByRole('button', { name: 'Remove posta-logo-2.svg', exact: true }).click();
+  // Removing asks first and names the slides that use it.
+  const confirm = brandKit.getByRole('group', { name: 'Remove logo?' });
+  await expect(confirm).toContainText('Used on slides 1, 2.');
+  await confirm.getByRole('button', { name: 'Remove', exact: true }).click();
   await expect(placedLogos(page, 1)).toHaveCount(1);
   await expect(placedLogos(page, 2)).toHaveCount(0);
 });

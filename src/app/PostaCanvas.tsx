@@ -42,13 +42,15 @@ import {
   type Slide,
   type SlideFormat,
 } from "../posta/slide-model";
-import type { MediaItem } from "../posta/media-frame";
+import { clipTime, type MediaItem } from "../posta/media-frame";
 import styles from "./PostaCanvas.module.css";
 import { postaPipeline } from "./posta-pipeline";
 import { fitWholeDeckNext } from "./canvas-fit";
 import { placeLogo } from "./logo-placement";
 import { writeDeck, writeSelection } from "./layout-commands";
 import { SlideEditor } from "./SlideEditor";
+import { SlideLabel } from "./SlideLabel";
+import { missingFamilies } from "./missing-fonts";
 
 const previewTargets = [...Object.values(postaTargets), "canvas.workspaceBackground"] as const;
 
@@ -348,7 +350,7 @@ export function PostaCanvas() {
           timeSeconds={slide.id === selectedSlideId ? currentTime : 0}
           url={slide.asset ? urls.get(slide.asset.id) : undefined}
           zoom={zoom}
-          snapToGrid={values["canvas.workspaceBackground"] === "pixel-grid"}
+          slideCount={slides.length}
         />
       ))}
     </div>
@@ -386,7 +388,7 @@ type SlideViewProps = Readonly<{
   timeSeconds: number;
   url: string | undefined;
   zoom: number;
-  snapToGrid: boolean;
+  slideCount: number;
 }>;
 
 /**
@@ -410,11 +412,16 @@ const SlideView = memo(function SlideView(props: SlideViewProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const mediaRef = useRef<{ height: number; width: number } | null>(null);
   const layout = useMemo(() => readSlideLayout({ [slide.id]: layoutEntry }, slide.id), [layoutEntry, slide.id]);
+  // Text in a font this browser can't draw gets a badge on the label and the box.
+  const fontCatalog = useFontCatalog();
+  const installedFonts = useInstalledFonts();
+  const missingFonts = useMemo(() => missingFamilies(layout.texts, fontCatalog, installedFonts), [layout.texts, fontCatalog, installedFonts]);
   const selection = useMemo(() => readSelectionOnSlide(props.selectionValue, slide.id, layout), [props.selectionValue, slide.id, layout]);
   const imageUrl = slide.kind === "image" ? url : undefined;
   const videoUrl = slide.kind === "video" ? url : undefined;
   // Each decoded frame bumps mediaVersion; the playhead alone never redraws.
-  const videoFrame = usePreviewVideoFrame(videoUrl, `slide:${slide.id}`, slide.settings.clipStart + props.timeSeconds, redraw);
+  // Only the selected slide gets a playhead (timeSeconds is 0 elsewhere).
+  const videoFrame = usePreviewVideoFrame(videoUrl, `slide:${slide.id}`, clipTime(slide.settings.clipStart, slide.settings.clipEnd, props.timeSeconds), redraw);
 
   useEffect(() => {
     if (imageUrl && !getLoadedImage(imageUrl)) loadImage(imageUrl).then(redraw, () => undefined);
@@ -522,13 +529,9 @@ const SlideView = memo(function SlideView(props: SlideViewProps) {
         return <FrameSource key={`${item.id}:${item.assetId}`} item={item} url={props.urls.get(item.assetId)}
           kind={asset ? getMediaKind(asset) : "image"} time={props.timeSeconds} onSource={onSource} />;
       })}
-      <button type="button" aria-label={`Select slide ${slide.index + 1}`} aria-pressed={props.wholeSelected}
-        className={styles.slideLabel} onPointerDown={event => event.stopPropagation()}
-        onClick={event => {
-          // Safari doesn't focus a clicked button; Cmd+A and Delete need the focus here.
-          event.currentTarget.focus({ preventScroll: true });
-          props.onSelectSlide(slide.id, event.shiftKey || event.metaKey || event.ctrlKey);
-        }}>Slide {slide.index + 1}</button>
+      <SlideLabel count={props.slideCount} index={slide.index} missingFonts={missingFonts}
+        onSelect={(additive) => props.onSelectSlide(slide.id, additive)} pressed={props.wholeSelected}
+        slideId={slide.id} stride={slideStride(size.width) / size.width} />
       <canvas
         aria-label={`Slide ${slide.index + 1}`}
         className={styles.canvas}
@@ -553,7 +556,7 @@ const SlideView = memo(function SlideView(props: SlideViewProps) {
         selection={selection}
         slideId={slide.id}
         zoom={props.zoom}
-        snapToGrid={props.snapToGrid}
+        missingFonts={missingFonts}
       />
     </div>
   );
@@ -565,7 +568,7 @@ function FrameSource({ item, url, kind, time, onSource }: {
   onSource: (id: string, source: DrawableSource | null) => void;
 }) {
   const [tick, redraw] = useReducer((n: number) => n + 1, 0);
-  const video = usePreviewVideoFrame(kind === "video" ? url : undefined, `frame:${item.id}`, item.clipStart + time, redraw);
+  const video = usePreviewVideoFrame(kind === "video" ? url : undefined, `frame:${item.id}`, clipTime(item.clipStart, item.clipEnd, time), redraw);
   useEffect(() => {
     if (kind !== "image" || !url) return;
     let active = true;

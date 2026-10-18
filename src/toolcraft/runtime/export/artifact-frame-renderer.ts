@@ -35,7 +35,7 @@ export async function renderToolcraftArtifactFrame(
   if (!context) {
     throw new ToolcraftArtifactExportError({
       code: "canvas-context-unavailable",
-      message: "Toolcraft export requires a 2D canvas context.",
+      message: "This browser couldn't give Posta a canvas to draw the export on.",
     });
   }
 
@@ -68,7 +68,7 @@ export async function renderToolcraftArtifactFrame(
       if (request.signal.aborted && error === request.signal.reason) throw error;
       throw normalizeToolcraftExportError(error, {
         code: "runtime-scene-render-failed",
-        message: "Toolcraft could not render runtime scene layers for export.",
+        message: "Posta couldn't draw the slide for export.",
       });
     }
     request.signal.throwIfAborted();
@@ -87,9 +87,12 @@ export async function renderToolcraftArtifactFrame(
         });
       } catch (error) {
         if (request.signal.aborted && error === request.signal.reason) throw error;
+        // Posta: the slide renderer's own reason ("… is still loading. Try
+        // the export again in a moment.") tells the user what to do.
+        const reason = error instanceof Error && error.message ? ` ${error.message}` : "";
         throw normalizeToolcraftExportError(error, {
           code: "product-frame-render-failed",
-          message: "Toolcraft could not render product pixels for export.",
+          message: `Posta couldn't draw the slide for export.${reason}`,
         });
       }
       request.signal.throwIfAborted();

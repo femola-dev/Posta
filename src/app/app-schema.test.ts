@@ -40,7 +40,7 @@ describe("appSchema", () => {
     // Every control the selection inspector edits lives in Selection.
     const selection = sections.find((section) => section.title === "Selection");
     expect(Object.values(selection?.controls ?? {}).map((control) => control.target)).toEqual(
-      ["editor.selection", "slides.layout", "editor.media", "editor.color"],
+      ["editor.selection", "slides.layout", "editor.media", "editor.color", "editor.layers"],
     );
   });
 

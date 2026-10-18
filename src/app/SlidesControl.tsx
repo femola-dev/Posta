@@ -1,8 +1,11 @@
 // Slides: pick the Instagram format (sizes every slide), how many slides, and
 // the default background. All slides show side by side on the canvas. A
-// slide's own background is in Selection (MovementControl.tsx).
+// slide's own background is in Selection (MovementControl.tsx). Lowering the
+// count asks first when the slides it would remove hold anything; each
+// slide's own ⋯ menu (SlideLabel.tsx) duplicates, inserts, moves or deletes it.
 
 import { Minus, Plus } from "lucide-react";
+import { useState } from "react";
 
 import type { ToolcraftCustomControlRendererProps } from "@/toolcraft/runtime/react";
 import { Button, ColorOpacity, Segmented } from "@/toolcraft/ui";
@@ -10,13 +13,16 @@ import { Button, ColorOpacity, Segmented } from "@/toolcraft/ui";
 import {
   colorOpacity,
   maxSlides,
+  postaTargets,
   readHexColor,
   setSlideCount,
   slideFormats,
   type SlideFormat,
   withColorOpacity,
 } from "../posta/slide-model";
+import { deleteSlides, slideHasContent } from "../posta/deck-ops";
 import { readEditorContext } from "./editor-context";
+import { applyDeckEdit } from "./slide-commands";
 import { gestureGroup, writeDeck, writeSelection } from "./layout-commands";
 import { fitWholeDeckNext } from "./canvas-fit";
 import { NumberField } from "./MovementControl";
@@ -24,9 +30,20 @@ import styles from "./PanelControls.module.css";
 
 const formatOrder: readonly SlideFormat[] = ["reel", "story", "carousel", "custom"];
 
+// A carousel has slides; Reels and Stories laid out side by side are separate posts.
+const countLabels: Readonly<Record<SlideFormat, { label: string; unit: string }>> = {
+  carousel: { label: "Number of slides", unit: "slide" },
+  custom: { label: "Number of slides", unit: "slide" },
+  reel: { label: "Reels side by side", unit: "reel" },
+  story: { label: "Stories in sequence", unit: "story" },
+};
+
 export function SlidesControl({ dispatch, state }: ToolcraftCustomControlRendererProps) {
   const { deck, slide, slides } = readEditorContext(state);
   const size = state.canvas.size;
+  // A lower count that would delete slides with content waits for a yes.
+  const [pending, setPending] = useState<number | null>(null);
+  const counting = countLabels[deck.format];
 
   const chooseFormat = (format: SlideFormat) => {
     const { height, width } = slideFormats[format];
@@ -40,9 +57,22 @@ export function SlidesControl({ dispatch, state }: ToolcraftCustomControlRendere
     dispatch({ type: "canvas.center" });
   };
 
-  const setCount = (count: number) => {
+  const setCount = (count: number, confirmed = false) => {
     const next = setSlideCount(deck, count);
     if (next === deck) return;
+    const removed = deck.slides.filter((item) => !next.slides.some((kept) => kept.id === item.id));
+    const layoutValue = state.values[postaTargets.layout];
+    if (removed.length && !confirmed && removed.some((item) => slideHasContent(deck, layoutValue, item.id))) {
+      setPending(next.slides.length);
+      return;
+    }
+    setPending(null);
+    if (removed.length) {
+      // Their layouts go too, in the same undo step.
+      const edit = deleteSlides(deck, layoutValue, removed.map((item) => item.id));
+      if (edit) applyDeckEdit(dispatch, { ...edit, selectId: slide && next.slides.some((item) => item.id === slide.id) ? slide.id : next.slides.at(-1)!.id }, "Change slide count");
+      return;
+    }
     writeDeck(dispatch, next, { label: "Change slide count" });
     fitWholeDeckNext();
     dispatch({ type: "canvas.center" });
@@ -80,10 +110,26 @@ export function SlidesControl({ dispatch, state }: ToolcraftCustomControlRendere
           : `${size.width} × ${size.height} px (custom size).`}
       </p>
 
+      {pending !== null ? (
+        <div className={styles.confirm} data-posta-count-warning="" role="alert">
+          <p className={styles.hint}>
+            {(() => {
+              const numbers = deck.slides.slice(pending).flatMap((item, offset) =>
+                slideHasContent(deck, state.values[postaTargets.layout], item.id) ? [pending + offset + 1] : []);
+              return `${counting.unit === "slide" ? "Slide" : counting.unit === "reel" ? "Reel" : "Story"}${numbers.length > 1 ? "s" : ""} ${numbers.join(", ")} ${numbers.length > 1 ? "have" : "has"} content. Delete ${deck.slides.length - pending > 1 ? `the last ${deck.slides.length - pending}` : "the last one"}?`;
+            })()}
+          </p>
+          <div className={styles.row}>
+            <Button onClick={() => setCount(pending, true)} size="sm" type="button" variant="destructive">Delete</Button>
+            <Button onClick={() => setPending(null)} size="sm" type="button" variant="ghost">Keep them</Button>
+          </div>
+        </div>
+      ) : null}
+
       {/* Slide count and the default background share one row. */}
       <div className={styles.slidesRow}>
         <div className={styles.field}>
-          <span className={`${styles.label} ${styles.nowrap}`}>Number of slides</span>
+          <span className={`${styles.label} ${styles.nowrap}`}>{counting.label}</span>
           <div className={styles.stepper}>
             <Button
               aria-label="Fewer slides"
@@ -95,7 +141,7 @@ export function SlidesControl({ dispatch, state }: ToolcraftCustomControlRendere
             >
               <Minus />
             </Button>
-            <NumberField ariaLabel="Number of slides" onCommit={setCount} value={slides.length} />
+            <NumberField ariaLabel="Number of slides" onCommit={(count) => setCount(count)} value={slides.length} />
             <Button
               aria-label="More slides"
               disabled={slides.length >= maxSlides}

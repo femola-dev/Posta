@@ -15,18 +15,15 @@ export default tseslint.config(
   {
     ignores: [
       "dist/**",
+      // Agent worktrees: whole copies of the app.
+      ".claude/**",
       "public/builds/**",
       "test-results/**",
       "playwright-report/**",
       "docs/**",
       "toolcraft/**",
-      "src/toolcraft/integrations/vgpu/**",
       "**/vendor/**",
       "**/*.bundle.js",
-      // 3D model import and rendering, which Posta doesn't use (being removed).
-      "src/toolcraft/runtime/model-import/**",
-      "src/toolcraft/runtime/react/model-rendering/**",
-      "src/toolcraft/runtime/modules/built-ins/model-3d/**",
     ],
   },
   js.configs.recommended,

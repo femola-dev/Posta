@@ -21,6 +21,8 @@ export const movementControlType = defineToolcraftCustomControlType("postaMoveme
 export const typographyControlType = defineToolcraftCustomControlType("postaTypography");
 export const mediaControlType = defineToolcraftCustomControlType("postaMedia");
 export const colorControlType = defineToolcraftCustomControlType("postaColor");
+// The selected slide's layer list (LayersControl.tsx).
+export const layersControlType = defineToolcraftCustomControlType("postaLayers");
 
 export const slidesSection = {
   controls: {
@@ -45,6 +47,19 @@ export const slidesSection = {
       target: "slides.guides",
       type: "switch",
       performanceReason: "Draws or removes the editor-only guide overlay.",
+      performanceRole: "responsiveness",
+    },
+    snap: {
+      applicability: {
+        mode: "always",
+      },
+      defaultValue: true,
+      description: "While dragging, elements snap to the slide's edges, center and safe margins and to each other, with guides. Hold Cmd (Ctrl) to drag freely. Arrow keys nudge 1 px, 10 px with Shift.",
+      keyframeable: false,
+      label: "Snapping",
+      target: "editor.snap",
+      type: "switch",
+      performanceReason: "Only changes how drags on the canvas land.",
       performanceRole: "responsiveness",
     },
   },
@@ -118,6 +133,7 @@ export const selectionSection = {
       type: mediaControlType,
     },
     color: { applicability: { mode: "always" }, defaultValue: null, keyframeable: false, label: false, target: "editor.color", type: colorControlType },
+    layers: { applicability: { mode: "always" }, defaultValue: null, keyframeable: false, label: false, target: "editor.layers", type: layersControlType },
   },
   description: "Edits what is selected on the canvas: its position and size, its own settings, then its color. Delete removes it.",
   id: "selection",
@@ -129,7 +145,7 @@ export const selectionSection = {
 // carousel preview to share anywhere). Shown as "GIF settings" inside the
 // Settings section (app-composition.tsx groups it with the runtime's Canvas,
 // Image and Video settings); the Export GIF button sits in the panel footer
-// beside Export PNG and Export MP4 (gif-export.ts runs it).
+// beside Export PNG, Export MP4 and Export all slides (gif-export.ts runs it).
 export const gifExportActionValue = "posta.export-gif";
 
 export const gifSettingsSection = {
@@ -177,11 +193,19 @@ export const gifSettingsSection = {
   title: "GIF settings",
 } as const;
 
-// Only a footer action: kept apart so the settings section keeps its id.
+// Export all slides: every slide, in order, one file each (MP4 for slides
+// with video, PNG for the rest), in one zip (export-all.ts runs it). It is the
+// footer's main button; Export PNG / MP4 save only the selected slide.
+export const exportAllActionValue = "posta.export-all";
+
+// Only footer actions: kept apart so the settings section keeps its id.
 export const gifActionSection = {
   controls: {
     exportGif: {
-      actions: [{ icon: "export", label: "Export GIF", value: gifExportActionValue, variant: "outline" }],
+      actions: [
+        { icon: "export", label: "Export GIF", value: gifExportActionValue, variant: "outline" },
+        { icon: "export", label: "Export all slides", value: exportAllActionValue },
+      ],
       applicability: { mode: "always" },
       defaultValue: null,
       label: false,

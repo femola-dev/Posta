@@ -8,7 +8,9 @@ export type ToolcraftArtifactFileExtension =
   | ".mp4"
   | ".png"
   | ".svg"
-  | ".webm";
+  | ".webm"
+  // Posta: Export all slides saves one zip.
+  | ".zip";
 
 type ToolcraftDownloadAnchor = {
   click: () => void;
@@ -41,7 +43,7 @@ export function sanitizeToolcraftArtifactBaseFileName(value: string): string {
 
 const downloadFailure: ToolcraftArtifactExportFailure = Object.freeze({
   code: "artifact-download-failed",
-  message: "Toolcraft could not start the artifact download.",
+  message: "Posta couldn't start the download. Try the export again.",
 });
 
 export function downloadToolcraftArtifact(

@@ -26,6 +26,7 @@ import { useToolcraftStore } from "../../app-shell/toolcraft-store-context";
 import type { ReadonlyToolcraftState } from "../../../state/readonly-state";
 import type { ToolcraftStoreDependency } from "../../../state/toolcraft-external-store-dependencies";
 import { useToolcraftDependencySelector } from "../../app-shell/toolcraft-selectors";
+import { PanelActionsStatus } from "./panel-actions-status";
 
 export type ActionControlRunAction = (
   action: ToolcraftActionSchema,
@@ -134,6 +135,7 @@ function RuntimePanelActions({
   );
 
   return (
+    <div className="flex min-w-0 flex-col gap-2">
     <PanelActions
       actions={visibleActions.map((action, index) => ({
         icon: getPanelActionIcon(action),
@@ -153,6 +155,8 @@ function RuntimePanelActions({
         }
       }}
     />
+    <PanelActionsStatus />
+    </div>
   );
 }
 

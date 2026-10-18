@@ -10,6 +10,7 @@ import { cssFontFamily } from "./font-library";
 import {
   resolveLetterSpacing,
   resolveLineHeight,
+  textEffectDefaults,
   isTextColorRole,
   type MediaPosition,
   type SlideLayout,
@@ -312,10 +313,48 @@ function drawTextBoxes(
     // so the live editor and the canvas line up.
     ctx.textBaseline = "middle";
     ctx.fillStyle = isTextColorRole(box.color) ? brand.colors[box.color] : box.color;
+    if (box.effect) {
+      drawTextEffect(ctx, box, placed);
+      continue;
+    }
     placed.lines.forEach((line, index) => {
       ctx.fillText(line, placed.x, placed.top + placed.lineAdvance * (index + 0.5));
     });
   }
+}
+
+/**
+ * Text with an effect: a soft drop shadow, an outline around the letters, or a
+ * highlight bar behind each line. Sizes follow the font size, so a box keeps
+ * its look at any size. The fill style is already the text color.
+ */
+function drawTextEffect(ctx: CanvasRenderingContext2D, box: TextBox, placed: TextBoxLayout): void {
+  const color = box.effectColor ?? textEffectDefaults[box.effect!];
+  const textColor = ctx.fillStyle;
+  const lineY = (index: number) => placed.top + placed.lineAdvance * (index + 0.5);
+  ctx.save();
+  if (box.effect === "highlight") {
+    const padX = box.fontSize * 0.2;
+    ctx.fillStyle = color;
+    placed.lines.forEach((line, index) => {
+      const width = ctx.measureText(line).width;
+      const left = box.align === "left" ? placed.x : box.align === "center" ? placed.x - width / 2 : placed.x - width;
+      ctx.fillRect(left - padX, placed.top + placed.lineAdvance * index, width + padX * 2, placed.lineAdvance);
+    });
+    ctx.fillStyle = textColor;
+  } else if (box.effect === "outline") {
+    ctx.strokeStyle = color;
+    ctx.lineWidth = box.fontSize * 0.16;
+    ctx.lineJoin = "round";
+    ctx.miterLimit = 2;
+    placed.lines.forEach((line, index) => ctx.strokeText(line, placed.x, lineY(index)));
+  } else {
+    ctx.shadowColor = color;
+    ctx.shadowBlur = box.fontSize * 0.15;
+    ctx.shadowOffsetY = box.fontSize * 0.06;
+  }
+  placed.lines.forEach((line, index) => ctx.fillText(line, placed.x, lineY(index)));
+  ctx.restore();
 }
 
 function drawVector(ctx: CanvasRenderingContext2D, vector: VectorElement, source?: DrawableSource): void {
@@ -429,6 +468,8 @@ export function renderSlide(
     if (slide) {
       drawShade(ctx, width, height, slide, input.layout);
       for (const ref of orderedElements(input.layout)) {
+        // Hidden layers (Layers in Selection) are neither shown nor exported.
+        if (input.layout.hidden?.includes(opacityKey(ref))) continue;
         ctx.save();
         ctx.globalAlpha *= input.layout.opacity?.[opacityKey(ref)] ?? 1;
         if (ref.element === "media") {

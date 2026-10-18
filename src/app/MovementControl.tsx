@@ -8,19 +8,21 @@
 // it moves every element, W/H scale them together. With no element selected
 // it shows the selected slide's own settings.
 
-import { AlignCenterHorizontal, AlignCenterVertical, AlignEndHorizontal, AlignEndVertical, AlignStartHorizontal, AlignStartVertical, Trash2 } from "lucide-react";
+import {
+  AlignCenterHorizontal, AlignCenterVertical, AlignEndHorizontal, AlignEndVertical, AlignStartHorizontal, AlignStartVertical,
+  BringToFront, ChevronDown, ChevronUp, SendToBack, Trash2,
+} from "lucide-react";
 import { useEffect, useState } from "react";
 
 import type { ToolcraftCustomControlRendererProps } from "@/toolcraft/runtime/react";
 import { AnchorGrid, Button, ColorOpacity, InputGroup, InputGroupAddon, InputGroupInput, InputGroupText } from "@/toolcraft/ui";
 
 import type { MediaFrame } from "../posta/media-frame";
-import { alignElements, boundsOf, describeRefs, moveElements, removeElements, scaleElements, type AlignEdge } from "../posta/elements";
+import { alignElements, arrangeLayers, boundsOf, describeRefs, moveElements, orderedElements, removeElements, sameRef, scaleElements, type AlignEdge, type LayerMove } from "../posta/elements";
 import {
   matchMediaAnchor,
   matchTextBoxAnchor,
   matchVectorAnchor,
-  pixelGridSize,
   placeMedia,
   placeTextBox,
   placeVector,
@@ -146,6 +148,34 @@ function PositionSize({
   );
 }
 
+const arrangeButtons: readonly Readonly<{ icon: React.ReactNode; label: string; move: LayerMove; shortcut: string }>[] = [
+  { icon: <BringToFront />, label: "Bring to front", move: "front", shortcut: "⇧⌘]" },
+  { icon: <ChevronUp />, label: "Bring forward", move: "forward", shortcut: "⌘]" },
+  { icon: <ChevronDown />, label: "Send backward", move: "backward", shortcut: "⌘[" },
+  { icon: <SendToBack />, label: "Send to back", move: "back", shortcut: "⇧⌘[" },
+];
+
+/** Stacking order for the selected elements (Cmd+] / Cmd+[ on the canvas). */
+function Arrange({ layout, onArrange, refs }: Readonly<{ layout: SlideLayout; onArrange: (move: LayerMove) => void; refs: readonly ElementRef[] }>) {
+  const order = orderedElements(layout);
+  const positions = refs.map((ref) => order.findIndex((item) => sameRef(item, ref))).filter((index) => index >= 0);
+  const atTop = positions.length > 0 && Math.min(...positions) >= order.length - positions.length;
+  const atBottom = positions.length > 0 && Math.max(...positions) < positions.length;
+  return (
+    <div className={styles.field} data-posta-arrange="">
+      <span className={styles.label}>Arrange</span>
+      <div aria-label="Arrange" className={styles.segments} role="group">
+        {arrangeButtons.map(({ icon, label, move, shortcut }) => (
+          <Button aria-label={label} disabled={order.length < 2 || (move === "front" || move === "forward" ? atTop : atBottom)}
+            key={move} onClick={() => onArrange(move)} size="icon" title={`${label} (${shortcut})`} type="button" variant="ghost">
+            {icon}
+          </Button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 function Header({ onDelete, deleteLabel, title }: Readonly<{ deleteLabel?: string; onDelete?: () => void; title: string }>) {
   return (
     <div className={styles.row} data-posta-selection-title="">
@@ -166,12 +196,13 @@ export function MovementControl({ dispatch, state }: ToolcraftCustomControlRende
   const slideId = slide.id;
   const frame = state.canvas.size;
   const margin = readBrand(values).margin;
-  const snap = (value: number) => values["canvas.workspaceBackground"] === "pixel-grid" ? Math.round(value / pixelGridSize) * pixelGridSize : value;
   const write = (next: SlideLayout, label: string) => writeSlideLayout(dispatch, layoutValue, slideId, next, { label });
+  const arrange = (refs: readonly ElementRef[]) => <Arrange layout={layout} refs={refs}
+    onArrange={(move) => write(arrangeLayers(layout, refs, move), arrangeButtons.find((item) => item.move === move)!.label)} />;
   const selectSlide = () => writeSelection(dispatch, { element: "slide", slideId });
-  // Snaps positions to the pixel grid and keeps sizes at least 16px.
+  // Whole pixels (the workspace's pixel grid is only a background), sizes at least 16px.
   const clean = (patch: Partial<Rect>): Partial<Rect> => Object.fromEntries(Object.entries(patch).map(([key, value]) =>
-    [key, key === "width" || key === "height" ? Math.max(16, snap(value)) : snap(value)]));
+    [key, key === "width" || key === "height" ? Math.max(16, Math.round(value)) : Math.round(value)]));
   const prefix = `Slide ${slide.index + 1}`;
   // Alignment: one element against the slide, several against their group's box.
   const alignTo = (refs: readonly ElementRef[]) => (edge: AlignEdge) => {
@@ -214,7 +245,7 @@ export function MovementControl({ dispatch, state }: ToolcraftCustomControlRende
           ) : null}
         </div>
         <p className={styles.hint}>
-          Click something on the slide to edit it; shift-click to select several. Export saves this slide.
+          Click something on the slide to edit it; shift-click to select several. Export PNG and Export MP4 save this slide.
         </p>
       </div>
     );
@@ -252,7 +283,8 @@ export function MovementControl({ dispatch, state }: ToolcraftCustomControlRende
           }}
           rect={bounds}
         />
-        <p className={styles.hint}>Shift-click on the slide to add or remove elements.</p>
+        {arrange(refs)}
+        <p className={styles.hint}>Shift-click or drag a box on the slide to add elements.</p>
       </div>
     );
   }
@@ -283,6 +315,7 @@ export function MovementControl({ dispatch, state }: ToolcraftCustomControlRende
           }}
           rect={logo}
         />
+        {arrange([{ element: "logo", id: logo.id }])}
       </div>
     );
   }
@@ -307,6 +340,7 @@ export function MovementControl({ dispatch, state }: ToolcraftCustomControlRende
           onRect={(patch) => update(clean(patch), "Edit media frame")}
           rect={item}
         />
+        {arrange([{ element: "media", id: item.id }])}
       </div>
     );
   }
@@ -349,6 +383,7 @@ export function MovementControl({ dispatch, state }: ToolcraftCustomControlRende
           onRect={(patch) => update(clean(patch), "Edit element")}
           rect={vector}
         />
+        {arrange([{ element: "vector", id: vector.id }])}
       </div>
     );
   }
@@ -371,6 +406,7 @@ export function MovementControl({ dispatch, state }: ToolcraftCustomControlRende
         onRect={(patch) => write(updateTextBox(layout, box.id, clean(patch)), patch.width !== undefined || patch.height !== undefined ? "Resize text" : "Move text")}
         rect={box}
       />
+      {arrange([{ element: "text", id: box.id }])}
     </div>
   );
 }

@@ -29,6 +29,8 @@ import {
   InputGroupAddon,
   InputGroupButton,
   InputGroupInput,
+  Color,
+  Segmented,
   StaticSelect,
 } from "@/toolcraft/ui";
 
@@ -38,6 +40,7 @@ import { getFontCatalog, type FontFamilyEntry } from "../posta/font-library";
 import { useFontCatalog } from "./editor-hooks";
 import { getInstalledFonts, inspectInstalledFamily, useInstalledFonts, type InstalledFontsState } from "../posta/installed-fonts";
 import { FontPicker, type FontChoice } from "./FontPicker";
+import { describeMissingFont, missingFontReason } from "./missing-fonts";
 import { selectionRefs } from "../posta/elements";
 import {
   createTextBox,
@@ -47,11 +50,13 @@ import {
   type TextAlignH,
   type TextAlignV,
   type TextBox,
+  type TextEffect,
   type TextStyle,
+  textEffectDefaults,
 } from "../posta/layout";
-import { readBrand } from "../posta/slide-model";
+import { readBrand, readHexColor } from "../posta/slide-model";
 import { readEditorContext } from "./editor-context";
-import { writeSelection, writeSlideLayout } from "./layout-commands";
+import { gestureGroup, writeSelection, writeSlideLayout } from "./layout-commands";
 import { hugsText, refitTextBox, whenTextFontReady } from "./text-fit";
 import styles from "./PanelControls.module.css";
 
@@ -151,7 +156,7 @@ export function addTextBox(dispatch: React.Dispatch<ToolcraftCommand>, state: To
   if (!slide) return;
   const catalog = getFontCatalog();
   const box = selection?.element === "text" ? layout.texts.find((item) => item.id === selection.id) : undefined;
-  const base = box ? styleOf(box) : (lastStyle ?? { ...defaultTextStyle, family: catalog.families[0]?.family ?? null });
+  const base = box ? styleOf(box) : (lastStyle ?? { ...defaultTextStyle, family: catalog.families.find((entry) => !entry.bundled)?.family ?? null });
   const font = choice ?? { family: base.family, source: base.fontSource };
   if (font.source === "installed" && font.family) void inspectInstalledFamily(font.family);
   const option = closestOption(optionsFor(font, catalog.families, getInstalledFonts()), base.fontWeight, base.fontStyle);
@@ -296,11 +301,7 @@ export function TypographyControl({ dispatch, state }: ToolcraftCustomControlRen
   const boxFont: FontChoice = { family: box.family, source: box.fontSource };
   const faceOptions = optionsFor(boxFont, catalog.families, installed);
   const faceValue = box.fontFace ?? `${box.fontWeight}-${box.fontStyle}`;
-  const missingFont =
-    box.family !== null &&
-    (box.fontSource === "installed"
-      ? (installed.status === "ready" && !installed.families.some((entry) => entry.family === box.family)) || installed.status === "unsupported"
-      : !catalog.families.some((entry) => entry.family === box.family));
+  const missingFont = missingFontReason(box, catalog, installed);
 
   return (
     <div className={`${styles.stack} ${styles.group}`} data-posta-typography="text">
@@ -386,13 +387,45 @@ export function TypographyControl({ dispatch, state }: ToolcraftCustomControlRen
           />
         </div>
       </div>
-      {missingFont ? (
-        <p className={styles.hint}>
-          {box.fontSource === "installed" && installed.status === "unsupported"
-            ? `This box uses "${box.family}", a font installed on this Mac, which this browser can't read. Upload its font file in Insert > Brand, or pick another font.`
-            : box.fontSource === "installed"
-            ? `This box uses "${box.family}", which isn't installed on this Mac. Pick another font.`
-            : `This box uses "${box.family}", which isn't uploaded. Upload it in Insert > Brand, or pick another font.`}
+      <div className={styles.field} data-posta-text-effect="">
+        <Segmented
+          name="Effect"
+          onValueChange={(value) => {
+            let next = layout;
+            for (const item of boxes) {
+              const { effect: _effect, effectColor: _color, ...rest } = item;
+              next = { ...next, texts: next.texts.map((entry) => entry.id === item.id ? (value === "none" ? rest : { ...rest, effect: value as TextEffect }) : entry) };
+            }
+            writeSlideLayout(dispatch, layoutValue, slideId, next, { label: value === "none" ? "Remove text effect" : "Change text effect" });
+          }}
+          options={[
+            { label: "None", value: "none" },
+            { label: "Shadow", value: "shadow" },
+            { label: "Outline", value: "outline" },
+            { label: "Highlight", value: "highlight" },
+          ]}
+          value={box.effect ?? "none"}
+        />
+        {box.effect ? (
+          <Color
+            hex={(box.effectColor ?? textEffectDefaults[box.effect]).slice(0, 7)}
+            name={box.effect === "shadow" ? "Shadow color" : box.effect === "outline" ? "Outline color" : "Highlight color"}
+            onValueChange={(value, meta) => {
+              const hex = readHexColor(value.hex);
+              if (!hex) return;
+              // A shadow keeps its softness (alpha) when its color changes.
+              const effectColor = box.effect === "shadow" ? `${hex.slice(0, 7)}${(box.effectColor ?? textEffectDefaults.shadow).slice(7)}` : hex.slice(0, 7);
+              let next = layout;
+              for (const item of boxes) next = updateTextBox(next, item.id, { effectColor });
+              writeSlideLayout(dispatch, layoutValue, slideId, next, { historyGroup: gestureGroup(meta, `text-effect-color-${slideId}`), label: "Change effect color" });
+            }}
+            showLabel
+          />
+        ) : null}
+      </div>
+      {missingFont && box.family ? (
+        <p className={styles.warning} data-posta-missing-font="" role="status">
+          {describeMissingFont(box.family, missingFont)}
         </p>
       ) : null}
     </div>

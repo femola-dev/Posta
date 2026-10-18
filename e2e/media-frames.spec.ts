@@ -61,7 +61,14 @@ test('uploads create multiple frames, library replaces and deletes, exports pres
   // With nothing selected the library opens from Insert.
   await openMediaLibrary(page);
   await library.getByRole('button', { name: 'Delete replacement.png', exact: true }).click();
+  await library.getByRole('group', { name: 'Delete replacement.png?' }).getByRole('button', { name: 'Delete', exact: true }).click();
   await expect(frames).toHaveCount(1);
   await expect(library.locator('[data-media-library-item]')).toHaveCount(1);
+  // One undo brings back the file and its frame together.
+  await page.getByRole('button', { name: 'Undo', exact: true }).click();
+  await expect(frames).toHaveCount(2);
+  await expect(library.locator('[data-media-library-item]')).toHaveCount(2);
+  await page.getByRole('button', { name: 'Redo', exact: true }).click();
+  await expect(frames).toHaveCount(1);
   await page.screenshot({ path: '/tmp/posta-media-library.png' });
 });

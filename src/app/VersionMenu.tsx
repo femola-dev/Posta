@@ -35,7 +35,7 @@ export function VersionMenu() {
     <>
     <DropdownMenu>
       <DropdownMenuTrigger
-        render={<Button aria-label="Posta version" className={styles.trigger} data-posta-version-menu="" type="button" variant="outline" />}
+        render={<Button aria-label="App version" className={styles.trigger} data-posta-version-menu="" type="button" variant="outline" />}
       >
         <span className={styles.name}>Posta</span>
         <span className={styles.version}>v{runningVersion}</span>

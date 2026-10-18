@@ -98,3 +98,77 @@
 .contextMenu button:disabled { opacity: .4; cursor: default; }
 .root[data-slide-selected] { box-shadow: 0 0 0 calc(3px * var(--posta-ui, 1)) #4c9dff; }
 .groupBox { z-index: 9999; }
+
+/* Keyboard focus on an element (Tab). */
+.box:focus-visible { outline: calc(2px * var(--posta-ui, 1)) dashed #4c9dff; outline-offset: calc(2px * var(--posta-ui, 1)); }
+
+/* A locked or hidden layer picked in Layers: outlined, not draggable. */
+.box[data-locked] { cursor: default; outline-style: dashed; pointer-events: none; }
+
+/* Snap guides while dragging. */
+.guides { height: 100%; inset: 0; overflow: visible; pointer-events: none; position: absolute; width: 100%; z-index: 10000; }
+.guides line { stroke: #ff3ea5; stroke-width: calc(1px * var(--posta-ui, 1)); vector-effect: non-scaling-stroke; }
+
+/* The selection box dragged on empty slide space. */
+.marquee {
+  background: color-mix(in oklab, #4c9dff 12%, transparent);
+  outline: calc(1px * var(--posta-ui, 1)) solid #4c9dff;
+  pointer-events: none;
+  position: absolute;
+  z-index: 10000;
+}
+
+/* A text box in a font this browser can't draw. */
+.fontBadge {
+  background: #f59e0b;
+  border-radius: 999px;
+  color: #111;
+  font-size: calc(12px * var(--posta-ui, 1));
+  height: calc(18px * var(--posta-ui, 1));
+  left: calc(-9px * var(--posta-ui, 1));
+  line-height: calc(18px * var(--posta-ui, 1));
+  pointer-events: auto;
+  position: absolute;
+  text-align: center;
+  top: calc(-9px * var(--posta-ui, 1));
+  width: calc(18px * var(--posta-ui, 1));
+  z-index: 3;
+}
+
+/* First run: what to do with an empty slide. Sized in screen pixels. */
+.emptyCard {
+  background: color-mix(in oklab, var(--popover, #1c1c1c) 92%, transparent);
+  border: 1px solid color-mix(in oklab, var(--border, #444) 60%, transparent);
+  border-radius: calc(12px * var(--posta-ui, 1));
+  color: var(--foreground, #fff);
+  display: flex;
+  flex-direction: column;
+  font-size: calc(13px * var(--posta-ui, 1));
+  gap: calc(10px * var(--posta-ui, 1));
+  left: 50%;
+  padding: calc(16px * var(--posta-ui, 1));
+  position: absolute;
+  text-align: center;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: min(90%, calc(260px * var(--posta-ui, 1)));
+  z-index: 5;
+}
+
+.emptyCard p { color: var(--muted-foreground, #aaa); margin: 0; }
+.emptyCard div { display: flex; flex-direction: column; gap: calc(6px * var(--posta-ui, 1)); }
+.emptyCard button {
+  background: color-mix(in oklab, var(--foreground, #fff) 8%, transparent);
+  border: 1px solid color-mix(in oklab, var(--border, #444) 70%, transparent);
+  border-radius: calc(8px * var(--posta-ui, 1));
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+  padding: calc(8px * var(--posta-ui, 1));
+}
+.emptyCard button:hover { background: color-mix(in oklab, var(--foreground, #fff) 14%, transparent); }
+.emptyCard button:focus-visible { outline: 2px solid #4c9dff; outline-offset: 1px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .root *, .root *::before, .root *::after { animation: none !important; transition: none !important; }
+}

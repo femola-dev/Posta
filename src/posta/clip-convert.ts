@@ -95,8 +95,13 @@ export function convertedName(name: string): string {
   return `${name.replace(/\.[^.]+$/u, "")} (converted).mp4`;
 }
 
-export async function convertClip(file: File, onProgress: (progress: ConvertProgress) => void): Promise<File> {
+/**
+ * Converts `file`. Aborting `signal` stops ffmpeg at once (it is terminated
+ * and loads again next time) and rejects with the signal's reason.
+ */
+export async function convertClip(file: File, onProgress: (progress: ConvertProgress) => void, signal?: AbortSignal): Promise<File> {
   onProgress({ fraction: 0, stage: "loading" });
+  signal?.throwIfAborted();
   clearTimeout(idleTimer);
   running += 1;
   try {
@@ -105,9 +110,22 @@ export async function convertClip(file: File, onProgress: (progress: ConvertProg
       ffmpeg = await loadFfmpeg();
     } catch (error) {
       if (error instanceof ConverterIntegrityError) throw error;
-      throw new Error("The video converter couldn't load. Check your connection and try again.");
+      throw new Error("The video converter couldn't load. Check your connection and try again.", { cause: error });
     }
-    return await convertWith(ffmpeg, file, onProgress);
+    signal?.throwIfAborted();
+    const stop = () => {
+      ffmpeg.terminate();
+      loaded = null;
+    };
+    signal?.addEventListener("abort", stop, { once: true });
+    try {
+      return await convertWith(ffmpeg, file, onProgress);
+    } catch (error) {
+      if (signal?.aborted) throw signal.reason;
+      throw error;
+    } finally {
+      signal?.removeEventListener("abort", stop);
+    }
   } finally {
     running -= 1;
     scheduleIdleTerminate();

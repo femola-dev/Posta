@@ -26,7 +26,7 @@ async function chooseExportFormat(page: import("@playwright/test").Page, label: 
 const sectionTitles = (page: import("@playwright/test").Page) =>
   page.locator("[data-toolcraft-controls-panel-shell] [data-slot=control-section-header]").allInnerTexts();
 
-test("Settings holds Canvas settings and one Export settings dropdown; the footer exports PNG, GIF and MP4", async ({ page }) => {
+test("Settings holds Canvas settings and one Export settings dropdown; the footer exports PNG, MP4, GIF and all slides", async ({ page }) => {
   await openPosta(page);
   const titles = (await sectionTitles(page)).map((title) => title.trim().toUpperCase());
   expect(titles.filter((title) => title.startsWith("SETTINGS"))).toHaveLength(1);
@@ -44,9 +44,10 @@ test("Settings holds Canvas settings and one Export settings dropdown; the foote
   await chooseExportFormat(page, "Video");
   await expect(settings.getByText("Seconds per slide", { exact: true })).toHaveCount(0);
   await expect(field(page, "export.video.format")).toBeVisible();
-  // Every export stays one click away in the footer.
-  const footer = page.getByRole("button", { name: /^Export (PNG|GIF|MP4)$/u });
-  await expect(footer).toHaveText(["Export PNG", "Export GIF", "Export MP4"]);
+  // Every export stays one click away in the footer: the selected slide's
+  // PNG and MP4, then the GIF and every slide in one zip.
+  const footer = page.getByRole("button", { name: /^Export (PNG|GIF|MP4|all slides)$/u });
+  await expect(footer).toHaveText(["Export PNG", "Export MP4", "Export GIF", "Export all slides"]);
   // One header collapses everything.
   await page.getByRole("button", { exact: true, name: "Collapse Settings section" }).click();
   await expect(settings.locator("[data-toolcraft-controls-subsection]").first()).toBeHidden();

@@ -10,12 +10,13 @@ export type ToolcraftArtifactJobStart<T> =
 
 export type ToolcraftArtifactJobStatus =
   | Readonly<{ phase: "idle" }>
-  | Readonly<{ phase: "running" | "cancelling" | "disposing"; progress: number }>
+  // Posta: `detail` says what is being exported ("Slide 2 of 5"), for the footer.
+  | Readonly<{ detail?: string; phase: "running" | "cancelling" | "disposing"; progress: number }>
   | Readonly<{ phase: "disposed" }>;
 
 export type ToolcraftArtifactJobContext = Readonly<{
   signal: AbortSignal;
-  reportProgress: (progress: number) => void;
+  reportProgress: (progress: number, detail?: string) => void;
 }>;
 
 export type ToolcraftArtifactExportOwner = Readonly<{
@@ -79,10 +80,13 @@ export function createToolcraftArtifactExportOwner(): ToolcraftArtifactExportOwn
         signal.throwIfAborted();
         const value = await run({
           signal,
-          reportProgress: (value) => {
+          reportProgress: (value, detail) => {
             if (activeJob !== job || status.phase !== "running" || !Number.isFinite(value)) return;
             const progress = Math.max(status.progress, Math.min(1, Math.max(0, value)));
-            if (progress !== status.progress) publish({ phase: "running", progress });
+            const nextDetail = detail ?? status.detail;
+            if (progress !== status.progress || nextDetail !== status.detail) {
+              publish({ ...(nextDetail ? { detail: nextDetail } : {}), phase: "running", progress });
+            }
           },
         });
         return signal.aborted ? { status: "cancelled" } : { status: "completed", value };
@@ -102,7 +106,7 @@ export function createToolcraftArtifactExportOwner(): ToolcraftArtifactExportOwn
     cancel: () => {
       if (!activeJob || status.phase !== "running") return;
       const job = activeJob;
-      publish({ phase: "cancelling", progress: status.progress });
+      publish({ ...status, phase: "cancelling" });
       job.controller.abort();
     },
     dispose: () => {

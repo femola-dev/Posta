@@ -49,7 +49,7 @@ function assertArtifactBudget(bitrate: number, durationSeconds: number): void {
   if (projectedBytes > TOOLCRAFT_MAX_VIDEO_ARTIFACT_BYTES) {
     throw new ToolcraftArtifactExportError({
       code: "video-artifact-too-large",
-      message: "The selected video export exceeds Toolcraft's artifact limit.",
+      message: "This video would be too large to save. Shorten it or lower the resolution.",
     });
   }
 }
@@ -78,7 +78,7 @@ export function resolveToolcraftVideoEncodingPolicy({
   if (!candidate) {
     throw new ToolcraftArtifactExportError({
       code: "video-encoder-unavailable",
-      message: "This browser has no supported timestamped video encoder.",
+      message: "This browser can't encode video. Try a recent Chrome, Edge or Safari.",
     });
   }
 

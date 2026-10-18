@@ -96,7 +96,7 @@ export async function exportToolcraftSvgArtifact(
     if (request.signal.aborted && error === request.signal.reason) throw error;
     throw normalizeToolcraftExportError(error, {
       code: "svg-render-failed",
-      message: "Toolcraft could not render product vectors for SVG export.",
+      message: "Posta couldn't draw the slide for SVG export.",
     });
   }
   request.signal.throwIfAborted();

@@ -1,6 +1,7 @@
 import type { ToolcraftVideoExportFormat } from "./artifact-export-settings";
 import { ToolcraftArtifactExportError } from "./export-error";
 import {
+  getToolcraftVideoExportBitrate,
   TOOLCRAFT_MAX_VIDEO_ARTIFACT_BYTES,
   resolveToolcraftVideoEncodingPolicy,
   type ToolcraftVideoCodec,
@@ -41,7 +42,8 @@ export async function createToolcraftVideoEncoderBackend(
   const supportResults = await Promise.all(
     codecs.map((codec) =>
       mediabunny.canEncodeVideo(codec, {
-        bitrate: 12_000_000,
+        // Posta: probe the bitrate the export will use.
+        bitrate: getToolcraftVideoExportBitrate(request.width, request.height, request.durationSeconds),
         height: request.height,
         width: request.width,
       }),

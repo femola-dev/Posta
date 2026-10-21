@@ -296,6 +296,36 @@ export function PostaCanvas() {
     }
   }, [logoUrl, logoUrls]);
 
+  // A click on empty workspace (outside every slide) deselects what's
+  // selected on the slides; the slide being worked on stays the working one.
+  // A press that pans or drags is not a click.
+  useEffect(() => {
+    let down: { x: number; y: number } | null = null;
+    const outsideSlides = (target: EventTarget | null) => {
+      if (!(target instanceof Element)) return false;
+      const viewport = target.closest('[data-slot="toolcraft-runtime-canvas"]');
+      return !!viewport && !target.closest("[data-posta-slide], [data-posta-rulers], button, input, textarea, select, [role='menu'], [role='dialog'], [contenteditable]");
+    };
+    const onDown = (event: PointerEvent) => {
+      down = event.button === 0 && outsideSlides(event.target) ? { x: event.clientX, y: event.clientY } : null;
+    };
+    const onUp = (event: PointerEvent) => {
+      const start = down;
+      down = null;
+      if (!start || Math.hypot(event.clientX - start.x, event.clientY - start.y) > 4) return;
+      const current = readSelection(store.getState().values[postaTargets.selection]);
+      if (!current || (current.element === "slide" && !current.slideIds?.length)) return;
+      setEditingTextId(null);
+      writeSelection(dispatch, { element: "slide", slideId: current.slideId });
+    };
+    window.addEventListener("pointerdown", onDown, true);
+    window.addEventListener("pointerup", onUp, true);
+    return () => {
+      window.removeEventListener("pointerdown", onDown, true);
+      window.removeEventListener("pointerup", onUp, true);
+    };
+  }, [dispatch, store]);
+
   if (frame.kind !== "ready") return null;
   const dpr = window.devicePixelRatio || 1;
   // One backing pixel per screen pixel; image and video export render at

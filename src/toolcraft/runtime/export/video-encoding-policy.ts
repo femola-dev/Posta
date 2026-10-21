@@ -1,7 +1,8 @@
 import type { ToolcraftVideoExportFormat } from "./artifact-export-settings";
 import { ToolcraftArtifactExportError } from "./export-error";
 
-export const TOOLCRAFT_MAX_VIDEO_ARTIFACT_BYTES = 96 * 1024 * 1024;
+// Posta: raised from 96 MiB so a minute of high-bitrate video fits.
+export const TOOLCRAFT_MAX_VIDEO_ARTIFACT_BYTES = 256 * 1024 * 1024;
 
 export type ToolcraftVideoCodec = "avc" | "vp8" | "vp9";
 
@@ -34,19 +35,27 @@ const webmCandidates: readonly ToolcraftVideoEncodingCandidate[] = Object.freeze
   Object.freeze({ codec: "vp8", extension: ".webm", mediaType: "video/webm" }),
 ]);
 
+/**
+ * Posta: Instagram re-encodes every upload, so the file it gets must already
+ * be clean, or its encoder compounds the blockiness. About 0.25 bits per
+ * pixel per frame: ~15 Mbps for a 1080 × 1920 Reel at 30 fps, ~60 Mbps at 4K
+ * (was 0.05, capped at 12 Mbps: ~3 Mbps for a Reel). A long video gets the
+ * most that still fits the file-size limit.
+ */
 export function getToolcraftVideoExportBitrate(
   width: number,
   height: number,
+  durationSeconds?: number,
 ): number {
-  return Math.max(
-    2_000_000,
-    Math.min(12_000_000, Math.round(width * height * 30 * 0.05)),
-  );
+  const target = Math.max(8_000_000, Math.min(60_000_000, Math.round(width * height * 30 * 0.25)));
+  if (!durationSeconds || !Number.isFinite(durationSeconds) || durationSeconds <= 0) return target;
+  const fits = Math.floor((TOOLCRAFT_MAX_VIDEO_ARTIFACT_BYTES * 8) / (durationSeconds * 1.1));
+  return Math.min(target, fits);
 }
 
 function assertArtifactBudget(bitrate: number, durationSeconds: number): void {
   const projectedBytes = (bitrate * durationSeconds * 1.1) / 8;
-  if (projectedBytes > TOOLCRAFT_MAX_VIDEO_ARTIFACT_BYTES) {
+  if (bitrate < 2_000_000 || projectedBytes > TOOLCRAFT_MAX_VIDEO_ARTIFACT_BYTES) {
     throw new ToolcraftArtifactExportError({
       code: "video-artifact-too-large",
       message: "This video would be too large to save. Shorten it or lower the resolution.",
@@ -67,7 +76,7 @@ export function resolveToolcraftVideoEncodingPolicy({
   support: ToolcraftVideoEncodingSupport;
   width: number;
 }>): ToolcraftVideoEncodingPolicy {
-  const bitrate = getToolcraftVideoExportBitrate(width, height);
+  const bitrate = getToolcraftVideoExportBitrate(width, height, durationSeconds);
   assertArtifactBudget(bitrate, durationSeconds);
   const candidates =
     requestedFormat === "mp4"

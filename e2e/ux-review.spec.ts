@@ -1,9 +1,13 @@
+import { readFileSync } from "node:fs";
+
 import { expect, test, type Page } from "@playwright/test";
 
 import {
   addText,
   chooseFormat,
   commitField,
+  downloadVideo,
+  editTimelineDuration,
   field,
   insertVector,
   openBrand,
@@ -277,4 +281,130 @@ test("copy, paste, duplicate, Escape, Cmd+A and a selection box work on the canv
     const { deck, layout } = await saved(page);
     return (layout[deck.slides[1]!.id]?.vectors ?? []).map((vector) => vector.x);
   }).toEqual([420, 444, 468]);
+});
+
+test("a click on empty workspace outside the slides deselects; a drag there doesn't", async ({ page }) => {
+  await openPosta(page);
+  await setGuides(page, false);
+  await insertVector(page, "Shapes", "Rectangle");
+  await shapes(page).first().click();
+  await expect(shapes(page).first()).toHaveAttribute("data-selected", "");
+  const slide = (await slideEditor(page, 1).boundingBox())!;
+  // Empty workspace left of the slide.
+  const outside = { x: Math.max(40, slide.x - 60), y: slide.y + slide.height / 2 };
+  // Dragging there (a pan or a miss) keeps the selection.
+  await page.mouse.move(outside.x, outside.y);
+  await page.mouse.down();
+  await page.mouse.move(outside.x + 30, outside.y + 10, { steps: 3 });
+  await page.mouse.up();
+  await expect(shapes(page).first()).toHaveAttribute("data-selected", "");
+  await page.mouse.click(outside.x, outside.y);
+  await expect(shapes(page).first()).not.toHaveAttribute("data-selected", "");
+  await expect(selectionPanel(page)).toContainText("Click something on the slide");
+});
+
+test("dragging a row in Layers up brings that element forward, down sends it back", async ({ page }) => {
+  await openPosta(page);
+  await setGuides(page, false);
+  await insertVector(page, "Shapes", "Rectangle");
+  await insertVector(page, "Shapes", "Ellipse");
+  await insertVector(page, "Shapes", "Triangle");
+  const layers = page.locator("[data-posta-layers]");
+  const rows = layers.locator("[data-posta-layer]");
+  const names = () => rows.locator("[data-posta-layer-name]").allInnerTexts();
+  // Front first.
+  await expect.poll(names).toEqual(["Shape · triangle", "Shape · ellipse", "Shape · rectangle"]);
+  const drag = async (from: number, rowsBy: number) => {
+    // After the panel's own scroll to Selection, bring the list clear of the sticky export footer.
+    await page.waitForTimeout(800);
+    await layers.evaluate((element) => element.scrollIntoView({ block: "center" }));
+    await page.waitForTimeout(300);
+    const grip = rows.nth(from).locator("span[title^='Drag']");
+    const box = (await grip.boundingBox())!;
+    const height = (await rows.nth(from).boundingBox())!.height;
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2 + 6 * Math.sign(rowsBy), { steps: 2 });
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2 + rowsBy * height, { steps: 6 });
+    await page.mouse.up();
+  };
+  // The rectangle (bottom) dragged up two rows comes to the front.
+  await drag(2, -2);
+  await expect.poll(names).toEqual(["Shape · rectangle", "Shape · triangle", "Shape · ellipse"]);
+  const rectangle = page.locator("[data-posta-slide='1'] [data-posta-vector][aria-label='Shape: rectangle']");
+  await expect(rectangle).toHaveCSS("z-index", "3");
+  // Dragged down one row, it goes back behind the triangle; one undo each.
+  await drag(0, 1);
+  await expect.poll(names).toEqual(["Shape · triangle", "Shape · rectangle", "Shape · ellipse"]);
+  await undo(page);
+  await expect.poll(names).toEqual(["Shape · rectangle", "Shape · triangle", "Shape · ellipse"]);
+  // Alt+Arrow from the keyboard.
+  await rows.nth(0).locator("[data-posta-layer-name]").focus();
+  await page.keyboard.press("Alt+ArrowDown");
+  await expect.poll(names).toEqual(["Shape · triangle", "Shape · rectangle", "Shape · ellipse"]);
+});
+
+test("a shape resizes from every side and corner, each with its resize cursor", async ({ page }) => {
+  await openPosta(page);
+  await setGuides(page, false);
+  await field(page, "editor.snap").getByRole("switch").setChecked(false);
+  await insertVector(page, "Shapes", "Rectangle");
+  const shape = shapes(page).first();
+  const selection = selectionPanel(page);
+  const value = (name: string) => selection.getByRole("textbox", { exact: true, name });
+  await expect(value("Width")).toHaveValue("240");
+  const cursors = await shape.locator("[data-edge]").evaluateAll((edges) => edges.map((edge) => `${(edge as HTMLElement).dataset.edge}:${getComputedStyle(edge).cursor}`));
+  expect(cursors).toEqual(expect.arrayContaining(["n:ns-resize", "s:ns-resize", "e:ew-resize", "w:ew-resize", "nw:nwse-resize", "ne:nesw-resize"]));
+  const scale = (await slideEditor(page, 1).boundingBox())!.width / 1080;
+  const dragEdge = async (edge: string, dx: number, dy: number) => {
+    const box = (await shape.locator(`[data-edge='${edge}']`).boundingBox())!;
+    const x = box.x + box.width / 2;
+    const y = box.y + box.height / 2;
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x + dx * scale / 2, y + dy * scale / 2, { steps: 2 });
+    await page.mouse.move(x + dx * scale, y + dy * scale, { steps: 4 });
+    await page.mouse.up();
+  };
+  const near = async (name: string, expected: number) =>
+    expect.poll(async () => Math.abs(Number(await value(name).inputValue()) - expected)).toBeLessThanOrEqual(Math.ceil(2 / scale));
+  // Left side out by 100: wider, and it moves left; the right edge stays.
+  await dragEdge("w", -100, 0);
+  await near("Width", 340);
+  await near("X", 320);
+  // Top side up by 60: taller, and it moves up.
+  await dragEdge("n", 0, -60);
+  await near("Height", 240);
+  // Bottom side down by 40.
+  await dragEdge("s", 0, 40);
+  await near("Height", 280);
+});
+
+/** An MP4's video size, from its track header (tkhd); null for other files. */
+function mp4Size(bytes: Buffer): { height: number; width: number } | null {
+  const at = bytes.indexOf("tkhd", 0, "latin1");
+  if (at < 0) return null;
+  const version = bytes[at + 4];
+  // version 0: 4 + 4 + 4 + 4 + 4 + 8 + 2 + 2 + 2 + 2 + 36 bytes before width; version 1: 8 + 8 + 4 + 4 + 8 + ...
+  const start = at + 4 + 4 + (version === 1 ? 32 : 20) + 8 + 8 + 36;
+  return { height: bytes.readUInt32BE(start + 4) >>> 16, width: bytes.readUInt32BE(start) >>> 16 };
+}
+
+test("MP4 export: slide size is the Reel's own 1080 × 1920, and 4K turns with it to 2160 × 3840", async ({ page }) => {
+  test.setTimeout(120_000);
+  await openPosta(page);
+  await setGuides(page, false);
+  await editTimelineDuration(page, 1);
+  await page.getByRole("combobox", { name: "Export format" }).click();
+  await page.getByRole("option", { exact: true, name: "Video" }).click();
+  const sizeOf = async () => {
+    const video = await downloadVideo(page);
+    return { name: video.suggestedFilename(), size: mp4Size(readFileSync((await video.path())!)) };
+  };
+  let result = await sizeOf();
+  test.skip(!result.name.endsWith(".mp4"), "this browser exports WebM");
+  expect(result.size).toEqual({ height: 1920, width: 1080 });
+  await setChoice(page, "export.video.resolution", "4K");
+  result = await sizeOf();
+  expect(result.size).toEqual({ height: 3840, width: 2160 });
 });

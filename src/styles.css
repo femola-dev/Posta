@@ -3,9 +3,41 @@
 @source "./toolcraft/ui";
 @source "./toolcraft/runtime";
 @import "tw-animate-css";
-@import "@fontsource-variable/inter";
 @import "@/toolcraft/ui/styles.css";
 @import "@/toolcraft/runtime/styles.css";
+
+/* Standard (Bryce Wilner, SIL Open Font License; src/assets/fonts/standard)
+   is Posta's interface font. It has Book and Bold: medium and semibold text
+   uses the nearest of the two. Inter stays installed as a built-in slide
+   font (src/posta/bundled-fonts.ts). */
+@font-face {
+  font-display: swap;
+  font-family: "Standard";
+  font-style: normal;
+  font-weight: 100 549;
+  src: url("./assets/fonts/standard/standard-book-webfont.woff2") format("woff2");
+}
+@font-face {
+  font-display: swap;
+  font-family: "Standard";
+  font-style: italic;
+  font-weight: 100 549;
+  src: url("./assets/fonts/standard/standard-book-italic-webfont.woff2") format("woff2");
+}
+@font-face {
+  font-display: swap;
+  font-family: "Standard";
+  font-style: normal;
+  font-weight: 550 900;
+  src: url("./assets/fonts/standard/standard-bold-webfont.woff2") format("woff2");
+}
+@font-face {
+  font-display: swap;
+  font-family: "Standard";
+  font-style: italic;
+  font-weight: 550 900;
+  src: url("./assets/fonts/standard/standard-bold-italic-webfont.woff2") format("woff2");
+}
 
 @theme {
   --spacing-field-control: 0.3125rem;
@@ -13,7 +45,7 @@
   --text-2xs--line-height: 0.875rem;
   --text-xs-plus: 0.8125rem;
   --text-xs-plus--line-height: 1.125rem;
-  --font-sans: "Inter Variable", sans-serif;
+  --font-sans: "Standard", ui-sans-serif, system-ui, sans-serif;
   --font-mono:
     ui-monospace, "SFMono-Regular", "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
   --radius-xs: 0.125rem;

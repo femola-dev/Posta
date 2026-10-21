@@ -104,6 +104,8 @@ type Drag =
   // A text box's side or corner, dragged from its edge zone.
   | Readonly<{ box: TextBox; edge: FrameEdge; kind: "text-edge" }>
   | Readonly<{ kind: "vector-move" | "vector-resize"; vector: VectorElement }>
+  // A shape's or icon's side or corner, dragged from its edge zone.
+  | Readonly<{ edge: FrameEdge; kind: "vector-edge"; vector: VectorElement }>
   // Several selected elements moving together, from where they started.
   | Readonly<{ kind: "group"; layout: SlideLayout; refs: readonly ElementRef[] }>
   // A selection box dragged on empty slide space (Shift adds to `base`).
@@ -118,7 +120,7 @@ function movingRefs(drag: Drag): ElementRef[] {
     case "group": return [...drag.refs];
     case "logo-move": case "logo-resize": return [{ element: "logo", id: drag.logo.id }];
     case "frame-move": case "frame-resize": return [{ element: "media", id: drag.frame.id }];
-    case "vector-move": case "vector-resize": return [{ element: "vector", id: drag.vector.id }];
+    case "vector-move": case "vector-resize": case "vector-edge": return [{ element: "vector", id: drag.vector.id }];
     case "move": case "resize": case "text-edge": return [{ element: "text", id: drag.box.id }];
     default: return [];
   }
@@ -170,6 +172,19 @@ function boxStyle(box: MediaFrame, frame: Frame): CSSProperties {
 // side, double-click to make the box hug its text (sides and corners: auto
 // width; top and bottom: auto height), like Figma.
 const textEdges: readonly FrameEdge[] = ["n", "s", "e", "w", "ne", "nw", "se", "sw"];
+
+/** A corner drag with Shift: the larger change wins and the other side follows, anchored at the opposite corner. */
+function keepAspect(start: Rect, free: Rect, edge: FrameEdge): Rect {
+  const scale = Math.max(free.width / start.width, free.height / start.height);
+  const width = Math.max(16, start.width * scale);
+  const height = Math.max(16, start.height * scale);
+  return {
+    height,
+    width,
+    x: edge.includes("w") ? start.x + start.width - width : start.x,
+    y: edge.includes("n") ? start.y + start.height - height : start.y,
+  };
+}
 const edgeNames: Readonly<Record<FrameEdge, string>> = {
   e: "right", n: "top", ne: "top-right", nw: "top-left", s: "bottom", se: "bottom-right", sw: "bottom-left", w: "left",
 };
@@ -398,6 +413,14 @@ export const SlideEditor = memo(function SlideEditor(props: SlideEditorProps) {
         ? { ...drag.vector, ...place(drag.vector) }
         : { ...drag.vector, ...sized({ ...drag.vector, width: Math.max(16, Math.round(drag.vector.width + dx)), height: Math.max(16, Math.round(drag.vector.height + dy)) }, "se") };
       write({ ...current.layout, vectors: (current.layout.vectors ?? []).map((item) => item.id === next.id ? next : item) }, drag.kind === "vector-move" ? "Move element" : "Resize element", state.group);
+      return;
+    }
+    if (drag.kind === "vector-edge") {
+      // Shift keeps the proportions when a corner is dragged.
+      const corner = drag.edge.length === 2;
+      const free = resizeFromEdge(drag.vector, drag.edge, dx, dy);
+      const next = pointer.shiftKey && corner ? keepAspect(drag.vector, free, drag.edge) : sized(free, drag.edge);
+      write({ ...current.layout, vectors: (current.layout.vectors ?? []).map((item) => item.id === drag.vector.id ? { ...item, ...next } : item) }, "Resize element", state.group);
       return;
     }
     if (drag.kind === "text-edge") {
@@ -668,6 +691,19 @@ export const SlideEditor = memo(function SlideEditor(props: SlideEditorProps) {
           style={layerStyle(vector, ref)}
           onPointerDown={(event) => onElementDown(event, ref, { kind: "vector-move", vector })}
           onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp}>
+          {/* Every side and corner resizes it, with a matching resize cursor. */}
+          {textEdges.map((edge) => (
+            <div aria-label={`Resize ${vector.kind === "icon" ? "icon" : "shape"} from the ${edgeNames[edge]}`} className={styles.edge} data-edge={edge} key={edge}
+              onPointerDown={(event) => {
+                if (event.button !== 0) return;
+                event.stopPropagation();
+                setEditingTextId(null);
+                rootRef.current?.focus({ preventScroll: true });
+                if (!isSelected(ref) || !single) select(selectionFromRefs(slideId, [ref]));
+                startDrag(event, { edge, kind: "vector-edge", vector });
+              }}
+              onPointerMove={onPointerMove} onPointerUp={onPointerUp} role="presentation" />
+          ))}
           {single && isSelected(ref) ? <div className={styles.handle} aria-label="Resize element"
             onPointerDown={(event) => { event.stopPropagation(); startDrag(event, { kind: "vector-resize", vector }); }} onPointerMove={onPointerMove} onPointerUp={onPointerUp} role="presentation" /> : null}
         </div>;

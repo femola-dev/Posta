@@ -317,3 +317,14 @@ export function pasteElements(layout: SlideLayout, clip: ElementClip, offset: Re
   next = { ...next, order: [...orderedElements(layout), ...refs], ...(Object.keys(opacity).length ? { opacity } : {}) };
   return { layout: next, refs };
 }
+
+/** Moves one layer to `index` in back-to-front order (dragging a row in Layers). */
+export function moveLayerTo(layout: SlideLayout, ref: ElementRef, index: number): SlideLayout {
+  const order = orderedElements(layout);
+  const from = order.findIndex((item) => sameRef(item, ref));
+  const to = Math.max(0, Math.min(order.length - 1, Math.round(index)));
+  if (from < 0 || from === to) return layout;
+  const next = order.filter((item) => !sameRef(item, ref));
+  next.splice(to, 0, order[from]!);
+  return { ...layout, order: next };
+}

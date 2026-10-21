@@ -201,9 +201,6 @@ export function MovementControl({ dispatch, state }: ToolcraftCustomControlRende
             </Button>
           ) : null}
         </div>
-        <p className={styles.hint}>
-          Click something on the slide to edit it; shift-click to select several. Export PNG and Export MP4 save this slide.
-        </p>
       </div>
     );
   }

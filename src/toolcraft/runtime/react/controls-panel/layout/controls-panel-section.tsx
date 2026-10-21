@@ -285,7 +285,8 @@ export const ControlsPanelSection = React.memo(function ControlsPanelSection({
   const renderedSectionTitle = isDefaultsSection
     ? undefined
     : getRenderedControlsSectionTitle(section);
-  const isSectionCollapsible = renderedSectionTitle !== undefined;
+  const hasSectionTitle = renderedSectionTitle !== undefined;
+  const isSectionCollapsible = hasSectionTitle && section.collapsible !== false;
   const headerKeyframeEntry = keyframesSupported
     ? getControlsPanelSectionHeaderKeyframeEntry(entries, section.title)
     : null;
@@ -295,14 +296,14 @@ export const ControlsPanelSection = React.memo(function ControlsPanelSection({
     <PanelSection
       data-toolcraft-controls-section-anchor={sectionNavigationId}
       action={
-        (isSectionCollapsible && section.resettable !== false) || headerKeyframeTarget ? (
+        (hasSectionTitle && section.resettable !== false) || headerKeyframeTarget ? (
           <ControlsPanelSectionHeaderAction
             dispatchCommand={dispatchCommand}
             entries={entries}
             headerKeyframeTarget={headerKeyframeTarget}
             keyframesSupported={keyframesSupported}
             renderedSectionTitle={section.title}
-            resetEnabled={isSectionCollapsible && section.resettable !== false}
+            resetEnabled={hasSectionTitle && section.resettable !== false}
             sectionControls={section.controls}
           />
         ) : undefined

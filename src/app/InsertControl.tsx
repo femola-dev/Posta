@@ -18,7 +18,6 @@ import { readEditorContext } from "./editor-context";
 import { IconPicker } from "./IconPicker";
 import { writeSelection, writeSlideLayout } from "./layout-commands";
 import { chooseMediaFile, setMediaLibraryOpen, slideMediaAssets, useMediaLibraryState } from "./MediaLibrary";
-import { onInsertPopoverRequest } from "./insert-requests";
 import { addTextBox } from "./TypographyControl";
 import styles from "./PanelControls.module.css";
 import brandIcon from "./panel-icons/subscription-tick.svg";
@@ -82,11 +81,6 @@ export function InsertControl({ dispatch, state }: ToolcraftCustomControlRendere
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [open]);
-  // The empty-slide card's "Upload your logo & fonts" opens Brand.
-  useEffect(() => onInsertPopoverRequest((name) => {
-    bar.current?.scrollIntoView({ block: "nearest" });
-    setOpen(name);
-  }), []);
   const { layout, layoutValue, slide } = readEditorContext(state);
   if (!slide) return <p className={styles.hint}>Add a slide in Slides to start.</p>;
   const mediaCount = slideMediaAssets(state.mediaAssets).length;

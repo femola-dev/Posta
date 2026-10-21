@@ -85,7 +85,7 @@ test("Selection follows what is selected: one Position & size, one Color, a Dele
   await page.locator("[data-posta-slide='1'] [data-posta-vector]").first().click();
   await page.keyboard.press("Delete");
   await expect(page.locator("[data-posta-slide='1'] [data-posta-editor] [aria-label='Resize element']")).toHaveCount(0);
-  await expect(selection).toContainText("Click something on the slide");
+  await expect(selection).toContainText(/Slide \d+ background/);
 
   // A logo: Insert > Brand uploads it, a click adds it to the slide; W keeps
   // its proportions; tint can be removed.
@@ -235,4 +235,14 @@ test("Selection's color swatch opens the picker just outside the panel", async (
   await expect.poll(() => readSlideHash(page, 1)).not.toBe(before);
   await popup.getByRole("button", { exact: true, name: "Close color picker" }).click();
   await expect(popup).toHaveCount(0);
+});
+
+test("Insert is always open, and an empty slide shows no prompt card", async ({ page }) => {
+  await openPosta(page);
+  const panel = page.locator("[data-toolcraft-controls-panel-shell]");
+  await expect(panel.getByRole("button", { exact: true, name: "Collapse Insert section" })).toHaveCount(0);
+  await expect(panel.getByRole("button", { exact: true, name: "Expand Insert section" })).toHaveCount(0);
+  await expect(page.getByRole("group", { exact: true, name: "Insert" })).toBeVisible();
+  await expect(page.getByText("This slide is empty.")).toHaveCount(0);
+  await expect(page.getByText("Click something on the slide")).toHaveCount(0);
 });

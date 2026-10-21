@@ -285,7 +285,7 @@ test("copy, paste, duplicate, Escape, Cmd+A and a selection box work on the canv
   await expect(selection.getByRole("textbox", { exact: true, name: "X" })).toHaveValue("468");
 
   await page.keyboard.press("Escape");
-  await expect(selection).toContainText("Click something on the slide");
+  await expect(selection).toContainText(/Slide \d+ background/);
   await page.keyboard.press("ControlOrMeta+A");
   await expect(selectedLayers(page)).toHaveCount(3);
   await page.keyboard.press("Escape");

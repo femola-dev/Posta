@@ -14,7 +14,6 @@
 import { type CSSProperties, memo, type PointerEvent as ReactPointerEvent, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 
 import { useToolcraftSelector } from "@/toolcraft/runtime/react";
-import { useToolcraftStore } from "@/toolcraft/runtime/react/app-shell/toolcraft-store-context";
 import type { ToolcraftCommand } from "@/toolcraft/runtime/state/types";
 
 import type { MediaFrame, MediaItem } from "../posta/media-frame";
@@ -44,9 +43,7 @@ import {
 import { readSnapping, snapEdge, snapLines, snapMove, type SnapGuide, type SnapLines } from "../posta/snapping";
 import { brandDefaults } from "../posta/slide-model";
 import { setElementClip, takeElementClip } from "./element-clipboard";
-import { requestInsertPopover } from "./insert-requests";
-import { chooseMediaFile, isMediaFile, uploadMediaFiles } from "./MediaLibrary";
-import { addTextBox } from "./TypographyControl";
+import { isMediaFile, uploadMediaFiles } from "./MediaLibrary";
 import { cssFontFamily } from "../posta/font-library";
 import {
   clamp,
@@ -252,7 +249,6 @@ function ShiftSpacingRulers(props: Readonly<{ layout: SlideLayout; refs: readonl
 // Memoized so the playhead and edits on other slides don't re-render it.
 export const SlideEditor = memo(function SlideEditor(props: SlideEditorProps) {
   const { dispatch, editingId, frame, layout, selection, slideId } = props;
-  const store = useToolcraftStore();
   const snapping = useToolcraftSelector((state) => readSnapping(state.values));
   const [guides, setGuides] = useState<readonly SnapGuide[]>([]);
   const [marquee, setMarquee] = useState<Rect | null>(null);
@@ -878,17 +874,6 @@ export const SlideEditor = memo(function SlideEditor(props: SlideEditorProps) {
           : <line key={index} x1={0} x2={frame.width} y1={guide.at} y2={guide.at} data-axis="y" />)}
       </svg> : null}
       {marquee ? <div aria-hidden className={styles.marquee} data-posta-marquee="" style={boxStyle(marquee, frame)} /> : null}
-      {props.selected && !props.hasMedia && order.length === 0 && !editingId ? (
-        <div className={styles.emptyCard} data-posta-empty-slide="" onPointerDown={(event) => event.stopPropagation()}>
-          <p>This slide is empty.</p>
-          <div>
-            <button onClick={() => addTextBox(dispatch, store.getState())} type="button">Add text</button>
-            <button onClick={() => chooseMediaFile()} type="button">Add photo or video</button>
-            <button onClick={() => requestInsertPopover("brand")} type="button">Upload your logo &amp; fonts</button>
-          </div>
-          <p>Or drop photos and videos here.</p>
-        </div>
-      ) : null}
       {multiBounds ? <div aria-hidden className={styles.groupBox} data-posta-group="" style={boxStyle(multiBounds, frame)} /> : null}
     </div>
   );

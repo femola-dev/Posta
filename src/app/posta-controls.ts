@@ -96,6 +96,8 @@ export const insertSection = {
   id: "insert",
   // One section, even though the (hidden) file drop is a standalone control.
   layout: "standalone",
+  // Always open: Insert is where every slide starts.
+  collapsible: false,
   resettable: false,
   title: "Insert",
 } as const;

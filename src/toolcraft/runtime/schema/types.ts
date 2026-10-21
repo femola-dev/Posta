@@ -489,6 +489,9 @@ export type ToolcraftControlSectionSchemaBase<TControl extends ToolcraftControlS
   // Posta: false hides the section header's Reset button. Posta sections edit
   // whole-deck values (every slide's layout), so a section reset is too blunt.
   resettable?: boolean;
+  // Posta: false keeps a titled section always open, with no collapse
+  // chevron (Insert is the panel's starting point, so it never hides).
+  collapsible?: boolean;
   visibleWhen?: ToolcraftControlConditionSchema;
 };
 

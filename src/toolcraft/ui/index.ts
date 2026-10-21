@@ -31,3 +31,6 @@ export {
   TextInput,
   Vector,
 } from "./components/controls";
+
+// Posta: the panel design's own icons (icons/index.tsx).
+export { PanelAssetIcon, panelIcons } from "./icons";

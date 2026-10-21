@@ -1,0 +1,380 @@
+/* Posta's controls panel, as drawn in the Figma panel design (Personal Brand,
+   node 59:144): a near-black surface with a faint top sheen, controls sitting
+   in soft tracks, and the active part of each control raised on a lighter key
+   with a drop shadow, a hairline ring and an inner glow. The dark values are
+   the design's own; the light theme gets the same structure in light tones.
+   Scoped to the controls panel, so popovers and the rest of the app keep the
+   UI kit's look. Unlayered, so it wins over the kit's Tailwind utilities. */
+
+/* The panel's typeface, as the Figma design sets it: Standard by Bryce
+   Wilner (SIL Open Font License, fonts/standard/FONTLOG.txt), Book and Bold.
+   Inter stands in for any glyph it lacks. */
+@font-face {
+  font-display: swap;
+  font-family: "Standard";
+  font-style: normal;
+  font-weight: 400;
+  src: url("./fonts/standard/standard-book-webfont.woff2") format("woff2");
+}
+
+@font-face {
+  font-display: swap;
+  font-family: "Standard";
+  font-style: normal;
+  font-weight: 700;
+  src: url("./fonts/standard/standard-bold-webfont.woff2") format("woff2");
+}
+
+[data-panel-id="properties"],
+.posta-color-popup {
+  --font-sans: "Standard", "Inter Variable", sans-serif;
+  font-family: var(--font-sans);
+}
+
+[data-toolcraft-theme] {
+  --posta-panel-bg: #0a0a0e;
+  --posta-sheen: linear-gradient(180deg, rgb(255 255 255 / 0.04) 13.11%, rgb(255 255 255 / 0) 100%);
+  --posta-track: rgb(250 250 250 / 0.05);
+  --posta-raised: #27272a;
+  --posta-elevation:
+    0 2.019px 2.307px -1.153px rgb(0 0 0 / 0.2),
+    0 3.172px 8.074px -1.153px rgb(0 0 0 / 0.2),
+    0 0 0 0.144px rgb(255 255 255 / 0.16);
+  --posta-glow: inset 0 0 3.172px rgb(255 255 255 / 0.1);
+  --posta-divider: rgb(250 250 250 / 0.08);
+  --posta-button: rgb(250 250 250 / 0.1);
+  --posta-pressed: rgb(250 250 250 / 0.2);
+  --posta-hairline: rgb(250 250 250 / 0.12);
+  --posta-dot: rgb(250 250 250 / 0.18);
+  --posta-text: #fafafa;
+  --posta-text-soft: rgb(250 250 250 / 0.72);
+  --posta-text-title: rgb(250 250 250 / 0.75);
+  --posta-text-label: rgb(250 250 250 / 0.6);
+  --posta-text-muted: #a1a1a1;
+}
+
+[data-toolcraft-theme]:not([data-toolcraft-theme='dark']) {
+  --posta-panel-bg: #ffffff;
+  --posta-sheen: linear-gradient(180deg, rgb(10 10 14 / 0.02) 13.11%, rgb(10 10 14 / 0) 100%);
+  --posta-track: rgb(10 10 14 / 0.05);
+  --posta-raised: #ffffff;
+  --posta-elevation:
+    0 2.019px 2.307px -1.153px rgb(0 0 0 / 0.12),
+    0 3.172px 8.074px -1.153px rgb(0 0 0 / 0.12),
+    0 0 0 0.5px rgb(10 10 14 / 0.12);
+  --posta-glow: inset 0 0 0 0 transparent;
+  --posta-divider: rgb(10 10 14 / 0.08);
+  --posta-button: rgb(10 10 14 / 0.06);
+  --posta-pressed: rgb(10 10 14 / 0.12);
+  --posta-hairline: rgb(10 10 14 / 0.12);
+  --posta-dot: rgb(10 10 14 / 0.18);
+  --posta-text: #0a0a0e;
+  --posta-text-soft: rgb(10 10 14 / 0.72);
+  --posta-text-title: rgb(10 10 14 / 0.75);
+  --posta-text-label: rgb(10 10 14 / 0.6);
+  --posta-text-muted: #6b6b70;
+}
+
+/* The design's icons are light-on-dark SVGs; flip them on the light theme. */
+[data-toolcraft-theme]:not([data-toolcraft-theme='dark']) .posta-panel-icon {
+  filter: invert(1);
+}
+
+/* Surface */
+[data-panel-id="properties"].toolcraft-panel-surface {
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  background: var(--posta-sheen), var(--posta-panel-bg);
+  border: 0;
+  border-radius: 8px;
+  box-shadow: var(--posta-elevation), var(--posta-glow);
+  width: 298px;
+}
+
+[data-panel-id="properties"] [data-slot="properties-panel-header"] p {
+  color: var(--posta-text);
+}
+
+/* Section dividers, the header's and the footer's included. */
+[data-panel-id="properties"] .border-t {
+  border-top-color: var(--posta-divider);
+}
+
+/* Section titles and the Settings subtitles: 11 px uppercase, regular weight. */
+[data-panel-id="properties"] [data-slot="panel-title"],
+[data-panel-id="properties"] [data-toolcraft-controls-subsection] {
+  color: var(--posta-text-title);
+  font-size: 11px;
+  font-weight: 400;
+  letter-spacing: 0;
+  line-height: 11px;
+  text-transform: uppercase;
+}
+
+[data-panel-id="properties"] [data-toolcraft-controls-subsection] {
+  line-height: 16px;
+}
+
+/* Field labels: 10 px at 60%, over the label's own 60% (as drawn). */
+[data-panel-id="properties"] [data-slot="field-label"] [data-slot="label"] {
+  font-weight: 400;
+}
+
+[data-panel-id="properties"] [data-slot="template-field-label-text"] {
+  color: var(--posta-text-label);
+  font-size: 10px;
+  line-height: 16.5px;
+}
+
+/* A switch's label reads as text, not a caption: 12 px gray at 90%. */
+[data-panel-id="properties"] [data-slot="field"]:has([data-slot="switch"]) [data-slot="template-field-label-text"] {
+  color: var(--posta-text-muted);
+  font-size: 12px;
+  line-height: 16px;
+  opacity: 0.9;
+}
+
+/* Label to control: 5 px. */
+[data-panel-id="properties"] [data-slot="field"]:has(> [data-slot="field-label"]):not(:has([data-slot="switch"])) {
+  gap: 5px;
+}
+
+/* Segmented control (Format): a track with the chosen option raised. */
+[data-panel-id="properties"] [data-slot="toggle-group"] {
+  background: var(--posta-track);
+  border: 0;
+  border-radius: 6px;
+  gap: 0;
+  height: 28px;
+  padding: 2px;
+}
+
+[data-panel-id="properties"] [data-slot="toggle-group-item"] {
+  background: transparent;
+  border: 0;
+  border-radius: 4px;
+  box-shadow: none;
+  color: var(--posta-text-soft);
+  font-size: 12px;
+  font-weight: 400;
+  height: 24px;
+  line-height: 16px;
+}
+
+[data-panel-id="properties"] [data-slot="toggle-group-item"]:hover {
+  color: var(--posta-text);
+}
+
+[data-panel-id="properties"] [data-slot="toggle-group-item"][data-pressed],
+[data-panel-id="properties"] [data-slot="toggle-group-item"][aria-pressed="true"] {
+  background: var(--posta-sheen), var(--posta-raised);
+  box-shadow: var(--posta-elevation), var(--posta-glow);
+  color: var(--posta-text);
+}
+
+/* Color and opacity: a track holding a raised swatch, the hex, and a raised
+   opacity key. */
+[data-panel-id="properties"] [data-slot="button-group"]:has(> [aria-label^="Pick "]) {
+  align-items: center;
+  background: var(--posta-track);
+  border-radius: 6px;
+  height: 28px;
+  padding: 2px;
+}
+
+[data-panel-id="properties"] [data-slot="button-group"] > [aria-label^="Pick "] {
+  background: var(--posta-sheen), var(--posta-raised);
+  border: 0;
+  border-radius: 4px;
+  box-shadow: var(--posta-elevation), var(--posta-glow);
+  height: 24px;
+  width: 24px;
+}
+
+[data-panel-id="properties"] [data-slot="button-group"] > [aria-label^="Pick "] > span {
+  border: 0;
+  border-radius: 2px;
+  height: 16px;
+  width: 16px;
+}
+
+[data-panel-id="properties"] [data-slot="button-group"]:has(> [aria-label^="Pick "]) > input {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  color: var(--posta-text);
+  font-family: inherit;
+  font-size: 12px;
+  height: 24px;
+  line-height: 16px;
+  padding: 2px 8px;
+}
+
+/* In the narrow Slides row the hex sits centered, as drawn. */
+[data-panel-id="properties"] [data-posta-slides] [data-slot="button-group"]:has(> [aria-label^="Pick "]) > input {
+  text-align: center;
+}
+
+[data-panel-id="properties"] [data-slot="button-group"]:has(> [aria-label^="Pick "]) > [data-slot="input-group"] {
+  background: var(--posta-sheen), var(--posta-raised);
+  border: 0;
+  border-radius: 4px;
+  box-shadow: var(--posta-elevation), var(--posta-glow);
+  height: 24px;
+  width: 56px;
+}
+
+[data-panel-id="properties"] [data-slot="button-group"]:has(> [aria-label^="Pick "]) > [data-slot="input-group"] input,
+[data-panel-id="properties"] [data-slot="button-group"]:has(> [aria-label^="Pick "]) > [data-slot="input-group"] [data-slot="input-group-text"] {
+  color: var(--posta-text);
+  font-family: inherit;
+  font-size: 12px;
+}
+
+/* Selects: a soft track, no border, medium 12 px value. */
+[data-panel-id="properties"] [data-slot="select-trigger"] {
+  background: var(--posta-track);
+  border: 0;
+  border-radius: 8px;
+  height: 28px;
+  padding: 2px 8px;
+}
+
+[data-panel-id="properties"] [data-slot="select-trigger"] [data-slot="select-value"] {
+  color: var(--posta-text);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 19.5px;
+}
+
+/* Footer: "Export as ..." on a light key, its chevron raised at the end. */
+[data-panel-id="properties"] [data-slot="toolcraft-panel-sticky-actions"] > section {
+  padding-bottom: 12px;
+  padding-top: 12px;
+}
+
+.posta-export-as {
+  align-items: center;
+  background: var(--posta-button);
+  border: 0;
+  border-radius: 6px;
+  color: var(--posta-text);
+  display: flex;
+  font-size: 13px;
+  height: 28px;
+  justify-content: space-between;
+  line-height: 18px;
+  padding: 0 2px 0 8px;
+  width: 100%;
+}
+
+.posta-export-as:hover,
+.posta-export-as[data-popup-open] {
+  background: color-mix(in srgb, var(--posta-button), var(--posta-text) 6%);
+}
+
+.posta-export-as:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 1px;
+}
+
+/* The design's raised key: a lighter square with a drop shadow and glow. */
+.posta-raised-key {
+  align-items: center;
+  background: var(--posta-sheen), var(--posta-raised);
+  border-radius: 4px;
+  box-shadow: var(--posta-elevation), var(--posta-glow);
+  display: inline-flex;
+  flex: none;
+  height: 24px;
+  justify-content: center;
+  width: 24px;
+}
+
+/* The color picker popup (color-picker-popover.tsx): the panel's surface,
+   212 px wide, a thin hue line with a square handle, then the format and
+   the hex beside a raised opacity key. */
+.posta-color-popup.posta-color-popup {
+  -webkit-backdrop-filter: blur(40px);
+  backdrop-filter: blur(40px);
+  background: var(--posta-sheen), var(--posta-panel-bg);
+  border: 0;
+  border-radius: 8px;
+  box-shadow: var(--posta-elevation);
+}
+
+.posta-color-popup [data-slot="style-guide-color-hue"] [data-slot="slider-thumb"] {
+  background: var(--posta-text);
+  border: 0;
+  border-radius: 2px;
+  box-shadow: none;
+  height: 9px;
+  width: 9px;
+}
+
+.posta-color-popup [data-slot="style-guide-color-footer"] {
+  border-top-color: rgb(250 250 250 / 0.06);
+  padding: 12px 8px 8px;
+}
+
+.posta-color-popup [data-slot="style-guide-color-footer"] [data-slot="select-trigger"] {
+  background: var(--posta-track);
+  border: 0;
+  border-radius: 8px;
+  height: 24px;
+  padding: 0 4px 0 6px;
+}
+
+.posta-color-popup [data-slot="style-guide-color-footer"] [data-slot="select-value"] {
+  color: var(--posta-text);
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.posta-color-popup [data-slot="style-guide-color-hex-row"] {
+  background: var(--posta-track);
+  border-radius: 6px;
+  height: 24px;
+  padding: 2px;
+}
+
+.posta-color-popup [data-slot="style-guide-color-hex-row"] > [data-slot="input-group"]:first-child {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  height: 20px;
+}
+
+.posta-color-popup [data-slot="style-guide-color-hex-row"] > [data-slot="input-group"]:first-child input {
+  color: var(--posta-text);
+  font-family: inherit;
+  font-size: 12px;
+  padding: 0 6px;
+}
+
+.posta-color-popup [data-slot="style-guide-color-hex-row"] > [data-slot="input-group"] + [data-slot="input-group"] {
+  background: var(--posta-sheen), var(--posta-raised);
+  border: 0;
+  border-radius: 4px;
+  box-shadow: var(--posta-elevation), var(--posta-glow);
+  height: 20px;
+  width: 51px;
+}
+
+.posta-color-popup [data-slot="style-guide-color-hex-row"] > [data-slot="input-group"] + [data-slot="input-group"] input,
+.posta-color-popup [data-slot="style-guide-color-hex-row"] [data-slot="input-group-text"] {
+  color: var(--posta-text);
+  font-family: inherit;
+  font-size: 12px;
+}
+
+/* With an element selected, Selection's controls start right under its
+   title, as drawn (the slide's own settings keep the usual 8 px). */
+[data-panel-id="properties"] section:has([data-posta-movement]) [data-control-list] {
+  padding-top: 0;
+}
+
+/* The format select is 62 px wide, as drawn (its inline width fits the text). */
+.posta-color-popup [data-slot="style-guide-color-footer-row"] > div:first-child {
+  width: 62px !important;
+}

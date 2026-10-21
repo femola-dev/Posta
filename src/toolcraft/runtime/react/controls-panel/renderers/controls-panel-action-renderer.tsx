@@ -3,15 +3,18 @@
 import * as React from "react";
 import {
   Actions,
-  PanelActions,
-  type PanelActionObjectOption,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+  PanelAssetIcon,
+  panelIcons,
 } from "@/toolcraft/ui";
 
 import type {
   ToolcraftActionSchema,
   ToolcraftControlSchema,
 } from "../../../schema/types";
-import { isToolcraftArtifactExportAction } from "../../../schema/artifact-export-actions";
 import {
   readToolcraftStillExportFormat,
   readToolcraftVideoExportFormat,
@@ -39,21 +42,6 @@ export type ActionControlRenderArgs = {
   name: string;
   runAction: ActionControlRunAction;
 };
-
-function getPanelActionButtonVariant(
-  variant: ToolcraftActionSchema["variant"],
-): PanelActionObjectOption["variant"] {
-  switch (variant) {
-    case "destructive":
-    case "ghost":
-    case "link":
-    case "outline":
-    case "secondary":
-      return variant;
-    default:
-      return "default";
-  }
-}
 
 function asActionSchemas(
   actions: readonly (ToolcraftActionSchema | string)[] | undefined,
@@ -134,51 +122,42 @@ function RuntimePanelActions({
     dependencies,
   );
 
+  const run = (actionValue: string) => {
+    const action = actions.find((item) => item.value === actionValue);
+    if (action) {
+      const selectedAction = resolveToolcraftStillExportAction(
+        action,
+        actions,
+        readToolcraftStillExportFormat(store.getState()),
+      );
+      runAction(selectedAction, { trackFooterPending: true });
+    }
+  };
+
+  // Posta: the Figma panel design's footer is one "Export as ..." button
+  // whose menu lists the export actions, instead of a grid of buttons.
   return (
     <div className="flex min-w-0 flex-col gap-2">
-    <PanelActions
-      actions={visibleActions.map((action, index) => ({
-        icon: getPanelActionIcon(action),
-        name: labels[index]!,
-        value: action.value,
-        variant: getPanelActionButtonVariant(action.variant),
-      }))}
-      onAction={(actionValue) => {
-        const action = actions.find((item) => item.value === actionValue);
-        if (action) {
-          const selectedAction = resolveToolcraftStillExportAction(
-            action,
-            actions,
-            readToolcraftStillExportFormat(store.getState()),
-          );
-          runAction(selectedAction, { trackFooterPending: true });
-        }
-      }}
-    />
-    <PanelActionsStatus />
+      <DropdownMenu>
+        <DropdownMenuTrigger
+          render={<button className="posta-export-as" data-slot="panel-export-as" type="button" />}
+        >
+          <span>Export as ...</span>
+          <span className="posta-raised-key" aria-hidden="true">
+            <PanelAssetIcon size={16} src={panelIcons.chevronBottom} />
+          </span>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="start" side="top" sideOffset={6}>
+          {visibleActions.map((action, index) => (
+            <DropdownMenuItem key={action.value} onClick={() => run(action.value)}>
+              {labels[index]!}
+            </DropdownMenuItem>
+          ))}
+        </DropdownMenuContent>
+      </DropdownMenu>
+      <PanelActionsStatus />
     </div>
   );
-}
-
-function isExportPanelAction(action: ToolcraftActionSchema): boolean {
-  if (isToolcraftArtifactExportAction(action)) {
-    return true;
-  }
-
-  const label = getActionLabel(action);
-  const value = action.value;
-
-  return (
-    /\bexport\b/i.test(label) ||
-    /(?:^|[._:-])export(?:[._:-]|$)/i.test(value) ||
-    /^export(?:[._:-]|$)/i.test(value)
-  );
-}
-
-function getPanelActionIcon(
-  action: ToolcraftActionSchema,
-): PanelActionObjectOption["icon"] {
-  return isExportPanelAction(action) ? "upload-simple" : action.icon;
 }
 
 export function renderActionControl({

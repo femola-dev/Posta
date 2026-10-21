@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
-import { openPosta, setSlideCount, insertVector, selectionPanel, commitField, uploadSlide, fixtures, gifFrameCount, selectSlide, setGuides } from "./posta-test-helpers";
+import { openPosta, setSlideCount, insertVector, selectionPanel, commitField, uploadSlide, fixtures, gifFrameCount, selectSlide, setGuides, exportFromFooter } from "./posta-test-helpers";
 
 
 test("custom format and whole-slide selection/deletion", async ({ page }) => {
@@ -10,15 +10,15 @@ test("custom format and whole-slide selection/deletion", async ({ page }) => {
   await commitField(page, page.locator('[data-posta-slides]'), "Slide height", "600");
   await expect(page.locator('[data-posta-slides]')).toContainText('800 × 600');
   await expect(page.getByText('Canvas width', {exact:true})).toHaveCount(0);
-  // Canvas settings keep Infinity canvas and the Timeline switch.
-  await expect(page.getByRole('switch', {name:'Infinity canvas', exact:true})).toHaveCount(1);
+  // Canvas settings keep Clip slides (Infinity canvas, inverted) and the Timeline switch.
+  await expect(page.getByRole('switch', {name:'Clip slides', exact:true})).toBeChecked();
   await expect(page.getByRole('switch', {name:'Timeline', exact:true})).toHaveCount(1);
   await setSlideCount(page, 3);
   await page.getByRole('button', {name:'Select slide 1', exact:true}).click();
   await page.getByRole('button', {name:'Select slide 2', exact:true}).click({modifiers:['Shift']});
   await expect(page.locator('[data-slide-selected]')).toHaveCount(2);
   const download = page.waitForEvent('download');
-  await page.getByRole('button', {name:'Export GIF', exact:true}).click();
+  await exportFromFooter(page, 'Export GIF');
   const gif = await download;
   expect(gif.suggestedFilename()).toBe('posta-carousel.gif');
   expect(gifFrameCount(readFileSync((await gif.path())!))).toBe(2);
@@ -43,9 +43,9 @@ test("layer arrangement, opacity and temporary spacing rulers", async ({page}) =
   await expect(page.locator('[data-posta-spacing] text')).toHaveCount(4);
   await page.keyboard.up('Shift');
   await expect(page.locator('[data-posta-spacing]')).toHaveCount(0);
-  const opacity = selectionPanel(page).getByRole('slider', {name:'Opacity', exact:true});
-  await opacity.focus(); await page.keyboard.press('Home');
-  await expect(opacity).toHaveAttribute('aria-valuenow','0');
+  const opacity = selectionPanel(page).getByRole('textbox', {name:'Color Picker opacity', exact:true});
+  await opacity.fill('0'); await opacity.press('Enter');
+  await expect(opacity).toHaveValue('0');
   await page.reload();
   await expect(page.locator('[data-posta-vector]').first()).toHaveCSS('z-index','2');
 });
@@ -90,6 +90,6 @@ test("clicking empty slide space only picks the working slide: GIF exports every
   await page.keyboard.press('Backspace');
   await expect(page.locator('[data-posta-slide]')).toHaveCount(3);
   const download = page.waitForEvent('download');
-  await page.getByRole('button', {name:'Export GIF', exact:true}).click();
+  await exportFromFooter(page, 'Export GIF');
   expect(gifFrameCount(readFileSync((await (await download).path())!))).toBe(3);
 });

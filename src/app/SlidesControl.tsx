@@ -4,11 +4,10 @@
 // count asks first when the slides it would remove hold anything; each
 // slide's own ⋯ menu (SlideLabel.tsx) duplicates, inserts, moves or deletes it.
 
-import { Minus, Plus } from "lucide-react";
 import { useState } from "react";
 
 import type { ToolcraftCustomControlRendererProps } from "@/toolcraft/runtime/react";
-import { Button, ColorOpacity, Segmented } from "@/toolcraft/ui";
+import { Button, ColorOpacity, PanelAssetIcon, Segmented } from "@/toolcraft/ui";
 
 import {
   colorOpacity,
@@ -27,6 +26,8 @@ import { gestureGroup, writeDeck, writeSelection } from "./layout-commands";
 import { fitWholeDeckNext } from "./canvas-fit";
 import { NumberField } from "./MovementControl";
 import styles from "./PanelControls.module.css";
+import minusIcon from "./panel-icons/minus-large.svg";
+import plusIcon from "./panel-icons/plus-large.svg";
 
 const formatOrder: readonly SlideFormat[] = ["reel", "story", "carousel", "custom"];
 
@@ -106,8 +107,8 @@ export function SlidesControl({ dispatch, state }: ToolcraftCustomControlRendere
       </div> : null}
       <p className={styles.hint}>
         {deck.format !== "custom" && sizeMatches(deck.format)
-          ? `${size.width} × ${size.height} px, Instagram's ${slideFormats[deck.format].label.toLowerCase()} size.`
-          : `${size.width} × ${size.height} px (custom size).`}
+          ? `Instagram ${slideFormats[deck.format].label.toLowerCase()} : ${size.width} × ${size.height} px`
+          : `Custom : ${size.width} × ${size.height} px`}
       </p>
 
       {pending !== null ? (
@@ -130,28 +131,27 @@ export function SlidesControl({ dispatch, state }: ToolcraftCustomControlRendere
       <div className={styles.slidesRow}>
         <div className={styles.field}>
           <span className={`${styles.label} ${styles.nowrap}`}>{counting.label}</span>
+          {/* The design's stepper: raised − and + keys in one track. */}
           <div className={styles.stepper}>
-            <Button
+            <button
               aria-label="Fewer slides"
+              className={styles.raisedKey}
               disabled={slides.length <= 1}
               onClick={() => setCount(slides.length - 1)}
-              size="icon"
               type="button"
-              variant="outline"
             >
-              <Minus />
-            </Button>
+              <PanelAssetIcon size={16} src={minusIcon} />
+            </button>
             <NumberField ariaLabel="Number of slides" onCommit={(count) => setCount(count)} value={slides.length} />
-            <Button
+            <button
               aria-label="More slides"
+              className={styles.raisedKey}
               disabled={slides.length >= maxSlides}
               onClick={() => setCount(slides.length + 1)}
-              size="icon"
               type="button"
-              variant="outline"
             >
-              <Plus />
-            </Button>
+              <PanelAssetIcon size={16} src={plusIcon} />
+            </button>
           </div>
         </div>
 

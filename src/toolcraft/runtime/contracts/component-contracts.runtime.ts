@@ -17,7 +17,7 @@ const controlsPanelContract = panel(
 const runtimeSetupModeRowRule =
   "Runtime Setup places the standard Background switch beside Infinity canvas inside Settings, below the settings file/defaults action section, then Background color beside the Blanc/Dots workspace selector and finite sizing; Timeline and optional Lock rotation share the final Setup row when enabled.";
 const runtimeSetupModeHelpRule =
-  "Timeline and Infinity canvas are self-explanatory runtime mode switches and do not render help icons.";
+  "Posta: Timeline and Infinity canvas show help icons, as the Figma panel design draws them.";
 
 export const TOOLCRAFT_RUNTIME_COMPONENT_CONTRACTS = {
   canvas: {

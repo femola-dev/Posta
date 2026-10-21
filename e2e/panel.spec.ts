@@ -17,6 +17,7 @@ import {
   settledCanvasHash,
   slideEditor,
   waitForSelectionReveal,
+  selectedLayers,
 } from "./posta-test-helpers";
 
 const sectionTitles = (page: import("@playwright/test").Page) =>
@@ -69,21 +70,20 @@ test("Selection follows what is selected: one Position & size, one Color, a Dele
   await expect(selection.getByRole("textbox", { exact: true, name: "Slide 1 background hex" })).toBeVisible();
   await expect(selection.getByRole("textbox", { exact: true, name: "X" })).toHaveCount(0);
 
-  // A shape: title, position and size, color; no text controls.
+  // A shape: position and size, color; no text controls.
   await insertVector(page, "Shapes", "Rectangle");
-  await expect(selection).toContainText("Slide 1 · Shape · Rectangle");
   await expect(selection.getByRole("textbox", { exact: true, name: "Width" })).toHaveValue("240");
   await expect(selection.getByRole("combobox", { name: "Font" })).toHaveCount(0);
   await settledCanvasHash(page);
   let hash = await readSlideHash(page, 1);
   // Toolcraft's own color control.
-  const hex = selection.getByRole("textbox", { exact: true, name: "Color hex" });
+  const hex = selection.getByRole("textbox", { exact: true, name: "Color Picker hex" });
   await hex.fill("#00ff00");
   await hex.press("Enter");
   await expect.poll(() => readSlideHash(page, 1)).not.toBe(hash);
-  await selection.getByRole("button", { exact: true, name: "Light" }).click();
-  await expect(selection.getByRole("button", { exact: true, name: "Light" })).toHaveAttribute("aria-pressed", "true");
-  await selection.getByRole("button", { exact: true, name: "Delete shape" }).click();
+  // Delete is on the keyboard (and the right-click menu).
+  await page.locator("[data-posta-slide='1'] [data-posta-vector]").first().click();
+  await page.keyboard.press("Delete");
   await expect(page.locator("[data-posta-slide='1'] [data-posta-editor] [aria-label='Resize element']")).toHaveCount(0);
   await expect(selection).toContainText("Click something on the slide");
 
@@ -94,7 +94,6 @@ test("Selection follows what is selected: one Position & size, one Color, a Dele
   await (await chooser).setFiles(fixtures.logo);
   await page.keyboard.press("Escape");
   await addLogo(page);
-  await expect(selection).toContainText("Slide 1 · Logo");
   const width = selection.getByRole("textbox", { exact: true, name: "Width" });
   const height = selection.getByRole("textbox", { exact: true, name: "Height" });
   await expect(width).toHaveValue(/^\d+$/u);
@@ -103,12 +102,13 @@ test("Selection follows what is selected: one Position & size, one Color, a Dele
   await expect(height).toHaveValue("160");
   await settledCanvasHash(page);
   hash = await readSlideHash(page, 1);
-  await selection.getByRole("button", { exact: true, name: "Accent" }).click();
+  await commitField(page, selection, "Tint hex", "#FF5A36");
   await expect.poll(() => readSlideHash(page, 1)).not.toBe(hash);
   await selection.getByRole("button", { exact: true, name: "Remove tint" }).click();
   await expect.poll(() => readSlideHash(page, 1)).toBe(hash);
   // Removing it takes it off this slide; the file stays in Brand to add again.
-  await selection.getByRole("button", { exact: true, name: "Remove logo from this slide" }).click();
+  await page.locator("[data-posta-slide='1'] [data-posta-logo]").click();
+  await page.keyboard.press("Delete");
   await expect(page.locator("[data-posta-slide='1'] [data-posta-logo]")).toHaveCount(0);
   await addLogo(page);
   await expect(page.locator("[data-posta-slide='1'] [data-posta-logo]")).toHaveAttribute("data-selected", "");
@@ -119,7 +119,7 @@ test("Shapes and Icons are separate popovers, and inserting opens a collapsed Se
   await openPosta(page);
   await setGuides(page, false);
   await page.getByRole("button", { exact: true, name: "Collapse Selection section" }).click();
-  await expect(page.locator("[data-posta-selection-title]")).toHaveCount(0);
+  await expect(page.locator("[data-posta-movement], [data-posta-selected-slide]")).toHaveCount(0);
 
   await insertPanel(page).getByRole("button", { exact: true, name: "Shapes" }).click();
   // Four shapes and Custom SVG; no icons here.
@@ -137,11 +137,11 @@ test("Shapes and Icons are separate popovers, and inserting opens a collapsed Se
   expect(iconify.some((request) => request.startsWith("/search?") && request.includes("query=heart+style%3Astroke"))).toBe(true);
   await page.getByRole("button", { exact: true, name: "Insert mdi:heart-pulse" }).click();
   await expect(page.locator("[data-posta-icons]")).toHaveCount(0);
-  await expect(selectionPanel(page)).toContainText("Slide 1 · Icon · Heart pulse");
+  await expect(page.locator("[data-posta-layers]")).toContainText("Icon · heart pulse");
   expect(iconify).toContain("/mdi/heart-pulse.svg");
   // A square icon stays square.
   await expect(selectionPanel(page).getByRole("textbox", { exact: true, name: "Height" })).toHaveValue("240");
-  await expect(selectionPanel(page).getByRole("textbox", { exact: true, name: "Color hex" })).toBeVisible();
+  await expect(selectionPanel(page).getByRole("textbox", { exact: true, name: "Color Picker hex" })).toBeVisible();
 });
 
 test("Shapes > Custom SVG inserts an uploaded SVG, cleaned and in its own proportions", async ({ page }) => {
@@ -151,7 +151,7 @@ test("Shapes > Custom SVG inserts an uploaded SVG, cleaned and in its own propor
   const chooser = page.waitForEvent("filechooser");
   await page.getByRole("button", { exact: true, name: "Custom SVG" }).click();
   await (await chooser).setFiles(fixtures.customSvg);
-  await expect(selectionPanel(page)).toContainText("Slide 1 · SVG · Custom shape");
+  await expect(selectedLayers(page)).toHaveText(["SVG · custom shape"]);
   await expect(selectionPanel(page).getByRole("textbox", { exact: true, name: "Width" })).toHaveValue("240");
   await expect(selectionPanel(page).getByRole("textbox", { exact: true, name: "Height" })).toHaveValue("120");
   // Scripts and event handlers are not saved.
@@ -209,54 +209,30 @@ test("Icons: 50 to start in category clusters, a style switch, one category at a
   expect(iconify.some((request) => request.includes("query=heart+duotone"))).toBe(true);
 });
 
-test("Selection's color block shows the picker itself, and the eyedropper samples the screen", async ({ page }) => {
-  // Chrome's eyedropper opens a native picker; stand in for it.
-  await page.addInitScript(() => {
-    (window as unknown as { EyeDropper: unknown }).EyeDropper = class {
-      open() { return Promise.resolve({ sRGBHex: "#12ab34" }); }
-    };
-  });
+test("Selection's color swatch opens the picker just outside the panel", async ({ page }) => {
   await openPosta(page);
   await setGuides(page, false);
   await insertVector(page, "Shapes", "Rectangle");
   const selection = selectionPanel(page);
-  const picker = selection.locator("[data-posta-color-picker]");
   // Let the panel finish scrolling to Selection before clicking in it.
   await waitForSelectionReveal(page);
-  // The color area, hue bar and HEX field are on show, not behind a swatch.
-  await expect(picker.getByLabel("Color saturation and brightness", { exact: true })).toBeVisible();
-  await expect(picker.getByRole("textbox", { exact: true, name: "Color hex" })).toBeVisible();
+  await selection.getByRole("button", { exact: true, name: "Pick Color Picker" }).click();
+  const popup = page.locator(".posta-color-popup");
+  await expect(popup).toContainText("Colour Picker");
+  // 8 px left of the panel, opening in HEX with the opacity beside it.
+  await expect.poll(async () => {
+    const panel = (await page.locator('[data-panel-id="properties"]').boundingBox())!;
+    const box = (await popup.boundingBox())!;
+    return Math.round(panel.x - (box.x + box.width));
+  }).toBe(8);
+  await expect(popup.getByRole("textbox", { exact: true, name: "Hex color" })).toBeVisible();
+  await expect(popup.getByRole("textbox", { exact: true, name: "Color Picker opacity" })).toBeVisible();
   await settledCanvasHash(page);
   const before = await readSlideHash(page, 1);
   // Clicking in the color area recolors the shape.
-  // Keep the area clear of the sticky export footer.
-  await picker.getByLabel("Color saturation and brightness", { exact: true }).scrollIntoViewIfNeeded();
-  const area = (await picker.getByLabel("Color saturation and brightness", { exact: true }).boundingBox())!;
+  const area = (await popup.getByLabel("Color saturation and brightness", { exact: true }).boundingBox())!;
   await page.mouse.click(area.x + area.width * 0.2, area.y + area.height * 0.8);
   await expect.poll(() => readSlideHash(page, 1)).not.toBe(before);
-  // The eyedropper's color lands in the HEX field and on the shape.
-  await selection.getByRole("button", { exact: true, name: "Pick a color from the screen" }).click();
-  await expect(picker.getByRole("textbox", { exact: true, name: "Color hex" })).toHaveValue(/12AB34/iu);
-});
-
-test("without the browser's eyedropper (Safari, Firefox), the eyedropper picks a color from a slide", async ({ page }) => {
-  await page.addInitScript(() => {
-    delete (window as { EyeDropper?: unknown }).EyeDropper;
-  });
-  await openPosta(page);
-  await setGuides(page, false);
-  await insertVector(page, "Shapes", "Rectangle");
-  const selection = selectionPanel(page);
-  const picker = selection.locator("[data-posta-color-picker]");
-  await waitForSelectionReveal(page);
-  await commitField(page, picker, "Color hex", "12AB34");
-  const rectangle = (await page.locator("[data-posta-vector]").first().boundingBox())!;
-  await insertVector(page, "Shapes", "Ellipse");
-  await waitForSelectionReveal(page);
-  await expect(picker.getByRole("textbox", { exact: true, name: "Color hex" })).not.toHaveValue(/12AB34/iu);
-  await selection.getByRole("button", { exact: true, name: "Pick a color from a slide" }).click();
-  // The rectangle's corner, outside the ellipse.
-  await page.mouse.click(rectangle.x + 4, rectangle.y + 4);
-  await expect(picker.getByRole("textbox", { exact: true, name: "Color hex" })).toHaveValue(/12AB34/iu);
-  await expect(selection).toContainText("Ellipse");
+  await popup.getByRole("button", { exact: true, name: "Close color picker" }).click();
+  await expect(popup).toHaveCount(0);
 });

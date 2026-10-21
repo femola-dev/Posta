@@ -45,8 +45,8 @@ export function LayersControl({ dispatch, state }: ToolcraftCustomControlRendere
     });
   };
   return (
-    <div className={`${styles.stack} ${styles.group}`} data-posta-layers="">
-      <span className={styles.groupTitle}>Layers · slide {slide.index + 1}</span>
+    <div className={`${styles.stack} ${styles.layers}`} data-posta-layers="">
+      <span className={styles.subTitle}>Layers · slide {slide.index + 1}</span>
       <ul aria-label={`Layers on slide ${slide.index + 1}`} className={styles.layerList}>
         {layers.map((ref) => {
           const name = layerName(layout, ref);
@@ -55,7 +55,7 @@ export function LayersControl({ dispatch, state }: ToolcraftCustomControlRendere
           const active = selected.some((item) => sameRef(item, ref));
           return (
             <li className={styles.layerRow} data-active={active ? "" : undefined} data-hidden={hidden ? "" : undefined} key={`${ref.element}:${ref.id}`}>
-              <button aria-pressed={active} className={styles.layerName} onClick={() => writeSelection(dispatch, selectionFromRefs(slide.id, [ref]))} title={name} type="button">
+              <button aria-pressed={active} className={styles.layerName} data-posta-layer-name="" onClick={() => writeSelection(dispatch, selectionFromRefs(slide.id, [ref]))} title={name} type="button">
                 {name}
               </button>
               <Button aria-label={`${hidden ? "Show" : "Hide"} ${name}`} aria-pressed={hidden} onClick={() => toggle(ref, "hidden")} size="icon-xs" title={hidden ? "Show (hidden layers aren't exported)" : "Hide"} type="button" variant="ghost">

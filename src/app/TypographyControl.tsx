@@ -1,26 +1,16 @@
-// Text inspector: shown in Selection when a text box is selected. Font,
-// weight, size, line height, letter spacing and alignment. Color lives in the
-// shared Color block (ColorControl.tsx); font files live in Insert > Brand
-// (BrandKit.tsx). `addTextBox` is shared with Insert > Text and font
+// Text inspector: "Format text" in Selection when a text box is selected
+// (the Figma panel design): font, weight, size, line height, letter spacing
+// and alignment. Color lives in the shared Color block (ColorControl.tsx),
+// with the text Effect under it (TextEffectControl, here); font files live
+// in Insert > Brand (BrandKit.tsx). `addTextBox` is shared with Insert > Text and font
 // uploads.
 
-import {
-  AlignCenter,
-  AlignLeft,
-  AlignRight,
-  ArrowDownToLine,
-  ArrowUpToLine,
-  ChevronDown,
-  FoldVertical,
-  MoveHorizontal,
-  MoveVertical,
-} from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 import type { ToolcraftCustomControlRendererProps } from "@/toolcraft/runtime/react";
 import type { ToolcraftCommand, ToolcraftState } from "@/toolcraft/runtime/state/types";
 import {
-  Button,
+  ColorOpacity,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
@@ -29,7 +19,7 @@ import {
   InputGroupAddon,
   InputGroupButton,
   InputGroupInput,
-  Color,
+  PanelAssetIcon,
   Segmented,
   StaticSelect,
 } from "@/toolcraft/ui";
@@ -54,11 +44,22 @@ import {
   type TextStyle,
   textEffectDefaults,
 } from "../posta/layout";
-import { readBrand, readHexColor } from "../posta/slide-model";
+import { colorOpacity, readBrand, readHexColor, withColorOpacity } from "../posta/slide-model";
 import { readEditorContext } from "./editor-context";
 import { gestureGroup, writeSelection, writeSlideLayout } from "./layout-commands";
 import { hugsText, refitTextBox, whenTextFontReady } from "./text-fit";
 import styles from "./PanelControls.module.css";
+import letterSpacingIcon from "./panel-icons/letter-spacing.svg";
+import lineHeightIcon from "./panel-icons/line-height.svg";
+import sizePresetsChevron from "./panel-icons/size-presets-chevron.svg";
+import alignBottomIcon from "./panel-icons/text-align-bottom.svg";
+import alignCenterIcon from "./panel-icons/text-align-center.svg";
+import alignLeftIcon from "./panel-icons/text-align-left.svg";
+import alignMiddleIcon from "./panel-icons/text-align-middle.svg";
+import alignRightIcon from "./panel-icons/text-align-right.svg";
+import alignTopIcon from "./panel-icons/text-align-top.svg";
+import trashIcon from "./panel-icons/trash-can.svg";
+import weightChevron from "./panel-icons/weight-chevron.svg";
 
 const sizePresets = [12, 16, 20, 24, 32, 40, 48, 56, 64, 72, 88, 96, 120, 160, 200];
 const systemFaces: FontFamilyEntry["faces"] = [
@@ -190,7 +191,7 @@ function TextField({
   display,
   icon,
   onCommit,
-}: Readonly<{ ariaLabel: string; display: string; icon: React.ReactNode; onCommit: (text: string) => boolean }>) {
+}: Readonly<{ ariaLabel: string; display: string; icon: string; onCommit: (text: string) => boolean }>) {
   const [draft, setDraft] = useState(display);
   useEffect(() => setDraft(display), [display]);
   const commit = () => {
@@ -199,7 +200,7 @@ function TextField({
   };
   return (
     <InputGroup>
-      <InputGroupAddon>{icon}</InputGroupAddon>
+      <InputGroupAddon><PanelAssetIcon size={14} src={icon} /></InputGroupAddon>
       <InputGroupInput
         aria-label={ariaLabel}
         onBlur={commit}
@@ -214,6 +215,7 @@ function TextField({
   );
 }
 
+/** Three of the design's 28 px icon keys; the chosen one sits on a light fill. */
 function SegmentButtons<T extends string>({
   label,
   onChange,
@@ -222,24 +224,23 @@ function SegmentButtons<T extends string>({
 }: Readonly<{
   label: string;
   onChange: (value: T) => void;
-  options: readonly Readonly<{ icon: React.ReactNode; label: string; value: T }>[];
+  options: readonly Readonly<{ icon: string; label: string; value: T }>[];
   value: T;
 }>) {
   return (
-    <div aria-label={label} className={styles.segments} role="group">
+    <div aria-label={label} className={styles.alignRow3} role="group">
       {options.map((option) => (
-        <Button
+        <button
           aria-label={option.label}
           aria-pressed={option.value === value}
+          className={styles.iconKey}
           key={option.value}
           onClick={() => onChange(option.value)}
-          size="icon"
           title={option.label}
           type="button"
-          variant={option.value === value ? "secondary" : "ghost"}
         >
-          {option.icon}
-        </Button>
+          <PanelAssetIcon size={14} src={option.icon} />
+        </button>
       ))}
     </div>
   );
@@ -304,8 +305,8 @@ export function TypographyControl({ dispatch, state }: ToolcraftCustomControlRen
   const missingFont = missingFontReason(box, catalog, installed);
 
   return (
-    <div className={`${styles.stack} ${styles.group}`} data-posta-typography="text">
-      <span className={styles.groupTitle}>{boxes.length > 1 ? `Text · ${boxes.length} boxes` : "Text"}</span>
+    <div className={`${styles.stack} ${styles.formatText}`} data-posta-typography="text">
+      <span className={styles.subTitle}>{boxes.length > 1 ? `Format text · ${boxes.length} boxes` : "Format text"}</span>
       <FontPicker
         onPick={(choice) => {
           if (choice.source === "installed" && choice.family) void inspectInstalledFamily(choice.family);
@@ -322,6 +323,7 @@ export function TypographyControl({ dispatch, state }: ToolcraftCustomControlRen
       <div className={styles.pair}>
         <StaticSelect
           ariaLabel="Weight"
+          chevronSrc={weightChevron}
           onValueChange={(value) => {
             const option = faceOptions.find((item) => item.value === value);
             if (option) applyStyle(faceStyle(option), "Change weight");
@@ -333,12 +335,12 @@ export function TypographyControl({ dispatch, state }: ToolcraftCustomControlRen
         <SizeField onCommit={(fontSize) => applyStyle({ fontSize }, "Change size")} value={box.fontSize} />
       </div>
       <div className={styles.pair}>
-        <div className={styles.field}>
-          <span className={styles.label}>Line height</span>
+        <div className={`${styles.field} ${styles.softField}`}>
+          <span className={styles.textLabel}>Line height</span>
           <TextField
             ariaLabel="Line height"
             display={formatLineHeight(box.lineHeight)}
-            icon={<MoveVertical />}
+            icon={lineHeightIcon}
             onCommit={(text) => {
               const lineHeight = parseLineHeight(text);
               if (!lineHeight) return false;
@@ -347,12 +349,12 @@ export function TypographyControl({ dispatch, state }: ToolcraftCustomControlRen
             }}
           />
         </div>
-        <div className={styles.field}>
-          <span className={styles.label}>Letter spacing</span>
+        <div className={`${styles.field} ${styles.softField}`}>
+          <span className={styles.textLabel}>Letter spacing</span>
           <TextField
             ariaLabel="Letter spacing"
             display={`${Math.round(box.letterSpacing * 10) / 10}%`}
-            icon={<MoveHorizontal />}
+            icon={letterSpacingIcon}
             onCommit={(text) => {
               const letterSpacing = Number.parseFloat(text);
               if (!Number.isFinite(letterSpacing)) return false;
@@ -363,15 +365,15 @@ export function TypographyControl({ dispatch, state }: ToolcraftCustomControlRen
         </div>
       </div>
       <div className={styles.field}>
-        <span className={styles.label}>Alignment</span>
+        <span className={styles.textLabel}>Alignment</span>
         <div className={styles.pair}>
           <SegmentButtons<TextAlignH>
             label="Horizontal alignment"
             onChange={(align) => applyStyle({ align }, "Align text")}
             options={[
-              { icon: <AlignLeft />, label: "Align left", value: "left" },
-              { icon: <AlignCenter />, label: "Align center", value: "center" },
-              { icon: <AlignRight />, label: "Align right", value: "right" },
+              { icon: alignLeftIcon, label: "Align left", value: "left" },
+              { icon: alignCenterIcon, label: "Align center", value: "center" },
+              { icon: alignRightIcon, label: "Align right", value: "right" },
             ]}
             value={box.align}
           />
@@ -379,49 +381,13 @@ export function TypographyControl({ dispatch, state }: ToolcraftCustomControlRen
             label="Vertical alignment"
             onChange={(verticalAlign) => applyStyle({ verticalAlign }, "Align text")}
             options={[
-              { icon: <ArrowUpToLine />, label: "Align top", value: "top" },
-              { icon: <FoldVertical />, label: "Align middle", value: "middle" },
-              { icon: <ArrowDownToLine />, label: "Align bottom", value: "bottom" },
+              { icon: alignTopIcon, label: "Align top", value: "top" },
+              { icon: alignMiddleIcon, label: "Align middle", value: "middle" },
+              { icon: alignBottomIcon, label: "Align bottom", value: "bottom" },
             ]}
             value={box.verticalAlign}
           />
         </div>
-      </div>
-      <div className={styles.field} data-posta-text-effect="">
-        <Segmented
-          name="Effect"
-          onValueChange={(value) => {
-            let next = layout;
-            for (const item of boxes) {
-              const { effect: _effect, effectColor: _color, ...rest } = item;
-              next = { ...next, texts: next.texts.map((entry) => entry.id === item.id ? (value === "none" ? rest : { ...rest, effect: value as TextEffect }) : entry) };
-            }
-            writeSlideLayout(dispatch, layoutValue, slideId, next, { label: value === "none" ? "Remove text effect" : "Change text effect" });
-          }}
-          options={[
-            { label: "None", value: "none" },
-            { label: "Shadow", value: "shadow" },
-            { label: "Outline", value: "outline" },
-            { label: "Highlight", value: "highlight" },
-          ]}
-          value={box.effect ?? "none"}
-        />
-        {box.effect ? (
-          <Color
-            hex={(box.effectColor ?? textEffectDefaults[box.effect]).slice(0, 7)}
-            name={box.effect === "shadow" ? "Shadow color" : box.effect === "outline" ? "Outline color" : "Highlight color"}
-            onValueChange={(value, meta) => {
-              const hex = readHexColor(value.hex);
-              if (!hex) return;
-              // A shadow keeps its softness (alpha) when its color changes.
-              const effectColor = box.effect === "shadow" ? `${hex.slice(0, 7)}${(box.effectColor ?? textEffectDefaults.shadow).slice(7)}` : hex.slice(0, 7);
-              let next = layout;
-              for (const item of boxes) next = updateTextBox(next, item.id, { effectColor });
-              writeSlideLayout(dispatch, layoutValue, slideId, next, { historyGroup: gestureGroup(meta, `text-effect-color-${slideId}`), label: "Change effect color" });
-            }}
-            showLabel
-          />
-        ) : null}
       </div>
       {missingFont && box.family ? (
         <p className={styles.warning} data-posta-missing-font="" role="status">
@@ -442,7 +408,7 @@ function SizeField({ onCommit, value }: Readonly<{ onCommit: (value: number) => 
     else setDraft(shown);
   };
   return (
-    <InputGroup>
+    <InputGroup className={styles.sizeField}>
       <InputGroupInput
         aria-label="Font size"
         inputMode="decimal"
@@ -457,7 +423,7 @@ function SizeField({ onCommit, value }: Readonly<{ onCommit: (value: number) => 
       <InputGroupAddon align="inline-end">
         <DropdownMenu>
           <DropdownMenuTrigger render={<InputGroupButton aria-label="Font size presets" size="icon-xs" />}>
-            <ChevronDown />
+            <PanelAssetIcon size={14} src={sizePresetsChevron} />
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
             {sizePresets.map((size) => (
@@ -469,5 +435,68 @@ function SizeField({ onCommit, value }: Readonly<{ onCommit: (value: number) => 
         </DropdownMenu>
       </InputGroupAddon>
     </InputGroup>
+  );
+}
+
+/**
+ * The text Effect, under the color in Selection (ColorControl.tsx renders
+ * it, as the Figma panel design orders them): None, Shadow, Outline or
+ * Highlight, then the effect's color and opacity, and a trash key that
+ * clears the effect (the same as None).
+ */
+export function TextEffectControl({ dispatch, state }: Pick<ToolcraftCustomControlRendererProps, "dispatch" | "state">) {
+  const { layout, layoutValue, selection, slide } = readEditorContext(state);
+  const textIds = selectionRefs(selection).filter((ref) => ref.element === "text").map((ref) => ref.id);
+  const boxes = layout.texts.filter((item) => textIds.includes(item.id));
+  const box = boxes[0];
+  if (!box || !slide) return null;
+  const slideId = slide.id;
+  const setEffect = (value: string) => {
+    let next = layout;
+    for (const item of boxes) {
+      const { effect: _effect, effectColor: _color, ...rest } = item;
+      next = { ...next, texts: next.texts.map((entry) => entry.id === item.id ? (value === "none" ? rest : { ...rest, effect: value as TextEffect }) : entry) };
+    }
+    writeSlideLayout(dispatch, layoutValue, slideId, next, { label: value === "none" ? "Remove text effect" : "Change text effect" });
+  };
+  const effectColor = box.effect ? box.effectColor ?? textEffectDefaults[box.effect] : null;
+  const colorName = box.effect === "shadow" ? "Shadow color" : box.effect === "outline" ? "Outline color" : "Highlight color";
+  return (
+    <div className={styles.effectBlock} data-posta-text-effect="">
+      <Segmented
+        name="Effect"
+        onValueChange={setEffect}
+        options={[
+          { label: "None", value: "none" },
+          { label: "Shadow", value: "shadow" },
+          { label: "Outline", value: "outline" },
+          { label: "Highlight", value: "highlight" },
+        ]}
+        value={box.effect ?? "none"}
+      />
+      {effectColor ? (
+        <div className={styles.effectColorRow}>
+          <div className={styles.grow}>
+            <ColorOpacity
+              hex={effectColor.slice(0, 7)}
+              name={colorName}
+              onValueChange={(value, meta) => {
+                // The opacity is the color's alpha: a shadow's softness.
+                const next = readHexColor(withColorOpacity(value.hex, value.opacity));
+                if (!next) return;
+                let updated = layout;
+                for (const item of boxes) updated = updateTextBox(updated, item.id, { effectColor: next });
+                writeSlideLayout(dispatch, layoutValue, slideId, updated, { historyGroup: gestureGroup(meta, `text-effect-color-${slideId}`), label: "Change effect color" });
+              }}
+              opacity={colorOpacity(effectColor)}
+              showLabel
+            />
+          </div>
+          <button aria-label="Remove effect" className={styles.trashKey} onClick={() => setEffect("none")} title="Remove effect" type="button">
+            <PanelAssetIcon size={14} src={trashIcon} />
+          </button>
+        </div>
+      ) : null}
+    </div>
   );
 }

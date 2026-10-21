@@ -63,6 +63,7 @@ function getInputsPerRow(inputsPerRow: number | undefined): number {
 
 export function StaticSelect({
   ariaLabel,
+  chevronSrc,
   disabled,
   onValueChange,
   options,
@@ -74,6 +75,8 @@ export function StaticSelect({
   value,
 }: {
   ariaLabel?: string;
+  /** Posta: another of the panel design's chevrons (select.tsx). */
+  chevronSrc?: string;
   disabled?: boolean;
   onValueChange?: (value: string) => void;
   options: readonly ControlOption[];
@@ -98,6 +101,7 @@ export function StaticSelect({
     >
       <SelectTrigger
         aria-label={ariaLabel}
+        chevronSrc={chevronSrc}
         className={cn("w-full justify-between", triggerClassName)}
         disabled={disabled}
         size={size}

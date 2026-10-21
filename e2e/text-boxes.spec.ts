@@ -49,9 +49,9 @@ test("uploading a font drops an editable text box onto the slide", async ({ page
   const withText = await nextSettledCanvasHash(page, empty);
   expect(withText).not.toBe(empty);
 
-  // The box is selected: Selection shows its title, position and font.
+  // The box is selected: Selection shows its position and font, Layers its name.
   await expect(typography(page).getByRole("combobox", { name: "Font" })).toContainText("inter");
-  await expect(movement(page)).toContainText("Text · Golden hour");
+  await expect(page.locator("[data-posta-layers]")).toContainText("Text · Golden hour");
   await expect(movement(page).getByRole("textbox", { exact: true, name: "X" })).toBeVisible();
 
   // Undo removes the typing, then the box itself.
@@ -121,7 +121,7 @@ test("text and color edits restyle the selected text box", async ({ page }) => {
   hash = await nextSettledCanvasHash(page, hash);
   await panel.getByRole("button", { exact: true, name: "Align bottom" }).click();
   hash = await nextSettledCanvasHash(page, hash);
-  await panel.getByRole("button", { name: "Accent" }).click();
+  await commitField(page, panel, "Color Picker hex", "#FF5A36");
   await nextSettledCanvasHash(page, hash);
 
   // Edits survive a reload.
@@ -157,7 +157,7 @@ test("Insert > Text adds a text box in the last style; Delete and the Delete but
   await page.keyboard.press("Delete");
   await expect(textBoxes(page)).toHaveCount(1);
   await textBoxes(page).first().click();
-  await movement(page).getByRole("button", { exact: true, name: "Delete text" }).click();
+  await page.keyboard.press("Delete");
   await expect(textBoxes(page)).toHaveCount(0);
   await expect(movement(page)).toContainText("Click something on the slide");
 });

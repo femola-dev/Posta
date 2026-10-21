@@ -3,6 +3,7 @@ import type {
   KeyboardEvent,
   MutableRefObject,
   PointerEvent as ReactPointerEvent,
+  ReactNode,
   RefObject,
 } from "react";
 import type { getColorSurfaceSliderConfig } from "./color-model-slider";
@@ -27,6 +28,8 @@ export type StyleGuideColorPickerProps = {
   surfaceLabel?: string;
   hueLabel?: string;
   showOpacity?: boolean;
+  // Posta: the opacity key shown beside the hex, as the panel design draws it.
+  opacitySlot?: ReactNode;
   surfaceClassName?: string;
   onChange: (hex: string) => void;
   onCommit?: () => void;
@@ -45,6 +48,7 @@ export type ColorPickerViewProps = {
   hueLabel: string;
   hexInputLabel: string;
   showOpacity: boolean;
+  opacitySlot?: ReactNode;
   surfaceClassName?: string;
   surfaceRef: RefObject<HTMLDivElement | null>;
   resolvedHexInputId: string;

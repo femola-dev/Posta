@@ -48,15 +48,18 @@ export function SwitchControl({
   const [currentChecked, updateChecked] = useBooleanControlValue({ checked, onCheckedChange });
 
   return (
+    // Posta: the Figma panel design puts the label (and its help) on the left
+    // and the switch at the row's end.
     <Field className="h-fit justify-start py-1" orientation="horizontal" style={{ gap: 8 }}>
+      {showLabel ? <ControlFieldLabel textClassName="opacity-90">{name}</ControlFieldLabel> : null}
       <Switch
         aria-label={name}
         checked={currentChecked}
+        className="ml-auto"
         disabled={disabled}
         onCheckedChange={updateChecked}
         size="default"
       />
-      {showLabel ? <ControlFieldLabel textClassName="opacity-90">{name}</ControlFieldLabel> : null}
     </Field>
   );
 }

@@ -1,7 +1,8 @@
 // The on-canvas editor for one slide: click to select the photo/video, a text
 // box, a shape, a media frame or a logo; shift-click (or drag a box on empty
 // space) to select several and move them together; Alt- or Cmd-click picks
-// the element underneath; drag the corner to resize one; double-click a text
+// the element underneath; drag any side or corner to resize one (every kind
+// shows a resize cursor on its edges); double-click a text
 // box to type into it live. Dragging snaps to the slide and other elements
 // with guides (snapping.ts; hold Cmd/Ctrl to drag freely). Keys: arrows nudge
 // 1 px (Shift 10 px), Cmd+C/X/V copy, cut and paste, Cmd+D duplicates,
@@ -104,6 +105,8 @@ type Drag =
   // A text box's side or corner, dragged from its edge zone.
   | Readonly<{ box: TextBox; edge: FrameEdge; kind: "text-edge" }>
   | Readonly<{ kind: "vector-move" | "vector-resize"; vector: VectorElement }>
+  // A shape, icon, media frame or logo's side or corner, dragged from its edge zone.
+  | Readonly<{ edge: FrameEdge; kind: "element-edge"; ref: ElementRef; start: Rect }>
   // Several selected elements moving together, from where they started.
   | Readonly<{ kind: "group"; layout: SlideLayout; refs: readonly ElementRef[] }>
   // A selection box dragged on empty slide space (Shift adds to `base`).
@@ -120,6 +123,7 @@ function movingRefs(drag: Drag): ElementRef[] {
     case "frame-move": case "frame-resize": return [{ element: "media", id: drag.frame.id }];
     case "vector-move": case "vector-resize": return [{ element: "vector", id: drag.vector.id }];
     case "move": case "resize": case "text-edge": return [{ element: "text", id: drag.box.id }];
+    case "element-edge": return [drag.ref];
     default: return [];
   }
 }
@@ -166,13 +170,48 @@ function boxStyle(box: MediaFrame, frame: Frame): CSSProperties {
   };
 }
 
-// Text box edge zones: hover for a resize cursor, drag to resize from that
-// side, double-click to make the box hug its text (sides and corners: auto
-// width; top and bottom: auto height), like Figma.
+// Edge zones on every element: hover for a resize cursor, drag to resize from
+// that side or corner. On a text box, double-click one to make the box hug
+// its text (sides and corners: auto width; top and bottom: auto height),
+// like Figma.
 const textEdges: readonly FrameEdge[] = ["n", "s", "e", "w", "ne", "nw", "se", "sw"];
+
+/**
+ * A logo resized from an edge keeps its proportions: a top or bottom edge
+ * drives the width, every other edge the height, and the side opposite the
+ * dragged one stays put.
+ */
+function keepProportions(start: Rect, next: Rect, edge: FrameEdge): Rect {
+  const ratio = start.width / start.height;
+  if (edge === "n" || edge === "s") {
+    const width = Math.max(16, next.height * ratio);
+    return { ...next, width, x: start.x + (start.width - width) / 2 };
+  }
+  const height = Math.max(16, next.width / ratio);
+  const y = edge.includes("n") ? start.y + start.height - height : edge === "e" || edge === "w" ? start.y + (start.height - height) / 2 : start.y;
+  return { ...next, height, y };
+}
 const edgeNames: Readonly<Record<FrameEdge, string>> = {
   e: "right", n: "top", ne: "top-right", nw: "top-left", s: "bottom", se: "bottom-right", sw: "bottom-left", w: "left",
 };
+
+/** The eight edge zones of a shape, icon, media frame or logo. */
+function EdgeZones({ name, onStart }: Readonly<{ name: string; onStart: (event: ReactPointerEvent<HTMLElement>, edge: FrameEdge) => void }>) {
+  return textEdges.map((edge) => (
+    <div
+      aria-label={`Resize ${name} from the ${edgeNames[edge]}`}
+      className={styles.edge}
+      data-edge={edge}
+      key={edge}
+      onPointerDown={(event) => {
+        if (event.button !== 0) return;
+        event.stopPropagation();
+        onStart(event, edge);
+      }}
+      role="presentation"
+    />
+  ));
+}
 
 type PointerSnapshot = Readonly<{ clientX: number; clientY: number; ctrlKey: boolean; metaKey: boolean; shiftKey: boolean }>;
 
@@ -281,6 +320,14 @@ export const SlideEditor = memo(function SlideEditor(props: SlideEditorProps) {
     const rect = rootRef.current?.getBoundingClientRect();
     const scale = rect && rect.width > 0 ? frame.width / rect.width : 1;
     return { x: (event.clientX - (rect?.left ?? 0)) * scale, y: (event.clientY - (rect?.top ?? 0)) * scale };
+  };
+
+  /** Resizes one element from an edge zone, selecting it alone first. */
+  const edgeDrag = (ref: ElementRef, start: Rect) => (event: ReactPointerEvent<HTMLElement>, edge: FrameEdge) => {
+    setEditingTextId(null);
+    rootRef.current?.focus({ preventScroll: true });
+    if (!isSelected(ref) || !single) select(selectionFromRefs(slideId, [ref]));
+    startDrag(event, { edge, kind: "element-edge", ref, start });
   };
 
   const startDrag = (event: ReactPointerEvent<HTMLElement>, drag: Drag) => {
@@ -398,6 +445,22 @@ export const SlideEditor = memo(function SlideEditor(props: SlideEditorProps) {
         ? { ...drag.vector, ...place(drag.vector) }
         : { ...drag.vector, ...sized({ ...drag.vector, width: Math.max(16, Math.round(drag.vector.width + dx)), height: Math.max(16, Math.round(drag.vector.height + dy)) }, "se") };
       write({ ...current.layout, vectors: (current.layout.vectors ?? []).map((item) => item.id === next.id ? next : item) }, drag.kind === "vector-move" ? "Move element" : "Resize element", state.group);
+      return;
+    }
+    if (drag.kind === "element-edge") {
+      const raw = sized(resizeFromEdge(drag.start, drag.edge, dx, dy), drag.edge);
+      const ref = drag.ref;
+      const next = ref.element === "logo" ? keepProportions(drag.start, raw, drag.edge) : raw;
+      const replace = <T extends { id: string }>(items: readonly T[] | undefined) => items?.map((item) => item.id === ref.id ? { ...item, ...next } : item);
+      const label = ref.element === "logo" ? "Resize logo" : ref.element === "media" ? "Resize media frame" : "Resize element";
+      const layout = current.layout;
+      write(
+        ref.element === "logo" ? { ...layout, logos: replace(layout.logos) }
+          : ref.element === "media" ? { ...layout, mediaFrames: replace(layout.mediaFrames) }
+            : { ...layout, vectors: replace(layout.vectors) },
+        label,
+        state.group,
+      );
       return;
     }
     if (drag.kind === "text-edge") {
@@ -656,6 +719,7 @@ export const SlideEditor = memo(function SlideEditor(props: SlideEditorProps) {
           className={styles.box} data-posta-media-frame={item.id} data-selected={isSelected(ref) ? "" : undefined}
           style={layerStyle(item, ref)}
           onPointerDown={(event) => onElementDown(event, ref, { kind: "frame-move", frame: item })}>
+          <EdgeZones name="media frame" onStart={edgeDrag(ref, item)} />
           {single && isSelected(ref) ? <div className={styles.handle} aria-label="Resize media frame"
             onPointerDown={(event) => startDrag(event, { kind: "frame-resize", frame: item })} /> : null}
         </div>;
@@ -668,6 +732,7 @@ export const SlideEditor = memo(function SlideEditor(props: SlideEditorProps) {
           style={layerStyle(vector, ref)}
           onPointerDown={(event) => onElementDown(event, ref, { kind: "vector-move", vector })}
           onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp}>
+          <EdgeZones name="element" onStart={edgeDrag(ref, vector)} />
           {single && isSelected(ref) ? <div className={styles.handle} aria-label="Resize element"
             onPointerDown={(event) => { event.stopPropagation(); startDrag(event, { kind: "vector-resize", vector }); }} onPointerMove={onPointerMove} onPointerUp={onPointerUp} role="presentation" /> : null}
         </div>;
@@ -783,6 +848,7 @@ export const SlideEditor = memo(function SlideEditor(props: SlideEditorProps) {
         return <div className={styles.box} {...focusProps(ref)} data-posta-logo={logo.id} data-selected={isSelected(ref) ? "" : undefined} key={logo.id}
           style={layerStyle(logo, ref)}
           onPointerDown={(event) => onElementDown(event, ref, { kind: "logo-move", logo })}>
+          <EdgeZones name="logo" onStart={edgeDrag(ref, logo)} />
           {single && isSelected(ref) ? <div className={styles.handle} aria-label="Resize logo"
             onPointerDown={(event) => startDrag(event, { kind: "logo-resize", logo })} /> : null}
         </div>;

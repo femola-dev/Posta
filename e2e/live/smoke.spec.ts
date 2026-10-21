@@ -13,6 +13,7 @@ import {
   setGuides,
   typeIntoEditingBox,
   uploadSlide,
+  exportFromFooter,
 } from "../posta-test-helpers";
 
 // The deployed site, end to end: the latest version is what's served, and
@@ -48,7 +49,7 @@ test("the live site serves the latest Posta and every export works", async ({ pa
   const mp4 = await downloadVideo(page);
   expect(readFileSync((await mp4.path())!).subarray(4, 8).toString("latin1")).toBe("ftyp");
   const gifDownload = page.waitForEvent("download");
-  await page.getByRole("button", { exact: true, name: "Export GIF" }).click();
+  await exportFromFooter(page, "Export GIF");
   const gif = await gifDownload;
   expect(readFileSync((await gif.path())!).subarray(0, 6).toString("latin1")).toBe("GIF89a");
 

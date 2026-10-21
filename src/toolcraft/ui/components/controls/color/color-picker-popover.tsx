@@ -12,13 +12,15 @@ import {
 } from "../../primitives/browser-transport";
 import { StyleGuideColorPicker } from "./style-guide-color-picker";
 import { cn } from "../../../lib/utils";
-import { useCallback, useRef, useState } from "react";
+import { PanelAssetIcon, panelIcons } from "../../../icons";
+import { useCallback, useMemo, useRef, useState, type ReactNode } from "react";
 
 type ColorPickerPopoverSize = "default" | "sm";
 
 type ColorPickerPopoverProps = {
   disabled?: boolean;
   label: string;
+  opacitySlot?: ReactNode;
   pickerValue: string;
   showOpacity?: boolean;
   size?: ColorPickerPopoverSize;
@@ -30,6 +32,7 @@ type ColorPickerPopoverProps = {
 export function ColorPickerPopover({
   disabled = false,
   label,
+  opacitySlot,
   pickerValue,
   showOpacity = false,
   size = "default",
@@ -61,6 +64,17 @@ export function ColorPickerPopover({
     },
     [clearTriggerFocus, commitColor],
   );
+  // Posta: from the controls panel the picker opens just outside it, 8 px to
+  // its left and level with the swatch (the Figma panel design); elsewhere
+  // it opens under the swatch.
+  const panelAnchor = useMemo(() => ({
+    getBoundingClientRect: () => {
+      const trigger = triggerRef.current?.getBoundingClientRect() ?? new DOMRect();
+      const panel = triggerRef.current?.closest('[data-panel-id="properties"]')?.getBoundingClientRect();
+      return panel ? new DOMRect(panel.left, trigger.top, 0, trigger.height) : trigger;
+    },
+  }), []);
+  const inPanel = open && Boolean(triggerRef.current?.closest('[data-panel-id="properties"]'));
 
   return (
     <Popover onOpenChange={handleOpenChange} open={open}>
@@ -90,14 +104,31 @@ export function ColorPickerPopover({
       </PopoverTrigger>
       <PopoverContent
         align="start"
-        className="w-[236px] gap-0 overflow-visible p-0"
+        anchor={inPanel ? panelAnchor : undefined}
+        className="posta-color-popup w-[212px] gap-0 overflow-visible p-0"
         finalFocus={false}
-        sideOffset={6}
+        side={inPanel ? "left" : "bottom"}
+        sideOffset={inPanel ? 8 : 6}
       >
+        {/* Posta: the design's title row with a close key. */}
+        <div className="flex items-center justify-between py-2 pr-3 pl-2" data-slot="color-picker-header">
+          <p className="m-0 text-[11px] leading-[11px] text-[color:var(--posta-text-title,currentColor)]">Colour Picker</p>
+          <button
+            aria-label="Close color picker"
+            className="inline-flex size-4 cursor-pointer items-center justify-center rounded-sm border-0 bg-transparent p-0 hover:opacity-80"
+            onClick={() => handleOpenChange(false)}
+            type="button"
+          >
+            <PanelAssetIcon size={12} src={panelIcons.crossMedium} />
+          </button>
+        </div>
         <StyleGuideColorPicker
           value={pickerValue}
+          defaultFormatMode="hex"
           disabled={disabled}
+          opacitySlot={opacitySlot}
           showOpacity={showOpacity}
+          surfaceClassName="!aspect-auto h-40"
           onChange={onColorChange}
           onCommit={commitColor}
         />

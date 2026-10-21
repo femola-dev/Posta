@@ -110,35 +110,51 @@
   min-width: 0;
 }
 
-/* Insert: one row of Toolcraft outline buttons with the panel's glass look
-   (translucent fill, blurred backdrop, a faint top highlight). */
+/* Insert: the Figma panel design's track of five tiles; a tile rises on a
+   lighter key (panel-skin.css tokens) on hover or while its popover is open. */
 .insertBar {
+  background: var(--posta-track);
+  border-radius: 6px;
   display: grid;
-  gap: 6px;
   grid-template-columns: repeat(5, minmax(0, 1fr));
+  padding: 2px;
 }
 
 .insertTile {
-  -webkit-backdrop-filter: blur(16px) saturate(150%);
-  backdrop-filter: blur(16px) saturate(150%);
-  box-shadow: inset 0 1px 0 color-mix(in oklab, var(--foreground) 7%, transparent);
+  align-items: center;
+  background: transparent;
+  border: 0;
+  border-radius: 4px;
+  color: var(--posta-text-soft);
+  cursor: pointer;
+  display: flex;
   flex-direction: column;
-  gap: 5px;
-  height: 56px;
+  gap: 6px;
+  height: 53px;
+  justify-content: center;
   min-width: 0;
-  padding: 6px 2px;
+  padding: 0 2px;
+  transition: background-color 120ms ease-out, box-shadow 120ms ease-out, color 120ms ease-out;
 }
 
+.insertTile:hover,
+.insertTile[data-popup-open],
+.insertTile[aria-expanded="true"] {
+  background: var(--posta-sheen), var(--posta-raised);
+  box-shadow: var(--posta-elevation), var(--posta-glow);
+  color: var(--posta-text);
+}
+
+.insertTile:focus-visible { outline: 2px solid var(--ring); outline-offset: 1px; }
+
 .insertTile span {
-  font-size: 11px;
-  font-weight: 500;
-  line-height: 14px;
+  font-size: 10px;
+  line-height: 10px;
   max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
+  white-space: nowrap;
 }
-
-.insertTile svg { height: 16px; width: 16px; }
 
 /* Shapes, Icons and Brand popovers: the controls panel's glass surface. */
 .glassPopover {
@@ -260,7 +276,57 @@
   grid-template-columns: auto minmax(0, 1fr);
 }
 
-.slidesRow .stepper { grid-template-columns: 28px 40px 28px; }
+/* As drawn, the whole row sits at 80%. */
+.slidesRow { gap: 8px; opacity: 0.8; }
+
+.slidesRow > .field { gap: 6px; }
+
+.slidesRow > .field > .label {
+  color: var(--posta-text-label);
+  font-size: 10px;
+  line-height: 16px;
+}
+
+/* The slide-count stepper: raised − and + keys around the count, in one track. */
+.slidesRow .stepper {
+  background: var(--posta-track);
+  border-radius: 6px;
+  gap: 2px;
+  grid-template-columns: 24px 32px 24px;
+  height: 28px;
+  padding: 2px;
+}
+
+.slidesRow .stepper [data-slot="input-group"] {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  height: 24px;
+}
+
+.slidesRow .stepper input {
+  color: var(--posta-text);
+  font-size: 12px;
+  padding: 0;
+  text-align: center;
+}
+
+.raisedKey {
+  align-items: center;
+  background: var(--posta-sheen), var(--posta-raised);
+  border: 0;
+  border-radius: 4px;
+  box-shadow: var(--posta-elevation), var(--posta-glow);
+  cursor: pointer;
+  display: inline-flex;
+  height: 24px;
+  justify-content: center;
+  padding: 0;
+  width: 24px;
+}
+
+.raisedKey:disabled { cursor: default; }
+.raisedKey:focus-visible { outline: 2px solid var(--ring); outline-offset: 1px; }
 
 .nowrap { white-space: nowrap; }
 
@@ -279,12 +345,104 @@
   text-transform: uppercase;
 }
 
-/* Position & size: compact align grid beside X/Y/W/H. */
+/* Selection, as the Figma panel design draws it (panel-skin.css tokens). */
+
+/* A Selection caption: 12 px at 60%. */
+.selectionLabel {
+  color: var(--posta-text-label);
+  font-size: 12px;
+  line-height: 16.5px;
+}
+
+/* A caption that reads as text: Line height, Letter spacing, Alignment. */
+.textLabel {
+  color: var(--posta-text-muted);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+/* "FORMAT TEXT", "LAYERS": 11 px uppercase gray. */
+.subTitle {
+  color: var(--posta-text-muted);
+  font-size: 11px;
+  letter-spacing: 0.44px;
+  line-height: 16px;
+  text-transform: uppercase;
+}
+
+.alignField {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+/* Six 28 px keys, each at the start of a 44 px column. */
+.alignRow {
+  display: grid;
+  gap: 2px;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  justify-items: start;
+}
+
+/* A 28 px icon key: bare until hovered; a pressed one sits on a light fill. */
+.iconKey {
+  align-items: center;
+  background: transparent;
+  border: 0;
+  border-radius: 8px;
+  cursor: pointer;
+  display: inline-flex;
+  height: 28px;
+  justify-content: center;
+  padding: 0;
+  width: 28px;
+}
+
+.iconKey:hover { background: var(--posta-track); }
+.iconKey[aria-pressed="true"] { background: var(--posta-pressed); }
+.iconKey:focus-visible { outline: 2px solid var(--ring); outline-offset: 1px; }
+
+/* Position: the 76 px grid beside X/Y/W/H, bottoms aligned. */
 .arrange {
   align-items: end;
   display: grid;
   gap: 10px;
   grid-template-columns: 76px minmax(0, 1fr);
+}
+
+.arrange [data-slot="template-field-label-text"] {
+  font-size: 12px;
+}
+
+/* X, Y, W, H: 2 × 2 soft fields, the letter dimmed before the value. */
+.rectFields {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.rectFields [data-slot="input-group"],
+.softField [data-slot="input-group"] {
+  background: var(--posta-track);
+  border: 0;
+  border-radius: 8px;
+  box-shadow: none;
+  height: 28px;
+}
+
+.rectFields [data-slot="input-group-addon"] { padding-left: 8px; padding-right: 0; }
+
+.rectFields [data-slot="input-group-text"] {
+  color: color-mix(in srgb, var(--posta-text) 40%, transparent);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.rectFields input,
+.softField input {
+  color: var(--posta-text);
+  font-size: 12px;
+  padding-left: 6px;
 }
 
 .fileList {
@@ -350,3 +508,90 @@
 /* Brand colors: Light, Dark and Accent side by side. */
 .brandColors { display: grid; gap: 6px; grid-template-columns: minmax(0, 1fr); }
 .linkButton { background: none; border: 0; color: var(--foreground); cursor: pointer; font: inherit; padding: 0; text-decoration: underline; }
+
+/* Format text: no divider; 36 px below Position (the list adds 14). */
+.formatText { padding-top: 22px; }
+
+.formatText [data-slot="select-trigger"] { border-radius: 6px; }
+
+.formatText [data-slot="select-value"] { font-weight: 400; }
+
+/* Three icon keys, each at the start of its column. */
+.alignRow3 {
+  display: grid;
+  gap: 2px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  justify-items: start;
+}
+
+.softField [data-slot="input-group"] { border-radius: 6px; }
+.softField [data-slot="input-group-addon"] { padding-left: 8px; padding-right: 0; }
+
+/* Font size: the value, then the presets chevron. */
+.sizeField {
+  background: var(--posta-track);
+  border: 0;
+  border-radius: 6px;
+  box-shadow: none;
+  height: 28px;
+}
+
+.sizeField input {
+  color: var(--posta-text);
+  font-size: 12px;
+  padding-left: 8px;
+}
+
+/* Color: 32 px below Format text; the Effect 24 px below the color. */
+.colorBlock { padding-top: 18px; }
+
+.colorBlock [data-slot="field"] { gap: 4px; }
+
+.colorBlock [data-slot="template-field-label-text"],
+.effectBlock [data-slot="template-field-label-text"] {
+  color: var(--posta-text-muted);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.colorBlock [data-slot="button-group"] > input { text-align: left; }
+
+.effectBlock {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.effectBlock [data-slot="field"] { gap: 5px; }
+
+.effectColorRow {
+  align-items: flex-end;
+  display: flex;
+  gap: 4px;
+}
+
+.effectColorRow [data-slot="template-field-label-text"] {
+  color: var(--posta-text-label);
+}
+
+.trashKey {
+  align-items: center;
+  background: transparent;
+  border: 0;
+  border-radius: 8px;
+  cursor: pointer;
+  display: inline-flex;
+  flex: none;
+  height: 24px;
+  justify-content: center;
+  margin-bottom: 2px;
+  padding: 0;
+  width: 24px;
+}
+
+.trashKey:hover { background: var(--posta-track); }
+.trashKey:focus-visible { outline: 2px solid var(--ring); outline-offset: 1px; }
+
+/* Layers: titled like Format text, 24 px below the color. */
+.layers { padding-top: 10px; }

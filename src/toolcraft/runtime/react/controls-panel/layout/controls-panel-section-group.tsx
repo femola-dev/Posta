@@ -9,8 +9,7 @@
 // setToolcraftControlsSectionGroups, like setToolcraftCanvasCenterResolver.
 
 import * as React from "react";
-import { ArrowCounterClockwiseIcon } from "@phosphor-icons/react";
-import { Button, PanelSection, StaticSelect, Tooltip, TooltipContent, TooltipTrigger } from "@/toolcraft/ui";
+import { Button, PanelAssetIcon, PanelSection, panelIcons, StaticSelect, Tooltip, TooltipContent, TooltipTrigger } from "@/toolcraft/ui";
 
 import type { ResolvedToolcraftControlSectionSchema } from "../../../schema/types";
 import type { ToolcraftCommand } from "../../../state/types";
@@ -153,7 +152,7 @@ export function ControlsPanelSectionGroup({
               />
             }
           >
-            <ArrowCounterClockwiseIcon />
+            <PanelAssetIcon size={12} src={panelIcons.arrowLoopDownLeft} />
           </TooltipTrigger>
           <TooltipContent side="top">{resetLabel}</TooltipContent>
         </Tooltip>

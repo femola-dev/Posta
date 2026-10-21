@@ -209,15 +209,34 @@ export async function editTimelineDuration(page: Page, seconds: number): Promise
   );
 }
 
+/** The elements selected on the canvas, as Layers names them (it marks them pressed). */
+export function selectedLayers(page: Page): Locator {
+  return page.locator("[data-posta-layer-name][aria-pressed='true']");
+}
+
+/** Opens the footer's Export as menu and returns its items. */
+export async function openExportMenu(page: Page): Promise<Locator> {
+  await page.getByRole("button", { exact: true, name: "Export as ..." }).click();
+  const items = page.getByRole("menuitem");
+  await expect(items.first()).toBeVisible();
+  return items;
+}
+
+/** Runs one of the footer's exports from its Export as menu. */
+export async function exportFromFooter(page: Page, name: string | RegExp): Promise<void> {
+  await openExportMenu(page);
+  await page.getByRole("menuitem", typeof name === "string" ? { exact: true, name } : { name }).click();
+}
+
 export async function downloadImage(page: Page): Promise<Download> {
   const pending = page.waitForEvent("download");
-  await page.getByRole("button", { name: /^Export (PNG|JPG)$/u }).click();
+  await exportFromFooter(page, /^Export (PNG|JPG)$/u);
   return pending;
 }
 
 export async function downloadVideo(page: Page): Promise<Download> {
   const pending = page.waitForEvent("download");
-  await page.getByRole("button", { name: /^Export (MP4|WebM)$/u }).click();
+  await exportFromFooter(page, /^Export (MP4|WebM)$/u);
   return pending;
 }
 

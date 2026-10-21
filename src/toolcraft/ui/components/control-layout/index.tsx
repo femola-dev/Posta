@@ -3,7 +3,6 @@ import {
   type SafeComposedHostElementProps,
 } from "../primitives/sanitize-composed-host-props";
 import * as React from "react";
-import { QuestionIcon } from "@phosphor-icons/react";
 
 import {
   Button,
@@ -14,6 +13,7 @@ import {
   TooltipTrigger,
 } from "../primitives";
 import { cn } from "../../lib/utils";
+import { PanelAssetIcon, panelIcons } from "../../icons";
 import {
   ControlSectionHelp,
   ControlSectionTitle,
@@ -33,6 +33,8 @@ const ControlFieldLabelActionContext =
   React.createContext<ControlFieldLabelActionContextValue | null>(null);
 const ControlFieldLabelHelpContext =
   React.createContext<ControlFieldLabelHelpContextValue | null>(null);
+
+export { setControlSectionHelpIcon } from "./control-section-title";
 
 export const panelSectionSurfaceClassName = [
   "flex flex-col pt-2 pb-6 first:border-t-0 data-[toolcraft-section-actions]:first:border-t",
@@ -376,7 +378,7 @@ export function ControlFieldLabel({
             render={
               <Button
                 aria-label={`${title ?? "Control"} help`}
-                className="ml-[3px]"
+                className="size-[18px] rounded-md"
                 data-control-field-help=""
                 size="icon-xxs"
                 type="button"
@@ -384,7 +386,7 @@ export function ControlFieldLabel({
               />
             }
           >
-            <QuestionIcon className="size-3.5" weight="fill" />
+            <PanelAssetIcon size={14} src={panelIcons.questionmarkCircle} />
           </TooltipTrigger>
           <TooltipContent
             className="max-w-[240px] whitespace-normal text-left"

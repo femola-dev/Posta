@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, type ChangeEvent, type KeyboardEvent } from "react";
+import { useMemo, type ChangeEvent, type KeyboardEvent, type ReactNode } from "react";
 
 import {
   InputGroup,
@@ -31,6 +31,7 @@ type ColorFooterProps = {
   mode: ColorFormatMode;
   onModeChange: (nextMode: ColorFormatMode) => void;
   showOpacity?: boolean;
+  opacitySlot?: ReactNode;
 };
 
 const COLOR_FORMAT_MODES = [
@@ -216,6 +217,7 @@ export function ColorFooter({
   mode,
   onModeChange,
   showOpacity = false,
+  opacitySlot,
 }: ColorFooterProps) {
   const channels = useMemo(
     () => getColorChannels(draftHexValue),
@@ -237,6 +239,8 @@ export function ColorFooter({
           onModeChange={onModeChange}
         />
         {mode === "hex" ? (
+          // Posta: the hex and the opacity key share one track, as the panel design draws it.
+          <div className="flex min-w-0 flex-1 items-center" data-slot="style-guide-color-hex-row">
           <InputGroup className="h-6 min-w-0 flex-1" size="sm">
             <InputGroupInput
               id={resolvedHexInputId}
@@ -255,6 +259,8 @@ export function ColorFooter({
               onKeyDown={onHexKeyDown}
             />
           </InputGroup>
+          {opacitySlot}
+          </div>
         ) : (
           <ColorValueCells
             channels={channels}

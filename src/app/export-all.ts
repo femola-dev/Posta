@@ -7,12 +7,10 @@
 import { downloadToolcraftArtifact } from "@/toolcraft/runtime/export/artifact-download";
 import { ToolcraftArtifactExportError } from "@/toolcraft/runtime/export/export-error";
 import type { ToolcraftPanelActionContext } from "@/toolcraft/runtime/react/controls-panel/actions/controls-panel-actions";
-import type { ToolcraftStoreDependency } from "@/toolcraft/runtime/state/toolcraft-external-store-dependencies";
 import type { ToolcraftState } from "@/toolcraft/runtime/state/types";
 
 import { planSlideExports, valuesForSlide, zipFiles, type ZipEntry } from "../posta/export-all";
-import { readSelection, selectedSlideIds } from "../posta/layout";
-import { postaTargets, readSelectedSlide, readSlides, type PostaMediaAsset } from "../posta/slide-model";
+import type { PostaMediaAsset } from "../posta/slide-model";
 
 export const exportAllZipName = "posta-slides";
 
@@ -65,21 +63,3 @@ export async function exportAllSlides(context: ToolcraftPanelActionContext): Pro
   }
   await job;
 }
-
-/** What each footer export saves, for the note under the buttons. */
-export function readExportNote(state: Pick<ToolcraftState, "mediaAssets" | "values">): string {
-  const assets = state.mediaAssets as readonly PostaMediaAsset[];
-  const slides = readSlides(state.values, assets);
-  const current = (readSelectedSlide(state.values, assets)?.index ?? 0) + 1;
-  const chosen = selectedSlideIds(readSelection(state.values[postaTargets.selection]))
-    .filter((id) => slides.some((slide) => slide.id === id)).length;
-  const gif = chosen > 1 ? `${chosen} selected slides` : slides.length > 1 ? `all ${slides.length} slides` : "slide 1";
-  // Kept to about two lines: the footer stays over the panel while it scrolls.
-  return `PNG and MP4: slide ${current} only. GIF: ${gif}. Export all slides: one file per slide, zipped.`;
-}
-
-export const exportNoteDependencies: readonly ToolcraftStoreDependency[] = [
-  { kind: "mediaAssets" },
-  { kind: "value", target: postaTargets.deck },
-  { kind: "value", target: postaTargets.selection },
-];

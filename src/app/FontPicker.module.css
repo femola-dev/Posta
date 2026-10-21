@@ -1,7 +1,22 @@
+/* The Figma panel design's font button: a light key, 13 px, its chevron at the end. */
 .trigger {
+  background: var(--posta-button);
+  border: 0;
+  border-radius: 6px;
+  color: var(--posta-text);
+  font-size: 13px;
+  font-weight: 400;
   gap: 6px;
+  height: 28px;
   justify-content: flex-start;
+  line-height: 18px;
+  padding: 0 8px;
   width: 100%;
+}
+
+.trigger:hover,
+.trigger[aria-expanded="true"] {
+  background: color-mix(in srgb, var(--posta-button), var(--posta-text) 6%);
 }
 
 .value,

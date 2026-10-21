@@ -30,7 +30,7 @@ export function ColorPickerView(props: ColorPickerViewProps) {
       >
         <div
           data-slot="style-guide-color-slider-wrap"
-          className="flex h-9 w-full shrink-0 items-center px-3"
+          className="flex h-9 w-full shrink-0 items-center pr-3 pl-2"
         >
           <ColorModelSlider
             label={props.sliderConfig.label}
@@ -58,6 +58,7 @@ export function ColorPickerView(props: ColorPickerViewProps) {
           mode={props.colorFormatMode}
           onModeChange={props.onColorFormatModeChange}
           showOpacity={props.showOpacity}
+          opacitySlot={props.opacitySlot}
         />
       </div>
     </div>

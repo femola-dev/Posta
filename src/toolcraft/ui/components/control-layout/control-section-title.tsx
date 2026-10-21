@@ -1,7 +1,8 @@
 "use client";
 
-import { QuestionIcon } from "@phosphor-icons/react";
 import * as React from "react";
+
+import { PanelAssetIcon, panelIcons } from "../../icons";
 
 import {
   Button,
@@ -46,6 +47,15 @@ export function ControlSectionTitle({
   );
 }
 
+// Posta: the Figma panel design draws section help with its older icon on
+// Slides and the question-mark circle elsewhere; the app picks
+// per section title (app-composition.tsx), like setToolcraftControlsSectionGroups.
+let sectionHelpIcon: (titleText: string) => string = () => panelIcons.sectionHelp;
+
+export function setControlSectionHelpIcon(pick: (titleText: string) => string): void {
+  sectionHelpIcon = pick;
+}
+
 export function ControlSectionHelp({
   description,
   titleText,
@@ -60,7 +70,7 @@ export function ControlSectionHelp({
         render={
           <Button
             aria-label={`${titleText} help`}
-            className="size-3.5 p-0 text-[color:color-mix(in_oklab,var(--foreground)_40%,transparent)] hover:text-[color:color-mix(in_oklab,var(--foreground)_60%,transparent)]"
+            className="size-3.5 border-0 p-0 hover:opacity-80"
             data-control-section-help=""
             radius="full"
             size="icon-xxs"
@@ -69,7 +79,7 @@ export function ControlSectionHelp({
           />
         }
       >
-        <QuestionIcon className="size-3.5" weight="fill" />
+        <PanelAssetIcon size={14} src={sectionHelpIcon(titleText)} />
       </TooltipTrigger>
       <TooltipContent
         className="max-w-[240px] whitespace-normal text-left"

@@ -38,6 +38,20 @@ Every release was moved under version 1: the old whole number became the second 
 4. Run `npm run version:archive` to freeze the build.
 5. Commit and push to `main`. GitHub keeps every frozen copy; Cloudflare deploys only the latest app (`npm run build:deploy` + `npx wrangler deploy`, see "Deploying" in `AGENTS.md`).
 
+## v1.4.0.0 — 2026-10-20
+
+A major release: the controls panel is rebuilt from the Figma panel design, so the way you work in it changes. Saved work opens as before.
+
+- **A new look.** The panel has a near-black surface, controls sit in soft tracks, and whatever is chosen rises on a lighter key. The panel uses the Standard typeface (Bryce Wilner, SIL Open Font License), and every icon is now the design's own.
+- **Slides.** Format is a track with the chosen size raised. The size line reads "Instagram reel : 1080 × 1920 px", and the slide count has − and + keys. Each switch's label sits on the left with the switch at the end.
+- **Insert.** The five tiles share one track and rise when hovered or open. The "Adds to slide 1" hint is gone.
+- **Selection, rebuilt.** Alignment comes first, then the Position grid beside X, Y, W and H. Format text holds the font, weight and size, line height, letter spacing and alignment. The color is one swatch with its hex and opacity, labelled Color Picker; the opacity box sets the element's opacity. A text box's Effect sits under its color, with a trash key that removes the effect. Layers stays at the bottom, restyled.
+- **Gone from Selection.** The element's name row with its delete button, the Arrange buttons, the Light/Dark/Accent chips, the eyedropper and the inline picker with its opacity slider are gone. Delete is on the Delete key and the right-click menu. Arrange is Cmd+[ / Cmd+] and the right-click menu.
+- **A color picker beside the panel.** Clicking a swatch opens "Colour Picker" 8 px left of the panel, level with the swatch. It shows the color area, hue, the Hex row with its opacity, and a close key.
+- **Export as.** The four export buttons are one "Export as ..." button whose menu lists Export PNG, Export MP4, Export GIF and Export all slides.
+- **Settings.** Infinity canvas is now **Clip slides**, the same setting read the other way round: on clips whatever reaches past a slide's edges. Clip slides and Timeline have help buttons. The panel header's Reset controls button is gone; Settings keeps its own reset.
+- **Resize from any side.** Shapes, icons, SVGs, media frames and logos now resize from all four sides and corners, as text boxes did, with a resize cursor on each edge. A logo keeps its proportions.
+
 ## v1.3.11.0 — 2026-10-18
 
 - **Everything is version 1 until launch.** Releases are numbered 1.MAJOR.MINOR.FIX, and the whole history moved under version 1: v4.10 is now v1.3.10.0, v1 is v1.0.0.0 (see "Renumbered on 2026-10-18" above). Frozen copies moved with their numbers. A frozen copy now opens on a new address (such as `v1-3-9-0.localhost`), so anything you saved inside a frozen copy itself stays at the old address; your work in the latest app is untouched.

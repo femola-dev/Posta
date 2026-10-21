@@ -1,0 +1,12 @@
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="IconPlayground" clip-path="url(#clip0_0_24)">
+<rect id="Rectangle 1" x="9.26673" y="0.5" width="6.64411" height="6.64411" rx="1" fill="#FAFAFA" fill-opacity="0.72"/>
+<path id="Vector" d="M2.48608 2.94213C2.24363 2.73869 1.91107 2.68005 1.61366 2.7883C1.31625 2.89654 1.09918 3.15524 1.04422 3.46692L-0.021557 9.51127C-0.0765082 9.82292 0.0389842 10.1402 0.281432 10.3437C0.523889 10.5471 0.856449 10.6058 1.15386 10.4975L6.92127 8.39834C7.21866 8.29008 7.43579 8.0314 7.49071 7.71975C7.54572 7.40801 7.43021 7.09069 7.18774 6.88729L2.48608 2.94213Z" fill="#FAFAFA" fill-opacity="0.72"/>
+<path id="Vector_2" d="M10.5471 8.81911C8.59009 8.81911 7.00357 10.4056 7.00357 12.3626C7.00357 14.3196 8.59009 15.9062 10.5471 15.9062C12.5042 15.9062 14.0906 14.3196 14.0906 12.3626C14.0906 10.4056 12.5042 8.81911 10.5471 8.81911Z" fill="#FAFAFA" fill-opacity="0.72"/>
+</g>
+<defs>
+<clipPath id="clip0_0_24">
+<rect width="16" height="16" fill="white"/>
+</clipPath>
+</defs>
+</svg>

@@ -16,6 +16,9 @@ import {
   slideEditor,
   gifFrameCount,
   waitForSelectionReveal,
+  exportFromFooter,
+  openExportMenu,
+  selectedLayers,
 } from "./posta-test-helpers";
 
 async function chooseExportFormat(page: import("@playwright/test").Page, label: "Image" | "Video" | "GIF"): Promise<void> {
@@ -44,10 +47,10 @@ test("Settings holds Canvas settings and one Export settings dropdown; the foote
   await chooseExportFormat(page, "Video");
   await expect(settings.getByText("Seconds per slide", { exact: true })).toHaveCount(0);
   await expect(field(page, "export.video.format")).toBeVisible();
-  // Every export stays one click away in the footer: the selected slide's
+  // Every export is in the footer's Export as menu: the selected slide's
   // PNG and MP4, then the GIF and every slide in one zip.
-  const footer = page.getByRole("button", { name: /^Export (PNG|GIF|MP4|all slides)$/u });
-  await expect(footer).toHaveText(["Export PNG", "Export MP4", "Export GIF", "Export all slides"]);
+  await expect(await openExportMenu(page)).toHaveText(["Export PNG", "Export MP4", "Export GIF", "Export all slides"]);
+  await page.keyboard.press("Escape");
   // One header collapses everything.
   await page.getByRole("button", { exact: true, name: "Collapse Settings section" }).click();
   await expect(settings.locator("[data-toolcraft-controls-subsection]").first()).toBeHidden();
@@ -66,7 +69,7 @@ test("Export GIF saves every selected slide, in order, as one animated GIF", asy
   await chooseExportFormat(page, "GIF");
   await setChoice(page, "export.gif.width", "540 px");
   const downloading = page.waitForEvent("download");
-  await page.getByRole("button", { exact: true, name: "Export GIF" }).click();
+  await exportFromFooter(page, "Export GIF");
   const download = await downloading;
   expect(download.suggestedFilename()).toBe("posta-carousel.gif");
   const bytes = readFileSync((await download.path())!);
@@ -125,7 +128,7 @@ test("Selection: Position grid, and Alignment against the slide or the group", a
   const shapes = page.locator("[data-posta-slide='1'] [data-posta-vector]");
   await shapes.last().click();
   await shapes.first().click({ modifiers: ["Shift"] });
-  await expect(selection).toContainText("2 shapes");
+  await expect(selectedLayers(page)).toHaveCount(2);
   await selection.getByRole("button", { exact: true, name: "Align left edges" }).click();
   await selection.getByRole("button", { exact: true, name: "Align top edges" }).click();
   // The group's box is now one shape wide and tall.

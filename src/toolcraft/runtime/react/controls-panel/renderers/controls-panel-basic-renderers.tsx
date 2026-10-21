@@ -19,6 +19,7 @@ import {
 import { CanvasAspectRatioControl } from "./controls-panel-aspect-ratio";
 import type { ToolcraftControlSchema } from "../../../schema/types";
 import { isToolcraftBuiltInControlSchema } from "../../../schema/control-schema";
+import { toolcraftCanvasInfinityTarget } from "../../../schema/runtime-targets";
 import {
   getControlMarkerCount,
   shouldCommitTextControlOnBlur,
@@ -260,17 +261,21 @@ export function renderBasicControl({
         value,
       });
 
-    case "switch":
+    case "switch": {
+      // Posta: "Clip slides" is the Infinity canvas setting read the other
+      // way round: on clips the slides (finite canvas), off is infinite.
+      const inverted = control.target === toolcraftCanvasInfinityTarget;
       return (
         <Switch
-          checked={asBoolean(value)}
+          checked={inverted ? !asBoolean(value) : asBoolean(value)}
           disabled={control.disabled}
           key={id}
           name={name}
-          onCheckedChange={commit}
+          onCheckedChange={inverted ? (checked: boolean) => commit(!checked) : commit}
           showLabel={control.label !== false}
         />
       );
+    }
 
     case "text":
       return withKeyframeLabelAction({

@@ -1,9 +1,10 @@
 "use client";
 import * as React from "react";
-import { ArrowCounterClockwiseIcon } from "@phosphor-icons/react";
 import {
   Button,
+  PanelAssetIcon,
   PanelSection,
+  panelIcons,
   Tooltip,
   TooltipContent,
   TooltipTrigger,
@@ -253,7 +254,7 @@ export const ControlsPanelSectionHeaderAction = React.memo(
                 />
               }
             >
-              <ArrowCounterClockwiseIcon />
+              <PanelAssetIcon size={12} src={panelIcons.arrowLoopDownLeft} />
             </TooltipTrigger>
             <TooltipContent side="top">{resetLabel}</TooltipContent>
           </Tooltip>

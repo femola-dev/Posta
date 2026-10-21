@@ -114,6 +114,7 @@ export function ColorValueControl({
       >
         <ColorPickerPopover
           label={label}
+          opacitySlot={children}
           pickerValue={getNativeColorPickerValue(previewColor)}
           showOpacity={Boolean(children)}
           size={size}

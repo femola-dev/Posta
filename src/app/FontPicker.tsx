@@ -4,16 +4,17 @@
 // uploaded fonts are loaded already, installed ones load as their rows come
 // into view (from their file bytes, so Brave and Safari draw them too).
 
-import { ChevronDown, HardDrive } from "lucide-react";
+import { HardDrive } from "lucide-react";
 import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from "react";
 
-import { Button, Input, Popover, PopoverContent, PopoverTrigger } from "@/toolcraft/ui";
+import { Button, Input, PanelAssetIcon, Popover, PopoverContent, PopoverTrigger } from "@/toolcraft/ui";
 
 import { cssFontFamily, type FontFamilyEntry } from "../posta/font-library";
 import { ensureInstalledFace, loadInstalledFonts, useInstalledFonts } from "../posta/installed-fonts";
 import { chooseFontFiles } from "./font-upload";
 import type { FontSource } from "../posta/layout";
 import styles from "./FontPicker.module.css";
+import fontChevron from "./panel-icons/font-chevron.svg";
 
 export type FontChoice = Readonly<{ family: string | null; source: FontSource }>;
 
@@ -250,7 +251,7 @@ export function FontPicker({
             <HardDrive />
           </span>
         ) : null}
-        <ChevronDown />
+        <PanelAssetIcon size={14} src={fontChevron} />
       </PopoverTrigger>
       <PopoverContent align="start" className={styles.popup}>
         <Input

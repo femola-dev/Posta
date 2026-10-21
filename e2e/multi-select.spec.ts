@@ -12,6 +12,7 @@ import {
   slideEditor,
   textBoxes,
   typeIntoEditingBox,
+  selectedLayers,
 } from "./posta-test-helpers";
 
 type SavedVector = { color: string; id: string; x: number; y: number };
@@ -39,7 +40,7 @@ test("shift-click selects several elements, and Selection edits them together", 
   await shapes(page).first().click();
   await shapes(page).last().click({ modifiers: ["Shift"] });
   const selection = selectionPanel(page);
-  await expect(selection).toContainText("Slide 1 · 2 shapes");
+  await expect(selectedLayers(page)).toHaveCount(2);
   await expect(page.locator("[data-posta-group]")).toBeVisible();
   await expect(shapes(page).first()).toHaveAttribute("data-selected", "");
   await expect(shapes(page).last()).toHaveAttribute("data-selected", "");
@@ -52,7 +53,7 @@ test("shift-click selects several elements, and Selection edits them together", 
   await expect.poll(async () => (await savedVectors(page)).map((vector) => vector.x)).toEqual([0, 320]);
 
   // One color for both.
-  await commitField(page, selection, "Color hex", "#00FF00");
+  await commitField(page, selection, "Color Picker hex", "#00FF00");
   await expect.poll(async () => (await savedVectors(page)).map((vector) => vector.color.toUpperCase())).toEqual(["#00FF00", "#00FF00"]);
 
   // Dragging one drags the group.
@@ -66,15 +67,15 @@ test("shift-click selects several elements, and Selection edits them together", 
     const [a, b] = await savedVectors(page);
     return a && b ? [a.y === b.y ? "together" : "apart", a.y > 585 ? "moved" : "still"] : [];
   }).toEqual(["together", "moved"]);
-  await expect(selection).toContainText("Slide 1 · 2 shapes");
+  await expect(selectedLayers(page)).toHaveCount(2);
 
   // Shift-click takes one out again.
   await shapes(page).last().click({ modifiers: ["Shift"] });
-  await expect(selection).toContainText("Slide 1 · Shape · Rectangle");
+  await expect(selectedLayers(page)).toHaveText(["Shape · rectangle"]);
 
   // Delete removes every selected element.
   await shapes(page).last().click({ modifiers: ["Shift"] });
-  await expect(selection).toContainText("2 shapes");
+  await expect(selectedLayers(page)).toHaveCount(2);
   await slideEditor(page, 1).press("Delete");
   await expect(shapes(page)).toHaveCount(0);
   await expect(selection).toContainText("Click something on the slide");
@@ -90,9 +91,9 @@ test("a text box and a shape selected together show both text and color controls
   await textBoxes(page).first().click();
   await shapes(page).first().click({ modifiers: ["Shift"] });
   const selection = selectionPanel(page);
-  await expect(selection).toContainText("1 text box, 1 shape");
+  await expect(selectedLayers(page)).toHaveCount(2);
   await expect(selection.getByRole("combobox", { name: "Font" })).toBeVisible();
-  await expect(selection.getByRole("textbox", { exact: true, name: "Color hex" })).toBeVisible();
+  await expect(selection.getByRole("textbox", { exact: true, name: "Color Picker hex" })).toBeVisible();
 });
 
 test("Center canvas frames the slide being worked on", async ({ page }) => {

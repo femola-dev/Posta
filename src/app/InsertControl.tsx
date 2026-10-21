@@ -1,14 +1,14 @@
-// Insert: every way to add something to the selected slide, in one row of
-// Toolcraft buttons: Text, Media, Shapes, Icons and Brand. Shapes (with a
+// Insert: every way to add something to the selected slide, in one track of
+// tiles (the Figma panel design's icons): Text, Media, Shapes, Icons and Brand. Shapes (with a
 // custom SVG upload), Icons (searched on Iconify) and Brand open glass
 // popovers. Whatever gets added is selected, and the
 // Selection section opens for it (EditorHosts.tsx).
 
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
-import { FileUp, Image as ImageIcon, Images, Shapes, Stamp, Star, Type } from "lucide-react";
+import { FileUp, Images } from "lucide-react";
 
 import type { ToolcraftCustomControlRendererProps } from "@/toolcraft/runtime/react";
-import { Button, Popover, PopoverContent, PopoverTrigger } from "@/toolcraft/ui";
+import { Button, PanelAssetIcon, Popover, PopoverContent, PopoverTrigger } from "@/toolcraft/ui";
 
 import { cleanSvgFile, maxSvgBytes, svgAspect } from "../posta/iconify";
 import { newVectorId, type VectorElement } from "../posta/layout";
@@ -21,6 +21,11 @@ import { chooseMediaFile, setMediaLibraryOpen, slideMediaAssets, useMediaLibrary
 import { onInsertPopoverRequest } from "./insert-requests";
 import { addTextBox } from "./TypographyControl";
 import styles from "./PanelControls.module.css";
+import brandIcon from "./panel-icons/subscription-tick.svg";
+import iconsIcon from "./panel-icons/shapes-plus-x-square-circle.svg";
+import mediaIcon from "./panel-icons/multi-media.svg";
+import shapesIcon from "./panel-icons/playground.svg";
+import textIcon from "./panel-icons/text-highlight.svg";
 
 const shapeOptions = [
   { label: "Rectangle", preview: styles.rectPreview },
@@ -29,15 +34,15 @@ const shapeOptions = [
   { label: "Line", preview: styles.linePreview },
 ] as const;
 
-type TileProps = Readonly<{ icon: ReactNode; label: string; title: string }>;
+type TileProps = Readonly<{ icon: string; label: string; title: string }>;
 
-/** One Insert tile: a Toolcraft outline button with the glass treatment. */
+/** One Insert tile: the design's 16 px icon over its label; raised on hover or while its popover is open. */
 function tile({ icon, label, title }: TileProps, rest: Readonly<Record<string, unknown>> = {}) {
   return (
-    <Button aria-label={title} className={styles.insertTile} title={title} type="button" variant="outline" {...rest}>
-      {icon}
+    <button aria-label={title} className={styles.insertTile} title={title} type="button" {...rest}>
+      <PanelAssetIcon size={16} src={icon} />
       <span>{label}</span>
-    </Button>
+    </button>
   );
 }
 
@@ -115,9 +120,9 @@ export function InsertControl({ dispatch, state }: ToolcraftCustomControlRendere
 
   return <div className={styles.stack} data-posta-insert="">
     <div aria-label="Insert" className={styles.insertBar} ref={bar} role="group">
-      {tile({ icon: <Type />, label: "Text", title: "Add text" }, { onClick: () => addTextBox(dispatch, state) })}
-      {tile({ icon: <ImageIcon />, label: busy ? "Uploading…" : "Media", title: "Add media" }, { onClick: () => chooseMediaFile() })}
-      <InsertPopover anchor={bar} onOpenChange={toggle("shapes")} open={open === "shapes"} trigger={{ icon: <Shapes />, label: "Shapes", title: "Shapes" }} width={232}>
+      {tile({ icon: textIcon, label: "Text", title: "Add text" }, { onClick: () => addTextBox(dispatch, state) })}
+      {tile({ icon: mediaIcon, label: busy ? "Uploading…" : "Media", title: "Add media" }, { onClick: () => chooseMediaFile() })}
+      <InsertPopover anchor={bar} onOpenChange={toggle("shapes")} open={open === "shapes"} trigger={{ icon: shapesIcon, label: "Shapes", title: "Shapes" }} width={232}>
         <div aria-label="Shapes" className={styles.shapeGrid} role="group">
           {shapeOptions.map(({ label, preview }) => (
             <Button aria-label={`Insert ${label}`} className={styles.pickTile} key={label} onClick={() => insertVector(label.toLowerCase(), "shape")} title={label} type="button" variant="ghost">
@@ -134,10 +139,10 @@ export function InsertControl({ dispatch, state }: ToolcraftCustomControlRendere
           <p className={styles.hint}>Custom SVG keeps its own colors; parts drawn in currentColor follow the color picker.</p>
         )}
       </InsertPopover>
-      <InsertPopover anchor={bar} onOpenChange={toggle("icons")} open={open === "icons"} trigger={{ icon: <Star />, label: "Icons", title: "Icons" }} width={300}>
+      <InsertPopover anchor={bar} onOpenChange={toggle("icons")} open={open === "icons"} trigger={{ icon: iconsIcon, label: "Icons", title: "Icons" }} width={300}>
         <IconPicker onPick={(full, svg) => insertVector(full, "icon", svg)} />
       </InsertPopover>
-      <InsertPopover anchor={bar} onOpenChange={toggle("brand")} open={open === "brand"} trigger={{ icon: <Stamp />, label: "Brand", title: "Brand: logo and fonts" }} width={272}>
+      <InsertPopover anchor={bar} onOpenChange={toggle("brand")} open={open === "brand"} trigger={{ icon: brandIcon, label: "Brand", title: "Brand: logo and fonts" }} width={272}>
         <BrandPanel dispatch={dispatch} state={state} />
       </InsertPopover>
     </div>
@@ -154,13 +159,13 @@ export function InsertControl({ dispatch, state }: ToolcraftCustomControlRendere
       ref={svgInput}
       type="file"
     />
-    <div className={styles.row}>
-      <p className={`${styles.hint} ${styles.grow}`}>Adds to slide {slide.index + 1}.</p>
-      {mediaCount > 0 ? (
+    {/* The design shows the tiles alone; the library link appears once there is media. */}
+    {mediaCount > 0 ? (
+      <div className={styles.row}>
         <Button onClick={() => setMediaLibraryOpen(true)} size="sm" type="button" variant="ghost">
           <Images /> Uploaded media ({mediaCount})
         </Button>
-      ) : null}
-    </div>
+      </div>
+    ) : null}
   </div>;
 }

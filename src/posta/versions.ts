@@ -120,6 +120,11 @@ export const postaVersions: readonly PostaVersion[] = [
     summary: "Every release renumbered under version 1 (1.MAJOR.MINOR.FIX) until launch, and a compact version menu: one line per summary.",
     version: "1.3.11.0",
   },
+  {
+    date: "2026-10-20",
+    summary: "A redesigned controls panel in the Standard typeface: a new Selection section, a color picker beside the panel, one Export as menu, Clip slides, and every element resizes from any side.",
+    version: "1.4.0.0",
+  },
 ];
 
 export const latestPostaVersion = postaVersions[postaVersions.length - 1]!.version;

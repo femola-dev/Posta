@@ -89,8 +89,8 @@ export function LayersControl({ dispatch, state }: ToolcraftCustomControlRendere
     },
   });
   return (
-    <div className={`${styles.stack} ${styles.group}`} data-posta-layers="">
-      <span className={styles.groupTitle}>Layers · slide {slide.index + 1}</span>
+    <div className={`${styles.stack} ${styles.layers}`} data-posta-layers="">
+      <span className={styles.subTitle}>Layers · slide {slide.index + 1}</span>
       <ul aria-label={`Layers on slide ${slide.index + 1}`} className={styles.layerList}>
         {layers.map((ref, index) => {
           const name = layerName(layout, ref);

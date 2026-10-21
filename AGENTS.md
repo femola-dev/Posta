@@ -50,7 +50,6 @@ Posta has to work the same in Chrome, Brave, Edge, Dia, Arc and Safari (and Fire
 
 - **Installed fonts** are drawn from their file bytes (`FontData.blob()`), not by name: Brave blocks `local()` for almost every font and Safari for every font the user installed. The bytes of faces in use are kept in IndexedDB for fast reloads (listing fonts takes ~12 s in Chrome, over a minute in Brave). Safari and Firefox can't list installed fonts at all; the font menu offers to upload the font files instead. Font permission is per site: localhost being allowed says nothing about the deployed site.
 - **Video** a browser can't decode (H.264 4:2:2 10-bit stock footage in Dia and Safari) is converted once on import with ffmpeg.wasm (`src/posta/clip-convert.ts`, core loaded from jsDelivr), never refused. Only `ClipUnsupportedError` triggers it.
-- **Eyedropper**: Chromium's `EyeDropper` where it exists; elsewhere the next click samples the slides.
 - **Focus**: Safari doesn't focus a clicked button, so keyboard handlers that a click should enable (Escape on popovers, Cmd+A/Delete after a slide label) can't rely on focus alone.
 - Run `npm run test:e2e:safari` after changes that touch input, media or fonts.
 

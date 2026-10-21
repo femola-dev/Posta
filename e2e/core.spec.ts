@@ -41,11 +41,11 @@ async function setHexIn(page: Page, scopeName: string, hex: string, scope = slid
 test("format presets size every slide; carousel and margin controls are gone", async ({ page }) => {
   await openPosta(page);
   // A new workspace starts as a Reel.
-  await expect(slidesPanel(page)).toContainText("1080 × 1920 px, Instagram's reel size.");
+  await expect(slidesPanel(page)).toContainText("Instagram reel : 1080 × 1920 px");
   await chooseFormat(page, "Story");
-  await expect(slidesPanel(page)).toContainText("1080 × 1920 px, Instagram's story size.");
+  await expect(slidesPanel(page)).toContainText("Instagram story : 1080 × 1920 px");
   await chooseFormat(page, "Reel");
-  await expect(slidesPanel(page)).toContainText("1080 × 1920 px, Instagram's reel size.");
+  await expect(slidesPanel(page)).toContainText("Instagram reel : 1080 × 1920 px");
   const slide = (await slideEditor(page, 1).boundingBox())!;
   expect(slide.height / slide.width).toBeCloseTo(1920 / 1080, 1);
   await chooseFormat(page, "Carousel");
@@ -162,7 +162,7 @@ test("work saved before versions were recorded opens in its saved format; a neve
     localStorage.removeItem("posta:reel-default:v1");
   });
   await page.reload();
-  await expect(slidesPanel(page)).toContainText("1080 × 1350 px, Instagram's carousel size.");
+  await expect(slidesPanel(page)).toContainText("Instagram carousel : 1080 × 1350 px");
   await expect.poll(saved).toContain(`"postaDataVersion":1`);
   // Slides never edited (no deck saved) on an old Carousel-sized canvas: a Reel, like any new workspace.
   await page.evaluate(() => {
@@ -172,6 +172,6 @@ test("work saved before versions were recorded opens in its saved format; a neve
     localStorage.setItem("toolcraft:posta:state:v2", JSON.stringify(workspace));
   });
   await page.reload();
-  await expect(slidesPanel(page)).toContainText("1080 × 1920 px, Instagram's reel size.");
+  await expect(slidesPanel(page)).toContainText("Instagram reel : 1080 × 1920 px");
   await expect.poll(saved).toContain('"height":1920');
 });

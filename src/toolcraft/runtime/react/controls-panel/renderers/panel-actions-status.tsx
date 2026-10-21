@@ -1,8 +1,6 @@
 "use client";
-// Posta: under the footer's export buttons, a note saying what each button
-// exports (set by the app with setToolcraftPanelActionsNote, like
-// setToolcraftControlsSectionGroups) and, while an export runs, what it is
-// doing and a Cancel button. The runtime's exports could already be
+// Posta: under the footer's Export as button, while an export runs, what it
+// is doing and a Cancel button. The runtime's exports could already be
 // cancelled (the export owner); nothing in the panel offered it.
 
 import * as React from "react";
@@ -12,28 +10,6 @@ import type { ToolcraftState } from "../../../state/types";
 import type { ToolcraftStoreDependency } from "../../../state/toolcraft-external-store-dependencies";
 import { useToolcraftExportOwner } from "../../app-shell/toolcraft-export-context";
 import { useToolcraftDependencySelector } from "../../app-shell/toolcraft-selectors";
-
-export type ToolcraftPanelActionsNote = Readonly<{
-  dependencies: readonly ToolcraftStoreDependency[];
-  read: (state: ToolcraftState) => string;
-}>;
-
-let panelActionsNote: ToolcraftPanelActionsNote | null = null;
-
-export function setToolcraftPanelActionsNote(note: ToolcraftPanelActionsNote | null): void {
-  panelActionsNote = note;
-}
-
-const sameText = (left: string, right: string) => left === right;
-
-function PanelActionsNote({ note }: { note: ToolcraftPanelActionsNote }): React.JSX.Element {
-  const text = useToolcraftDependencySelector(note.read, sameText, note.dependencies);
-  return (
-    <p className="m-0 text-xs leading-snug text-[color:var(--muted-foreground)]" data-slot="panel-actions-note">
-      {text}
-    </p>
-  );
-}
 
 function ExportStatus(): React.JSX.Element | null {
   const owner = useToolcraftExportOwner();
@@ -54,11 +30,5 @@ function ExportStatus(): React.JSX.Element | null {
 }
 
 export function PanelActionsStatus(): React.JSX.Element {
-  const note = panelActionsNote;
-  return (
-    <>
-      <ExportStatus />
-      {note ? <PanelActionsNote note={note} /> : null}
-    </>
-  );
+  return <ExportStatus />;
 }

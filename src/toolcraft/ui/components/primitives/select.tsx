@@ -11,6 +11,7 @@ import {
   usePortalLayerContainer,
 } from "./portal-layer-context";
 import { PrimitiveArrowIcon } from "./primitive-arrow-icon";
+import { PanelAssetIcon, panelIcons } from "../../icons";
 import { ScrollFade } from "./scroll-fade";
 import { pressedSelectedItemClassName } from "./selection-state";
 import { useOverflowTitle } from "./use-overflow-title";
@@ -79,6 +80,7 @@ function SelectValue({ className, ...props }: SelectPrimitive.Value.Props) {
 }
 
 function SelectTrigger({
+  chevronSrc,
   className,
   placeholderTone = "muted",
   radius = "default",
@@ -86,7 +88,7 @@ function SelectTrigger({
   variant = "default",
   children,
   ...props
-}: SelectPrimitive.Trigger.Props & VariantProps<typeof selectTriggerVariants>) {
+}: SelectPrimitive.Trigger.Props & VariantProps<typeof selectTriggerVariants> & { chevronSrc?: string }) {
   return (
     <SelectPrimitive.Trigger
       data-placeholder-tone={placeholderTone}
@@ -102,17 +104,34 @@ function SelectTrigger({
       {...props}
     >
       {children}
-      <SelectPrimitive.Icon
-        render={
-          <PrimitiveArrowIcon openClassName="group-aria-expanded/select-trigger:rotate-180 group-data-popup-open/select-trigger:rotate-180 group-data-open/select-trigger:rotate-180" />
-        }
-      />
+      <SelectPrimitive.Icon render={<SelectChevron chevronSrc={chevronSrc} />} />
     </SelectPrimitive.Trigger>
   );
 }
 
-const selectTriggerArrowOpenClassName =
-  "group-aria-expanded/select-trigger:rotate-180 group-data-popup-open/select-trigger:rotate-180 group-data-open/select-trigger:rotate-180";
+// Posta: the Figma panel design's select chevron (drawn pointing up, so it is
+// flipped), turning back up while the list is open. `chevronSrc` swaps in
+// another of the design's chevrons, drawn pointing down.
+const SelectChevron = React.forwardRef<HTMLSpanElement, React.ComponentProps<"span"> & { chevronSrc?: string }>(
+  function SelectChevron({ chevronSrc, className, ...props }, ref) {
+    return (
+      <span
+        {...props}
+        className={cn(
+          "pointer-events-none inline-flex shrink-0 transition-transform duration-200 ease-out",
+          chevronSrc
+            ? "group-aria-expanded/select-trigger:-scale-y-100 group-data-popup-open/select-trigger:-scale-y-100 group-data-open/select-trigger:-scale-y-100"
+            : "-scale-y-100 group-aria-expanded/select-trigger:scale-y-100 group-data-popup-open/select-trigger:scale-y-100 group-data-open/select-trigger:scale-y-100",
+          className,
+        )}
+        data-slot="primitive-arrow-icon"
+        ref={ref}
+      >
+        <PanelAssetIcon size={14} src={chevronSrc ?? panelIcons.selectChevron} />
+      </span>
+    );
+  },
+);
 
 const SelectTriggerButton = React.forwardRef<
   HTMLButtonElement,
@@ -150,7 +169,7 @@ const SelectTriggerButton = React.forwardRef<
       {...props}
     >
       {children}
-      <PrimitiveArrowIcon openClassName={selectTriggerArrowOpenClassName} />
+      <SelectChevron />
     </button>
   );
 });

@@ -21,6 +21,7 @@ import {
   slideEditor,
   slidesPanel,
   typeIntoEditingBox,
+  selectedLayers,
 } from "./posta-test-helpers";
 
 type Saved = { deck: { slides: { id: string }[] }; layout: Record<string, { texts?: { text: string }[]; vectors?: { id: string; x: number; y: number }[] }>; values: Record<string, unknown> };
@@ -127,14 +128,13 @@ test("layers: arrange buttons and Cmd+[ / Cmd+], hide and lock, and Alt-click pi
   const rectangle = shapes(page).first();
   const ellipse = shapes(page).last();
   await expect(ellipse).toHaveCSS("z-index", "2");
-  const selection = selectionPanel(page);
-  await expect(selection).toContainText("Ellipse");
+  await expect(selectedLayers(page)).toHaveText(["Shape · ellipse"]);
 
-  // Cmd+Shift+[ sends the selected ellipse to the back; Bring to front undoes it.
+  // Cmd+Shift+[ sends the selected ellipse to the back; Cmd+Shift+] undoes it.
   await ellipse.click();
   await page.keyboard.press("ControlOrMeta+Shift+BracketLeft");
   await expect(ellipse).toHaveCSS("z-index", "1");
-  await selection.getByRole("button", { exact: true, name: "Bring to front" }).click();
+  await page.keyboard.press("ControlOrMeta+Shift+BracketRight");
   await expect(ellipse).toHaveCSS("z-index", "2");
   await ellipse.click();
   await page.keyboard.press("ControlOrMeta+BracketLeft");
@@ -143,11 +143,11 @@ test("layers: arrange buttons and Cmd+[ / Cmd+], hide and lock, and Alt-click pi
   // Alt-click on the shapes' overlap picks the one underneath, then cycles.
   const box = (await rectangle.boundingBox())!;
   await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
-  await expect(selection).toContainText("Rectangle");
+  await expect(selectedLayers(page)).toHaveText(["Shape · rectangle"]);
   await page.keyboard.down("Alt");
   await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
   await page.keyboard.up("Alt");
-  await expect(selection).toContainText("Ellipse");
+  await expect(selectedLayers(page)).toHaveText(["Shape · ellipse"]);
 
   // Layers: hide the rectangle (it leaves the slide and the export), lock the ellipse.
   const layers = page.locator("[data-posta-layers]");
@@ -161,10 +161,41 @@ test("layers: arrange buttons and Cmd+[ / Cmd+], hide and lock, and Alt-click pi
   await page.keyboard.press("Escape");
   await expect(shapes(page)).toHaveCount(0);
   await layers.getByRole("button", { name: "Shape · ellipse", exact: true }).click();
-  await expect(selection).toContainText("Ellipse");
+  await expect(selectedLayers(page)).toHaveText(["Shape · ellipse"]);
   await layers.getByRole("button", { name: "Show Shape · rectangle" }).click();
   await layers.getByRole("button", { name: "Unlock Shape · ellipse" }).click();
   await expect(shapes(page)).toHaveCount(2);
+});
+
+test("every element resizes from any side: the dragged edge moves, the opposite one stays", async ({ page }) => {
+  await openPosta(page);
+  await setGuides(page, false);
+  await insertVector(page, "Shapes", "Rectangle");
+  const rectangle = shapes(page).first();
+  const selection = selectionPanel(page);
+  const value = async (name: string) => Number(await selection.getByRole("textbox", { exact: true, name }).inputValue());
+  const [x, width, y, height] = [await value("X"), await value("Width"), await value("Y"), await value("Height")];
+  // Each side shows a resize cursor.
+  await expect(rectangle.locator("[data-edge='w']")).toHaveCSS("cursor", "ew-resize");
+  await expect(rectangle.locator("[data-edge='n']")).toHaveCSS("cursor", "ns-resize");
+  await expect(rectangle.locator("[data-edge='sw']")).toHaveCSS("cursor", "nesw-resize");
+  // The left edge, dragged out: the right edge stays put.
+  const left = (await rectangle.locator("[data-edge='w']").boundingBox())!;
+  await page.mouse.move(left.x + left.width / 2, left.y + left.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(left.x + left.width / 2 - 40, left.y + left.height / 2, { steps: 4 });
+  await page.mouse.up();
+  await expect.poll(() => value("X")).toBeLessThan(x);
+  expect(await value("X") + await value("Width")).toBe(x + width);
+  expect(await value("Height")).toBe(height);
+  // The top edge, dragged down: the bottom edge stays put.
+  const top = (await rectangle.locator("[data-edge='n']").boundingBox())!;
+  await page.mouse.move(top.x + top.width / 2, top.y + top.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(top.x + top.width / 2, top.y + top.height / 2 + 20, { steps: 4 });
+  await page.mouse.up();
+  await expect.poll(() => value("Y")).toBeGreaterThan(y);
+  expect(await value("Y") + await value("Height")).toBe(y + height);
 });
 
 test("brand colors are editable in Insert > Brand, and text in a brand color follows them", async ({ page }) => {
@@ -260,7 +291,7 @@ test("copy, paste, duplicate, Escape, Cmd+A and a selection box work on the canv
   await page.keyboard.press("Escape");
   await expect(selection).toContainText("Click something on the slide");
   await page.keyboard.press("ControlOrMeta+A");
-  await expect(selection).toContainText("3 shapes");
+  await expect(selectedLayers(page)).toHaveCount(3);
   await page.keyboard.press("Escape");
 
   // A box dragged over empty space selects what it touches.
@@ -270,7 +301,7 @@ test("copy, paste, duplicate, Escape, Cmd+A and a selection box work on the canv
   await page.mouse.move(slide.x + slide.width - 4, slide.y + slide.height / 2, { steps: 8 });
   await expect(page.locator("[data-posta-marquee]")).toBeVisible();
   await page.mouse.up();
-  await expect(selection).toContainText("3 shapes");
+  await expect(selectedLayers(page)).toHaveCount(3);
 
   // Paste onto another slide: same place, no shift.
   await page.keyboard.press("ControlOrMeta+C");

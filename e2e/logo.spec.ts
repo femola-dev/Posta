@@ -1,6 +1,8 @@
 import { expect, test, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
-import { addLogo, commitField, downloadImage, fixtures, insertPanel, openBrand, openPosta, selectSlide, selectionPanel, setGuides, setSlideCount, slideEditor, uploadLogo } from './posta-test-helpers';
+import { addLogo, commitField, downloadImage, fixtures, insertPanel, openBrand, openPosta, selectSlide, selectionPanel, setGuides, setSlideCount, slideEditor, uploadLogo,
+  selectedLayers,
+} from './posta-test-helpers';
 
 const placedLogos = (page: Page, slide: number) => page.locator(`[data-posta-slide="${slide}"] [data-posta-logo]`);
 
@@ -26,7 +28,8 @@ test('brand logos drop onto any slide, move and resize freely, and export keeps 
   await tile.dragTo(slideEditor(page, 2), { targetPosition: { x: 40, y: 40 } });
   await expect(placedLogos(page, 2)).toHaveCount(1);
   await expect(placedLogos(page, 2)).toHaveAttribute('data-selected', '');
-  await expect(selectionPanel(page)).toContainText('Slide 2 · Logo');
+  await expect(page.locator('[data-posta-layers]')).toContainText('Layers · slide 2');
+  await expect(selectedLayers(page)).toHaveText(['Logo']);
   await page.keyboard.press('Escape');
   // Playwright's simulated drag in WebKit leaves a drag open that eats the
   // next click (a real drag in Safari doesn't): spend that click off the slides.
@@ -96,7 +99,7 @@ test('a slide holds several logos, and removing a logo file removes it everywher
   // Two logos selected together move as one.
   await placedLogos(page, 1).first().click();
   await placedLogos(page, 1).last().click({ modifiers: ['Shift'] });
-  await expect(selectionPanel(page)).toContainText('Slide 1 · 2 logos');
+  await expect(selectedLayers(page)).toHaveText(['Logo', 'Logo']);
 
   const brandKit = await openBrand(page);
   await brandKit.getByRole('button', { name: 'Remove posta-logo-2.svg', exact: true }).click();

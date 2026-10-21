@@ -3,8 +3,8 @@ import {
   getToolcraftTimelinePlaybackTime,
 } from "@/toolcraft/runtime";
 import { composeToolcraftApp } from "@/toolcraft/runtime/react";
+import { panelIcons, setControlSectionHelpIcon } from "@/toolcraft/ui";
 import { setToolcraftControlsSectionGroups } from "@/toolcraft/runtime/react/controls-panel/layout/controls-panel-section-group";
-import { setToolcraftPanelActionsNote } from "@/toolcraft/runtime/react/controls-panel/renderers/panel-actions-status";
 import { setToolcraftCanvasCenterResolver } from "@/toolcraft/runtime/state/canvas-reducer";
 
 import { selectedSlideBaseFileName } from "../posta/export-all";
@@ -45,9 +45,10 @@ import { TypographyControl } from "./TypographyControl";
 import { ColorControl } from "./ColorControl";
 import { VersionMenu } from "./VersionMenu";
 import { takeWholeDeckFit } from "./canvas-fit";
-import { exportAllSlides, exportNoteDependencies, readExportNote } from "./export-all";
+import { exportAllSlides } from "./export-all";
 import { exportDeckGif } from "./gif-export";
 import { postaPipeline } from "./posta-pipeline";
+import "./panel-skin.css";
 
 returnToArchivedBuild();
 
@@ -116,8 +117,10 @@ setToolcraftControlsSectionGroups([{
   title: "Settings",
 }]);
 
-// Under the footer's export buttons: what each one saves.
-setToolcraftPanelActionsNote({ dependencies: exportNoteDependencies, read: readExportNote });
+// The panel design gives Insert and Selection the question-mark circle;
+// Slides keeps the section help icon it draws for it.
+setControlSectionHelpIcon((title) => title === "Slides" ? panelIcons.sectionHelp : panelIcons.questionmarkCircle);
+
 
 export const appComposition = composeToolcraftApp(appSchema, {
   // Panel footer: Export GIF saves the slides as one animated GIF; Export all

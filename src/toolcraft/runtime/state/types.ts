@@ -81,7 +81,8 @@ export type ToolcraftCommand =
       size: ToolcraftCanvasSize;
       type: "canvas.applySettings";
     }
-  | { type: "canvas.center" }
+  // Posta: wholeDeck frames every slide, not just the one being worked on.
+  | { type: "canvas.center"; wholeDeck?: boolean }
   | { type: "canvas.zoomIn" }
   | { type: "canvas.zoomOut" }
   | { type: "canvas.zoomReset" }

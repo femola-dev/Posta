@@ -46,10 +46,10 @@ test("the panel reads Slides, Insert, Selection, with runtime settings last", as
   expect(box.y + box.height).toBeLessThan(page.viewportSize()!.height / 2);
 });
 
-test("format and slide-count changes fit every slide on screen, clear of the panel", async ({ page }) => {
+test("a format change fits every slide on screen, clear of the panel", async ({ page }) => {
   await openPosta(page);
-  await chooseFormat(page, "Reel");
   await setSlideCount(page, 3);
+  await chooseFormat(page, "Story");
   const panel = (await page.locator("[data-toolcraft-controls-panel-shell]").boundingBox())!;
   const viewport = page.viewportSize()!;
   for (const n of [1, 2, 3]) {
@@ -249,13 +249,20 @@ test("Insert is always open, and an empty slide shows no prompt card", async ({ 
 
 test("adding, duplicating and deleting slides keeps the canvas zoom and position", async ({ page }) => {
   await openPosta(page);
+  // Not setSlideCount: it zooms out to show the new slides.
+  const setCount = async (count: number) => {
+    const input = page.getByRole("textbox", { exact: true, name: "Number of slides" });
+    await input.fill(String(count));
+    await input.press("Enter");
+    await expect(page.locator("[data-posta-slide]")).toHaveCount(count);
+  };
   // Slide 1's place and size on screen reflect both the zoom and the pan.
   const firstSlide = page.locator('[data-posta-slide="1"] canvas');
   const view = () => firstSlide.boundingBox();
   const before = await view();
   expect(before).not.toBeNull();
 
-  await setSlideCount(page, 3);
+  await setCount(3);
   expect(await view()).toEqual(before);
 
   // Slide 1's menu: the other slides may sit off screen, since the view stays put.
@@ -269,6 +276,25 @@ test("adding, duplicating and deleting slides keeps the canvas zoom and position
   await expect(page.locator("[data-posta-slide]")).toHaveCount(3);
   expect(await view()).toEqual(before);
 
-  await setSlideCount(page, 1);
+  await setCount(1);
   expect(await view()).toEqual(before);
+});
+
+test("panel text can't be highlighted, but fields can still be typed into", async ({ page }) => {
+  await openPosta(page);
+  const panel = page.locator("[data-toolcraft-controls-panel-shell]");
+  const userSelect = (locator: ReturnType<typeof page.locator>) =>
+    locator.evaluate((node) => getComputedStyle(node).userSelect || getComputedStyle(node).webkitUserSelect);
+  await expect.poll(() => userSelect(panel.getByText("Format", { exact: true }).first())).toBe("none");
+  await expect.poll(() => userSelect(page.getByRole("group", { exact: true, name: "Insert" }))).toBe("none");
+  // Select everything: no panel text ends up in the selection.
+  await panel.getByText("Format", { exact: true }).first().click();
+  await page.keyboard.press("ControlOrMeta+A");
+  expect(await page.evaluate(() => window.getSelection()?.toString() ?? "")).not.toContain("Format");
+  // Fields keep their own selection and caret.
+  const count = panel.getByRole("textbox", { exact: true, name: "Number of slides" });
+  await expect.poll(() => userSelect(count)).not.toBe("none");
+  await count.fill("2");
+  await count.press("Enter");
+  await expect(page.locator("[data-posta-slide]")).toHaveCount(2);
 });

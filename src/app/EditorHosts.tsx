@@ -16,7 +16,6 @@ import { postaTargets, type MediaAsset } from "../posta/slide-model";
 import { requestPersistentStorage } from "../posta/storage-persistence";
 import { BrandUploadsHost } from "./BrandKit";
 import { LogoMigrationHost } from "./LogoControl";
-import { fitWholeDeckNext } from "./canvas-fit";
 import { MediaLibraryHost } from "./MediaLibrary";
 import { registerWorkspaceStore } from "./project-transfer";
 import { selectionSection } from "./posta-controls";
@@ -78,8 +77,7 @@ function DataMigrationHost() {
     if (!upgrade) return;
     if (upgrade.canvasSize) {
       dispatch({ mode: state.canvas.mode, size: { ...upgrade.canvasSize, unit: "px" }, type: "canvas.applySettings" });
-      fitWholeDeckNext();
-      dispatch({ type: "canvas.center" });
+      dispatch({ type: "canvas.center", wholeDeck: true });
     }
     dispatch({ history: "skip", target: postaTargets.deck, type: "controls.setValue", value: upgrade.deck });
   }, [dispatch, store]);

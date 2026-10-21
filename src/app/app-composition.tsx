@@ -44,7 +44,6 @@ import { SlidesControl } from "./SlidesControl";
 import { TypographyControl } from "./TypographyControl";
 import { ColorControl } from "./ColorControl";
 import { VersionMenu } from "./VersionMenu";
-import { takeWholeDeckFit } from "./canvas-fit";
 import { exportAllSlides } from "./export-all";
 import { exportDeckGif } from "./gif-export";
 import { postaPipeline } from "./posta-pipeline";
@@ -54,20 +53,20 @@ returnToArchivedBuild();
 
 // "Center canvas" fits the slide being worked on into the part of the screen
 // the rulers, the floating controls panel and the toolbar leave free, and
-// centers it there. Format and slide-count changes and a fresh workspace fit
-// the whole row of slides the same way (canvas-fit.ts). Reads the viewport and panel
+// centers it there. Format and size changes and a fresh workspace fit
+// the whole row of slides the same way (`wholeDeck`). Reads the viewport and panel
 // size from the DOM; outside a browser it falls back to the old fixed
 // allowance and keeps the zoom.
 const controlsPanelAllowance = 320;
 const rulerSize = 24;
 const fitPadding = 32;
-setToolcraftCanvasCenterResolver((state) => {
+setToolcraftCanvasCenterResolver((state, request) => {
   const assets = state.mediaAssets as readonly PostaMediaAsset[];
   const count = readDeck(state.values, assets).slides.length;
   const { height, width } = state.canvas.size;
   // With several slides, Center canvas frames the slide being worked on;
-  // format and slide-count changes ask for the whole row (canvas-fit.ts).
-  const wholeDeck = takeWholeDeckFit() || count === 1;
+  // a format or size change and a fresh workspace ask for the whole row.
+  const wholeDeck = request.wholeDeck || count === 1;
   const index = wholeDeck ? 0 : (readSelectedSlide(state.values, assets)?.index ?? 0);
   const rowWidth = wholeDeck ? count * width + (count - 1) * slideGap(width) : width;
   // How far the framed area's center sits right of the row's center.

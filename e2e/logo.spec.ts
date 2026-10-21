@@ -24,7 +24,14 @@ test('brand logos drop onto any slide, move and resize freely, and export keeps 
   await expect(brand.getByRole('switch')).toHaveCount(0);
 
   // Drag the logo from Brand onto slide 2, then click it in for slide 1.
-  // Drop near slide 2's top-left corner, clear of the popover.
+  // Drop near slide 2's top-left corner, clear of the popover: adding slides
+  // leaves the view alone, so scroll slide 2 out from under it first.
+  const popover = (await tile.boundingBox())!;
+  const second = (await slideEditor(page, 2).boundingBox())!;
+  if (second.x + 60 > popover.x - 120) {
+    await page.mouse.move(40, second.y + second.height / 2);
+    await page.mouse.wheel(second.x + 60 - (popover.x - 120), 0);
+  }
   await tile.dragTo(slideEditor(page, 2), { targetPosition: { x: 40, y: 40 } });
   await expect(placedLogos(page, 2)).toHaveCount(1);
   await expect(placedLogos(page, 2)).toHaveAttribute('data-selected', '');

@@ -41,18 +41,39 @@ export async function openPosta(page: Page): Promise<void> {
 
 export const slideEditor = (page: Page, number: number): Locator => page.locator(`[data-posta-slide="${number}"] [data-posta-editor]`);
 
-/** Clicks an empty corner of slide `number` to select it (or its media). */
-export async function selectSlide(page: Page, number: number): Promise<void> {
-  // Zoom out until the slide is clear of the controls panel on the right.
-  // (Slide-count changes already fit the row; Center canvas would frame the
-  // currently selected slide instead.)
+/**
+ * Zooms out until slide `number` is wholly on screen, clear of the controls
+ * panel on the right, as a person would: adding slides leaves the view where
+ * it was, so new slides can start off screen.
+ */
+export async function revealSlide(page: Page, number: number): Promise<{ height: number; width: number; x: number; y: number }> {
   const viewport = page.viewportSize()!;
+  const panel = await page.locator("[data-toolcraft-controls-panel-shell]").boundingBox();
+  const right = (panel?.x ?? viewport.width) - 8;
+  type Box = { height: number; width: number; x: number; y: number };
+  const visible = (box: Box | null): box is Box =>
+    box !== null && box.x >= 0 && box.y >= 0 && box.x + box.width <= right && box.y + box.height <= viewport.height;
   let box = await slideEditor(page, number).boundingBox();
-  for (let i = 0; i < 8 && box && box.x + box.width > viewport.width - 380; i += 1) {
+  for (let i = 0; i < 6 && !visible(box); i += 1) {
     await page.getByRole("button", { name: "Zoom out", exact: true }).click();
     box = await slideEditor(page, number).boundingBox();
   }
-  if (!box || box.x < 0) throw new Error(`Slide ${number} is not on screen.`);
+  // At the smallest zoom, scroll the canvas sideways, as a trackpad would.
+  for (let i = 0; i < 10 && box && !visible(box); i += 1) {
+    const dx = box.x + box.width > right ? box.x + box.width - right + 24 : box.x < 0 ? box.x - 24 : 0;
+    const dy = box.y + box.height > viewport.height ? box.y + box.height - viewport.height + 24 : box.y < 0 ? box.y - 24 : 0;
+    await page.mouse.move(Math.max(40, right / 2), viewport.height / 2);
+    await page.mouse.wheel(dx, dy);
+    await expect.poll(async () => JSON.stringify(await slideEditor(page, number).boundingBox())).not.toBe(JSON.stringify(box));
+    box = await slideEditor(page, number).boundingBox();
+  }
+  if (!visible(box)) throw new Error(`Slide ${number} is not on screen.`);
+  return box;
+}
+
+/** Clicks an empty corner of slide `number` to select it (or its media). */
+export async function selectSlide(page: Page, number: number): Promise<void> {
+  const box = await revealSlide(page, number);
   await page.mouse.click(box.x + 6, box.y + 6);
   // Selection shows the slide, or a 1.1.1.0-style photo/video that fills it.
   await expect(page.locator(`[data-posta-selected-slide="${number}"], [data-posta-media="${number}"]`).first()).toBeVisible();
@@ -152,6 +173,7 @@ export async function setSlideCount(page: Page, count: number): Promise<void> {
   await input.fill(String(count));
   await input.press("Enter");
   await expect(page.locator("[data-posta-slide]")).toHaveCount(count);
+  await revealSlide(page, count);
 }
 
 export async function chooseFormat(page: Page, label: "Reel" | "Story" | "Carousel"): Promise<void> {

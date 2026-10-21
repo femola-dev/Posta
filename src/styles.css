@@ -123,6 +123,22 @@ body,
   overflow: clip;
 }
 
+/* Posta is a design tool: labels, buttons and panel text never highlight on a
+   drag or Cmd+A (popovers render outside #root, so this is on body). Fields
+   and text being typed on a slide stay selectable, and Safari needs the
+   explicit opt-back-in or its inputs stop accepting a caret. */
+body {
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+input,
+textarea,
+[contenteditable]:not([contenteditable="false"]) {
+  -webkit-user-select: text;
+  user-select: text;
+}
+
 input,
 button {
   font-family: inherit;

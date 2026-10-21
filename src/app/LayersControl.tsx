@@ -13,6 +13,7 @@ import { Button } from "@/toolcraft/ui";
 
 import { isHidden, isLocked, moveLayerTo, orderedElements, sameRef, selectionFromRefs, selectionRefs, toggleLayerFlag } from "../posta/elements";
 import type { ElementRef, SlideLayout } from "../posta/layout";
+import { postaTargets } from "../posta/slide-model";
 import { readEditorContext } from "./editor-context";
 import { writeSelection, writeSlideLayout } from "./layout-commands";
 import styles from "./PanelControls.module.css";
@@ -42,7 +43,11 @@ export function LayersControl({ dispatch, state }: ToolcraftCustomControlRendere
   // The row being dragged: its list position and how far it has moved.
   const [drag, setDrag] = useState<{ dy: number; index: number; rowHeight: number } | null>(null);
   const press = useRef<{ index: number; moved: boolean; pointerId: number; rowHeight: number; startY: number } | null>(null);
-  if (!slide) return null;
+  // Layers belong to one slide: shown only while a slide, or something on it,
+  // is selected (with nothing selected the context falls back to slide 1).
+  const picked = state.values[postaTargets.selection] as { slideId?: unknown; slideIds?: unknown } | null | undefined;
+  const severalSlides = Array.isArray(picked?.slideIds) && picked.slideIds.length > 1;
+  if (!slide || picked?.slideId !== slide.id || severalSlides) return null;
   // Front first, like Figma's layer list.
   const layers = orderedElements(layout).reverse();
   if (layers.length === 0) return null;

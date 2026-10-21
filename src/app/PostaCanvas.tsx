@@ -45,7 +45,6 @@ import {
 import { clipTime, type MediaItem } from "../posta/media-frame";
 import styles from "./PostaCanvas.module.css";
 import { postaPipeline } from "./posta-pipeline";
-import { fitWholeDeckNext } from "./canvas-fit";
 import { placeLogo } from "./logo-placement";
 import { writeDeck, writeSelection } from "./layout-commands";
 import { SlideEditor } from "./SlideEditor";
@@ -216,8 +215,7 @@ export function PostaCanvas() {
     let inner = 0;
     const outer = requestAnimationFrame(() => {
       inner = requestAnimationFrame(() => {
-        fitWholeDeckNext();
-        dispatch({ type: "canvas.center" });
+        dispatch({ type: "canvas.center", wholeDeck: true });
       });
     });
     return () => {

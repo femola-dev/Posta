@@ -331,7 +331,29 @@ test("a click on empty workspace outside the slides deselects; a drag there does
   await expect(shapes(page).first()).toHaveAttribute("data-selected", "");
   await page.mouse.click(outside.x, outside.y);
   await expect(shapes(page).first()).not.toHaveAttribute("data-selected", "");
-  await expect(selectionPanel(page)).toContainText("Click something on the slide");
+  // The slide being worked on stays selected, so its layers stay listed.
+  await expect(page.locator("[data-posta-layers]")).toContainText("Layers · slide 1");
+});
+
+test("Layers shows only while one slide is selected", async ({ page }) => {
+  await openPosta(page);
+  await setGuides(page, false);
+  await setSlideCount(page, 2);
+  await selectSlide(page, 2);
+  await insertVector(page, "Shapes", "Rectangle");
+  const layers = page.locator("[data-posta-layers]");
+  await expect(layers).toContainText("Layers · slide 2");
+  // Several whole slides: no single slide to list.
+  await page.getByRole("button", { exact: true, name: "Select slide 1" }).click();
+  await page.getByRole("button", { exact: true, name: "Select slide 2" }).click({ modifiers: ["Shift"] });
+  await expect(layers).toHaveCount(0);
+  // Deleting them leaves nothing selected: still hidden.
+  await page.keyboard.press("Delete");
+  await expect(page.locator("[data-posta-slide]")).toHaveCount(1);
+  await expect(layers).toHaveCount(0);
+  await selectSlide(page, 1);
+  await insertVector(page, "Shapes", "Rectangle");
+  await expect(layers).toContainText("Layers · slide 1");
 });
 
 test("dragging a row in Layers up brings that element forward, down sends it back", async ({ page }) => {

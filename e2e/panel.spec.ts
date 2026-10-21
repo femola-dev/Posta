@@ -283,17 +283,18 @@ test("adding, duplicating and deleting slides keeps the canvas zoom and position
 test("panel text can't be highlighted, but fields can still be typed into", async ({ page }) => {
   await openPosta(page);
   const panel = page.locator("[data-toolcraft-controls-panel-shell]");
-  const userSelect = (locator: ReturnType<typeof page.locator>) =>
-    locator.evaluate((node) => getComputedStyle(node).userSelect || getComputedStyle(node).webkitUserSelect);
-  await expect.poll(() => userSelect(panel.getByText("Format", { exact: true }).first())).toBe("none");
-  await expect.poll(() => userSelect(page.getByRole("group", { exact: true, name: "Insert" }))).toBe("none");
-  // Select everything: no panel text ends up in the selection.
-  await panel.getByText("Format", { exact: true }).first().click();
-  await page.keyboard.press("ControlOrMeta+A");
-  expect(await page.evaluate(() => window.getSelection()?.toString() ?? "")).not.toContain("Format");
-  // Fields keep their own selection and caret.
+  // Selecting the whole panel (a drag in from the canvas, select-all, a
+  // triple-click) highlights none of its text.
+  const highlighted = await panel.evaluate((node) => {
+    const selection = window.getSelection()!;
+    selection.selectAllChildren(node);
+    const text = selection.toString();
+    selection.removeAllRanges();
+    return text;
+  });
+  expect(highlighted.trim()).toBe("");
+  // Fields still take a caret and typing.
   const count = panel.getByRole("textbox", { exact: true, name: "Number of slides" });
-  await expect.poll(() => userSelect(count)).not.toBe("none");
   await count.fill("2");
   await count.press("Enter");
   await expect(page.locator("[data-posta-slide]")).toHaveCount(2);

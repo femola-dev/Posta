@@ -246,3 +246,29 @@ test("Insert is always open, and an empty slide shows no prompt card", async ({ 
   await expect(page.getByText("This slide is empty.")).toHaveCount(0);
   await expect(page.getByText("Click something on the slide")).toHaveCount(0);
 });
+
+test("adding, duplicating and deleting slides keeps the canvas zoom and position", async ({ page }) => {
+  await openPosta(page);
+  // Slide 1's place and size on screen reflect both the zoom and the pan.
+  const firstSlide = page.locator('[data-posta-slide="1"] canvas');
+  const view = () => firstSlide.boundingBox();
+  const before = await view();
+  expect(before).not.toBeNull();
+
+  await setSlideCount(page, 3);
+  expect(await view()).toEqual(before);
+
+  // Slide 1's menu: the other slides may sit off screen, since the view stays put.
+  await page.getByRole("button", { exact: true, name: "Slide 1 options" }).click();
+  await page.getByRole("menuitem", { name: "Duplicate slide" }).click();
+  await expect(page.locator("[data-posta-slide]")).toHaveCount(4);
+  expect(await view()).toEqual(before);
+
+  await page.getByRole("button", { exact: true, name: "Slide 1 options" }).click();
+  await page.getByRole("menuitem", { name: "Delete slide" }).click();
+  await expect(page.locator("[data-posta-slide]")).toHaveCount(3);
+  expect(await view()).toEqual(before);
+
+  await setSlideCount(page, 1);
+  expect(await view()).toEqual(before);
+});

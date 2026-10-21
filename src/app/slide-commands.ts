@@ -9,7 +9,6 @@ import type { ToolcraftCommand, ToolcraftState } from "@/toolcraft/runtime/state
 import { deleteSlides, duplicateSlide, insertSlide, moveSlide, type DeckEdit } from "../posta/deck-ops";
 import { postaTargets, readDeck, type MediaAsset } from "../posta/slide-model";
 import { setEditingTextId } from "../posta/editor-ui";
-import { fitWholeDeckNext } from "./canvas-fit";
 import { writeSelection } from "./layout-commands";
 
 type Dispatch = React.Dispatch<ToolcraftCommand>;
@@ -25,8 +24,11 @@ export const slideActionLabels: Readonly<Record<SlideAction, string>> = {
   "move-right": "Move slide right",
 };
 
-/** Writes a deck edit as one undo step and selects the slide it names. */
-export function applyDeckEdit(dispatch: Dispatch, edit: DeckEdit, label: string, refit = true): void {
+/**
+ * Writes a deck edit as one undo step and selects the slide it names. The view
+ * stays where it is: adding or removing slides never re-zooms the canvas.
+ */
+export function applyDeckEdit(dispatch: Dispatch, edit: DeckEdit, label: string): void {
   dispatch({
     label,
     type: "controls.apply",
@@ -34,10 +36,6 @@ export function applyDeckEdit(dispatch: Dispatch, edit: DeckEdit, label: string,
   });
   setEditingTextId(null);
   writeSelection(dispatch, edit.selectId ? { element: "slide", slideId: edit.selectId } : null);
-  if (refit) {
-    fitWholeDeckNext();
-    dispatch({ type: "canvas.center" });
-  }
 }
 
 export function runSlideAction(dispatch: Dispatch, state: ToolcraftState, slideId: string, action: SlideAction): void {
@@ -52,12 +50,12 @@ export function runSlideAction(dispatch: Dispatch, state: ToolcraftState, slideI
             : action === "move-right" ? moveSlide(deck, layout, slideId, index + 1)
               : deleteSlides(deck, layout, [slideId]);
   // Moving keeps the zoom: the row is the same width.
-  if (edit) applyDeckEdit(dispatch, edit, slideActionLabels[action], action !== "move-left" && action !== "move-right");
+  if (edit) applyDeckEdit(dispatch, edit, slideActionLabels[action]);
 }
 
 /** Drag a slide label onto another spot. */
 export function moveSlideTo(dispatch: Dispatch, state: ToolcraftState, slideId: string, to: number): void {
   const deck = readDeck(state.values, state.mediaAssets as readonly MediaAsset[]);
   const edit = moveSlide(deck, state.values[postaTargets.layout], slideId, to);
-  if (edit) applyDeckEdit(dispatch, edit, "Move slide", false);
+  if (edit) applyDeckEdit(dispatch, edit, "Move slide");
 }

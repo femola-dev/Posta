@@ -74,9 +74,8 @@ export function SlidesControl({ dispatch, state }: ToolcraftCustomControlRendere
       if (edit) applyDeckEdit(dispatch, { ...edit, selectId: slide && next.slides.some((item) => item.id === slide.id) ? slide.id : next.slides.at(-1)!.id }, "Change slide count");
       return;
     }
+    // The view stays put: a new slide appears to the right without re-zooming.
     writeDeck(dispatch, next, { label: "Change slide count" });
-    fitWholeDeckNext();
-    dispatch({ type: "canvas.center" });
     // Keep the selection on a slide that still exists.
     if (slide && !next.slides.some((item) => item.id === slide.id)) {
       writeSelection(dispatch, { element: "slide", slideId: next.slides.at(-1)!.id });

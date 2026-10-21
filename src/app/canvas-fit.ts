@@ -1,6 +1,7 @@
 // What the next "Center canvas" frames. The toolbar button centers the slide
-// being worked on; a format or slide-count change and a fresh workspace fit
-// the whole row of slides instead, by calling fitWholeDeckNext() first.
+// being worked on; a format or slide-size change and a fresh workspace fit the
+// whole row of slides instead, by calling fitWholeDeckNext() first. Adding or
+// deleting slides leaves the view alone.
 
 let wholeDeck = false;
 

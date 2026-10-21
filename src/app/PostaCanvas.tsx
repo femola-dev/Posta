@@ -319,7 +319,6 @@ export function PostaCanvas() {
         const next = remaining.length ? remaining : [createDeckSlide()];
         writeDeck(dispatch, { ...deck, slides: next }, { label: "Delete slides" });
         writeSelection(dispatch, null);
-        fitWholeDeckNext(); dispatch({ type: "canvas.center" });
       }
     }}>
       {slides.map((slide) => (

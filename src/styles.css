@@ -139,6 +139,11 @@ textarea,
   user-select: text;
 }
 
+/* While the eyedropper waits for a click on a slide (Safari, Firefox). */
+html[data-posta-picking] * {
+  cursor: crosshair !important;
+}
+
 input,
 button {
   font-family: inherit;

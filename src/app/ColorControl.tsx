@@ -1,23 +1,29 @@
 // The one Color block for whatever is selected (one element or a shift-click
 // multi-selection): text color, shape and icon fill, and logo or media tint,
-// as the Figma panel design draws it: a swatch, the hex and an opacity (the
-// element's opacity). The swatch opens Toolcraft's color picker beside the
-// panel (color-picker-popover.tsx). Logo and media tints can be removed
-// again. A selected text box's Effect sits under its color.
+// as the Figma panel design draws it (Personal Brand, node 59:286): one row
+// with the swatch, the hex and an opacity (the element's opacity), then an
+// eyedropper. The swatch opens Toolcraft's color picker beside the panel
+// (color-picker-popover.tsx). Logo and media tints can be removed again. A
+// selected text box's Effect sits under its color.
+
+import { useState } from "react";
 
 import type { ToolcraftCustomControlRendererProps } from "@/toolcraft/runtime/react";
-import { Button, ColorOpacity } from "@/toolcraft/ui";
+import { Button, ColorOpacity, PanelAssetIcon } from "@/toolcraft/ui";
 
 import { opacityKey, selectionRefs } from "../posta/elements";
 import { isTextColorRole, updateTextBox, updateVector, type ElementRef, type SlideLayout, type TextColorRole } from "../posta/layout";
 import { readBrand, readHexColor } from "../posta/slide-model";
 import { readEditorContext } from "./editor-context";
+import { hasScreenEyedropper, pickColor } from "./eyedropper";
 import { gestureGroup, writeSlideLayout } from "./layout-commands";
 import { TextEffectControl } from "./TypographyControl";
+import eyedropperIcon from "./panel-icons/eyedropper.svg";
 import styles from "./PanelControls.module.css";
 
 export function ColorControl({ dispatch, state }: ToolcraftCustomControlRendererProps) {
   const { layout, layoutValue, selection, slide } = readEditorContext(state);
+  const [picking, setPicking] = useState(false);
   const brand = readBrand(state.values);
   // Everything selected that has a color: one element, or a multi-selection.
   const refs = selectionRefs(selection);
@@ -74,9 +80,17 @@ export function ColorControl({ dispatch, state }: ToolcraftCustomControlRenderer
   const opacityKeys = refs.length ? refs.map(opacityKey) : ["media:background"];
   const opacity = Math.round((layout.opacity?.[opacityKeys[0]!] ?? 1) * 100);
   const hex = (selectedColor ?? "#FFFFFF").slice(0, 7);
+  const screenEyedropper = hasScreenEyedropper();
+  const pick = () => {
+    if (picking) return;
+    setPicking(true);
+    void pickColor().then((picked) => {
+      if (picked && picked !== hex.toUpperCase()) commit(picked);
+    }).finally(() => setPicking(false));
+  };
 
   return <div className={`${styles.stack} ${styles.colorBlock}`} data-posta-color="">
-    <div className={styles.row}>
+    <div className={styles.colorRow}>
       <div className={styles.grow}>
         <ColorOpacity
           hex={hex}
@@ -91,9 +105,20 @@ export function ColorControl({ dispatch, state }: ToolcraftCustomControlRenderer
             if (next && next.toUpperCase() !== hex.toUpperCase()) commit(next, undefined, group);
           }}
           opacity={opacity}
-          showLabel
         />
       </div>
+      <span className={styles.eyedropperTrack}>
+        <button
+          aria-label={screenEyedropper ? "Pick a color from the screen" : "Pick a color from a slide"}
+          aria-pressed={picking}
+          className={styles.eyedropper}
+          onClick={pick}
+          title={screenEyedropper ? "Pick a color from anywhere on screen" : "Click a slide to pick a color from it (Escape cancels)"}
+          type="button"
+        >
+          <PanelAssetIcon size={16} src={eyedropperIcon} />
+        </button>
+      </span>
       {isTint && tint ? <Button className={styles.alignEnd} onClick={removeTint} size="sm" type="button" variant="ghost">Remove tint</Button> : null}
     </div>
     {isTint && !tint ? <p className={styles.hint}>Pick a color to tint the {logoOnly ? (logos.length > 1 ? "logos" : "logo") : "media"}.</p> : null}

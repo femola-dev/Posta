@@ -569,6 +569,43 @@
 
 .colorBlock [data-slot="button-group"] > input { text-align: left; }
 
+/* Swatch, hex and opacity in one track, then the eyedropper in its own
+   28 px track (Figma, Personal Brand node 59:286). */
+.colorRow {
+  align-items: center;
+  display: flex;
+  gap: 8px;
+}
+
+.eyedropperTrack {
+  background: var(--posta-track);
+  border-radius: 6px;
+  display: flex;
+  flex: none;
+  height: 28px;
+  padding: 2px;
+  width: 28px;
+}
+
+.eyedropper {
+  align-items: center;
+  background: var(--posta-sheen), var(--posta-raised);
+  border: 0;
+  border-radius: 4px;
+  box-shadow: var(--posta-elevation), var(--posta-glow);
+  color: var(--posta-text);
+  cursor: pointer;
+  display: flex;
+  height: 24px;
+  justify-content: center;
+  padding: 0;
+  width: 24px;
+}
+
+.eyedropper:hover { filter: brightness(1.15); }
+.eyedropper:focus-visible { outline: 2px solid #4c9dff; outline-offset: 1px; }
+.eyedropper[aria-pressed="true"] { box-shadow: var(--posta-elevation), var(--posta-glow), 0 0 0 1px var(--posta-text-soft); }
+
 .effectBlock {
   display: flex;
   flex-direction: column;

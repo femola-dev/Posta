@@ -298,3 +298,45 @@ test("panel text can't be highlighted, but fields can still be typed into", asyn
   await count.press("Enter");
   await expect(page.locator("[data-posta-slide]")).toHaveCount(2);
 });
+
+test("Color is one row, swatch, hex and opacity, with the eyedropper beside it", async ({ page }) => {
+  // Chromium's EyeDropper, answering with a fixed color.
+  await page.addInitScript(() => {
+    (window as { EyeDropper?: unknown }).EyeDropper = class {
+      open() { return Promise.resolve({ sRGBHex: "#12ab34" }); }
+    };
+  });
+  await openPosta(page);
+  await setGuides(page, false);
+  await insertVector(page, "Shapes", "Rectangle");
+  const color = page.locator("[data-posta-color]");
+  await expect(color).not.toContainText("Color Picker");
+  const hex = color.getByRole("textbox", { exact: true, name: "Color Picker hex" });
+  await expect(hex).not.toHaveValue(/12AB34/iu);
+  const before = await readSlideHash(page, 1);
+  await color.getByRole("button", { exact: true, name: "Pick a color from the screen" }).click();
+  await expect(hex).toHaveValue(/12AB34/iu);
+  await expect.poll(() => readSlideHash(page, 1)).not.toBe(before);
+});
+
+test("without the browser's eyedropper (Safari, Firefox), the eyedropper picks a color from a slide", async ({ page }) => {
+  await page.addInitScript(() => {
+    delete (window as { EyeDropper?: unknown }).EyeDropper;
+  });
+  await openPosta(page);
+  await setGuides(page, false);
+  await insertVector(page, "Shapes", "Rectangle");
+  const color = page.locator("[data-posta-color]");
+  const hex = color.getByRole("textbox", { exact: true, name: "Color Picker hex" });
+  await commitField(page, color, "Color Picker hex", "12AB34");
+  await expect(hex).toHaveValue(/12AB34/iu);
+  const rectangle = (await page.locator("[data-posta-vector]").first().boundingBox())!;
+  await insertVector(page, "Shapes", "Ellipse");
+  await expect(hex).not.toHaveValue(/12AB34/iu);
+  await color.getByRole("button", { exact: true, name: "Pick a color from a slide" }).click();
+  // The rectangle's corner, outside the ellipse.
+  await page.mouse.click(rectangle.x + 4, rectangle.y + 4);
+  await expect(hex).toHaveValue(/12AB34/iu);
+  // The pick was the whole click: the ellipse is still the one selected.
+  await expect(selectedLayers(page)).toHaveText([/ellipse/iu]);
+});

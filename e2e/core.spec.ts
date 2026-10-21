@@ -66,17 +66,21 @@ test("slide count lays slides out side by side, each with a black default backgr
   expect(boxes[1]!.y).toBeCloseTo(boxes[0]!.y, 0);
   for (const n of [1, 2, 3]) expect(await slideCenterColor(page, n)).toEqual([0, 0, 0]);
 
-  // The default background colors every slide.
-  await setHexIn(page, "Background", "#204080");
-  for (const n of [1, 2, 3]) await expect.poll(() => slideCenterColor(page, n)).toEqual([32, 64, 128]);
-
-  // A slide's own background (in Selection) overrides the default, and can be reset.
+  // Background in Slides colors the selected slide; Apply to all copies it.
+  await selectSlide(page, 1);
+  await setHexIn(page, "Slide 1 background", "#204080");
+  await expect.poll(() => slideCenterColor(page, 1)).toEqual([32, 64, 128]);
+  expect(await slideCenterColor(page, 2)).toEqual([0, 0, 0]);
   await selectSlide(page, 2);
-  await setHexIn(page, "Slide 2 background", "#FF0000", selectionPanel(page));
+  await setHexIn(page, "Slide 2 background", "#FF0000");
   await expect.poll(() => slideCenterColor(page, 2)).toEqual([255, 0, 0]);
   expect(await slideCenterColor(page, 1)).toEqual([32, 64, 128]);
-  await selectionPanel(page).getByRole("button", { exact: true, name: "Use default" }).click();
-  await expect.poll(() => slideCenterColor(page, 2)).toEqual([32, 64, 128]);
+  // Selection has no background control any more.
+  await expect(selectionPanel(page).getByRole("textbox", { name: /background hex/u })).toHaveCount(0);
+  await selectSlide(page, 1);
+  await slidesPanel(page).getByRole("button", { exact: true, name: "Apply to all slides" }).click();
+  for (const n of [1, 2, 3]) await expect.poll(() => slideCenterColor(page, n)).toEqual([32, 64, 128]);
+  await expect(slidesPanel(page).getByRole("button", { exact: true, name: "Apply to all slides" })).toHaveCount(0);
 
   // Fewer slides removes them from the end; it survives a reload.
   await setSlideCount(page, 2);
@@ -140,10 +144,10 @@ test("version menu in the top-left corner lists every build and opens frozen one
   // Download / Open project come first, then the versions, newest (running) first.
   await expect(page.getByRole("menuitem").first()).toContainText("Download project");
   await expect(page.locator("[data-posta-version]").first()).toBeDisabled();
-  await expect(page.locator('[data-posta-version="1.0.0.0"]')).toBeVisible();
-  await page.locator('[data-posta-version="1.0.0.0"]').click();
+  await expect(page.locator('[data-posta-version="0.0.0.0"]')).toBeVisible();
+  await page.locator('[data-posta-version="0.0.0.0"]').click();
   // Its own origin (storage), separate from the latest build and other copies.
-  await page.waitForURL(/\/\/v1-0-0-0\.localhost:\d+\/builds\/v1\.0\.0\.0\//u);
+  await page.waitForURL(/\/\/v0-0-0-0\.localhost:\d+\/builds\/v0\.0\.0\.0\//u);
   await expect(page.locator("#root > *").first()).toBeAttached();
 });
 
@@ -153,7 +157,7 @@ test("work saved before versions were recorded opens in its saved format; a neve
   await chooseFormat(page, "Carousel");
   await expect.poll(saved).toContain('"format":"carousel"');
   await expect.poll(saved).toContain(`"postaDataVersion":1`);
-  // Saved by 1.3.8.0 or earlier: no version on the deck. A saved Carousel may
+  // Saved by 0.3.8.0 or earlier: no version on the deck. A saved Carousel may
   // have been chosen, so it stays a Carousel.
   await page.evaluate(() => {
     const workspace = JSON.parse(localStorage.getItem("toolcraft:posta:state:v2")!);

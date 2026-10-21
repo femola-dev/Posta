@@ -5,9 +5,9 @@
 // Releasing version N: append it here, add a CHANGELOG.md entry, then run
 // `npm run version:archive`. The version menu reads this list directly.
 
-// Versions are written as strings of four numbers, 1.MAJOR.MINOR.FIX
-// ("1.3.10.0"). Until launch the first number stays 1. See "Versioning" in
-// CHANGELOG.md.
+// Versions are written as strings of four numbers, 0.MAJOR.MINOR.FIX
+// ("0.3.10.0"). Until launch the first number stays 0; launch is 1.0.0.0.
+// See "Versioning" in CHANGELOG.md.
 export type PostaVersion = Readonly<{
   date: string;
   summary: string;
@@ -18,122 +18,127 @@ export const postaVersions: readonly PostaVersion[] = [
   {
     date: "2026-10-12",
     summary: "First version: brand kit, photo and video slides, Instagram guides, JPG/PNG/MP4 export.",
-    version: "1.0.0.0",
+    version: "0.0.0.0",
   },
   {
     date: "2026-10-13",
     summary: "Free text boxes typed and dragged on the slide, one Typography panel with font uploads, and a Movement section.",
-    version: "1.1.0.0",
+    version: "0.1.0.0",
   },
   {
     date: "2026-10-13",
     summary: "Reel, Story and Carousel presets, slides side by side, slide backgrounds, a Media section, installed Mac fonts and the corner version menu.",
-    version: "1.1.1.0",
+    version: "0.1.1.0",
   },
   {
     date: "2026-10-13",
     summary: "Canvas rulers with draggable red alignment guides that follow pan and zoom.",
-    version: "1.1.2.0",
+    version: "0.1.2.0",
   },
   {
     date: "2026-10-13",
     summary: "Multiple movable media frames per slide and a left-side upload library with replace and delete.",
-    version: "1.1.3.0",
+    version: "0.1.3.0",
   },
   {
     date: "2026-10-14",
     summary: "One Logo section with free positioning and proportional resizing; Brand colors section removed.",
-    version: "1.1.4.0",
+    version: "0.1.4.0",
   },
   {
     date: "2026-10-14",
     summary: "Canvas panning, text auto-fit, shapes and icons, element colors, collapsible sections, and pixel-grid snapping.",
-    version: "1.1.5.0",
+    version: "0.1.5.0",
   },
   {
     date: "2026-10-14",
     summary: "A context-sensitive panel: Slides, Insert, Selection and Brand, one Position & size and one Color block, and slides that fit the screen.",
-    version: "1.2.0.0",
+    version: "0.2.0.0",
   },
   {
     date: "2026-10-14",
     summary: "Toolcraft's color picker in Selection, Brand inside Insert, separate Shapes and Icons, glass Insert buttons, and Selection that opens for what you add.",
-    version: "1.2.1.0",
+    version: "0.2.1.0",
   },
   {
     date: "2026-10-14",
     summary: "Shift-click multi-select, Center canvas on your slide, many drag-and-drop brand logos, custom SVG shapes, and Iconify icon search.",
-    version: "1.3.0.0",
+    version: "0.3.0.0",
   },
   {
     date: "2026-10-14",
     summary: "Position and Alignment in Selection, one Settings section with GIF settings, Export GIF of every slide, and slides on the pixel grid.",
-    version: "1.3.1.0",
+    version: "0.3.1.0",
   },
   {
     date: "2026-10-14",
     summary: "One Export settings dropdown (Image, Video or GIF) under Canvas settings.",
-    version: "1.3.2.0",
+    version: "0.3.2.0",
   },
   {
     date: "2026-10-14",
     summary: "Text boxes resize from any edge and hug their text on double-click; icons in Fill, Line and Duotone, in categories.",
-    version: "1.3.3.0",
+    version: "0.3.3.0",
   },
   {
     date: "2026-10-14",
     summary: "Videos play again: fragmented MP4, WebM and MKV decode through Mediabunny, with clear reasons instead of black frames.",
-    version: "1.3.4.0",
+    version: "0.3.4.0",
   },
   {
     date: "2026-10-14",
     summary: "Stock and camera footage (H.264 10-bit, 4:2:2, 4:4:4) decodes in software, with a software fallback for any video the hardware decoder can't run.",
-    version: "1.3.5.0",
+    version: "0.3.5.0",
   },
   {
     date: "2026-10-15",
     summary: "Toolcraft's color picker shown inline in Selection, with an eyedropper that samples any color on screen.",
-    version: "1.3.6.0",
+    version: "0.3.6.0",
   },
   {
     date: "2026-10-15",
     summary: "Opacity, right-click layer order, Shift resizing and spacing rulers, selected-slide GIF export and deletion, icon families, custom slide sizes, Reel by default, and installed fonts that load fast and refit text.",
-    version: "1.3.7.0",
+    version: "0.3.7.0",
   },
   {
     date: "2026-10-16",
     summary: "Works the same in Chrome, Brave, Edge, Dia and Safari: installed fonts drawn from their files, unplayable videos converted on import, an eyedropper everywhere; Infinity canvas and Timeline back; Reel by default.",
-    version: "1.3.8.0",
+    version: "0.3.8.0",
   },
   {
     date: "2026-10-18",
     summary: "Export all slides, editable brand colors, slide and layer menus, snapping, copy and paste, text effects, clip ranges, project backup and a crash screen, and a faster, lighter editor.",
-    version: "1.3.9.0",
+    version: "0.3.9.0",
   },
   {
     date: "2026-10-18",
     summary: "Resolution scale removed from Canvas settings: it no longer changed the preview or exports.",
-    version: "1.3.10.0",
+    version: "0.3.10.0",
   },
   {
     date: "2026-10-18",
-    summary: "Every release renumbered under version 1 (1.MAJOR.MINOR.FIX) until launch, and a compact version menu: one line per summary.",
-    version: "1.3.11.0",
+    summary: "Every release renumbered to four-part numbers under one first number until launch, and a compact version menu: one line per summary.",
+    version: "0.3.11.0",
   },
   {
     date: "2026-10-20",
     summary: "A redesigned controls panel in the Standard typeface: a new Selection section, a color picker beside the panel, one Export as menu, Clip slides, and every element resizes from any side.",
-    version: "1.4.0.0",
+    version: "0.4.0.0",
   },
   {
     date: "2026-10-21",
     summary: "Sharper MP4s for Instagram (true 4K for Reels, higher bitrate), Standard everywhere, a click outside a slide deselects, drag layers to reorder, Shift keeps a shape's proportions.",
-    version: "1.4.1.0",
+    version: "0.4.1.0",
   },
   {
     date: "2026-10-21",
     summary: "The view stays put when slides are added or deleted, Insert is always open, the color row from the Figma design with the eyedropper back, Layers only for a selected slide, and panel text no longer highlights.",
-    version: "1.4.2.0",
+    version: "0.4.2.0",
+  },
+  {
+    date: "2026-10-21",
+    summary: "Select slides from empty space, a compact media popover beside Insert, backgrounds in Slides, cleaner section and export labels, clearer video resolution choices, a confirmation before deleting slides with content, a Selection that's never empty, and every release renumbered under version 0 so launch can be 1.0.0.0.",
+    version: "0.4.3.0",
   },
 ];
 
@@ -141,7 +146,7 @@ export const latestPostaVersion = postaVersions[postaVersions.length - 1]!.versi
 
 export const archivedBuildBasePath = (version: string) => `/builds/v${version}/`;
 
-/** Orders "1.3.9.0" < "1.3.10.0" < "1.3.10.1" < "1.4.0.0". */
+/** Orders "0.3.9.0" < "0.3.10.0" < "0.3.10.1" < "0.4.0.0". */
 export function compareVersions(a: string, b: string): number {
   const left = a.split(".").map(Number);
   const right = b.split(".").map(Number);
@@ -159,7 +164,7 @@ export function readRunningBuild(baseUrl: string): string | "latest" {
 }
 
 // Locally, each frozen build opens on its own host name under .localhost
-// (v1.3.7.0 → v1-3-7-0.localhost), which browsers send to this machine. A different
+// (v0.3.7.0 → v0-3-7-0.localhost), which browsers send to this machine. A different
 // origin gets its own localStorage and IndexedDB, so a frozen build can never
 // read or overwrite the latest build's saved work, or another frozen build's.
 // The latest build runs on localhost (or 127.0.0.1, which `npm run dev`
@@ -168,7 +173,7 @@ const latestBuildHost = "localhost";
 const loopbackHosts = new Set(["localhost", "127.0.0.1", "[::1]"]);
 const isLoopbackHost = (hostname: string) => loopbackHosts.has(hostname) || hostname.endsWith(".localhost");
 
-/** "v1-3-7-0.localhost" for v1.3.7.0. */
+/** "v0-3-7-0.localhost" for v0.3.7.0. */
 export function archivedBuildHost(version: string): string {
   return `v${version.replaceAll(".", "-")}.localhost`;
 }

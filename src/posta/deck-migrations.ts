@@ -1,19 +1,19 @@
 // Upgrades work saved by older versions of Posta. Pure functions: the editor
 // runs them once when a workspace opens (DataMigrationHost and
 // LogoMigrationHost in src/app), and the golden-fixture tests run them on
-// workspaces saved by the frozen 1.1.0.0, 1.2.0.0 and 1.3.0.0 builds (__fixtures__/).
+// workspaces saved by the frozen 0.1.0.0, 0.2.0.0 and 0.3.0.0 builds (__fixtures__/).
 //
 // The deck records the format it was saved in (Deck.postaDataVersion):
 //
-//   0  Saved before versions were recorded (Posta 1.0.0.0 to 1.3.8.0). Three shapes:
-//      - 1.0.0.0 and 1.1.0.0: no deck. Each uploaded slide file (target slides.media)
+//   0  Saved before versions were recorded (Posta 0.0.0.0 to 0.3.8.0). Three shapes:
+//      - 0.0.0.0 and 0.1.0.0: no deck. Each uploaded slide file (target slides.media)
 //        was a slide; they become Carousel slides with the same ids, so text
 //        boxes keyed by those ids carry over (readDeck does the reading).
-//      - 1.1.1.0 to 1.2.x: slides showed the one logo file (DeckSlide.logo,
+//      - 0.1.1.0 to 1.2.x: slides showed the one logo file (DeckSlide.logo,
 //        missing means on). They become placed logos (upgradeSlideLogos),
 //        once the logo's size is known.
 //      - No deck at all: the slides were never edited and no format was ever
-//        chosen, so the workspace starts as a Reel like any new one (1.3.7.0),
+//        chosen, so the workspace starts as a Reel like any new one (0.3.7.0),
 //        and the canvas follows even if an older default left it Carousel
 //        sized. A saved deck keeps its format: a saved Carousel may have
 //        been chosen, so it is never switched.

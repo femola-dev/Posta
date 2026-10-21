@@ -150,7 +150,7 @@ function RuntimePanelActions({
         <DropdownMenuContent align="start" side="top" sideOffset={6}>
           {visibleActions.map((action, index) => (
             <DropdownMenuItem key={action.value} onClick={() => run(action.value)}>
-              {labels[index]!}
+              {menuLabel(labels[index]!)}
             </DropdownMenuItem>
           ))}
         </DropdownMenuContent>
@@ -158,6 +158,13 @@ function RuntimePanelActions({
       <PanelActionsStatus />
     </div>
   );
+}
+
+// Posta: under "Export as ...", each item names only its output ("PNG",
+// "MP4", "All slides"), not "Export PNG".
+function menuLabel(label: string): string {
+  const short = label.replace(/^Export\s+/iu, "");
+  return short.charAt(0).toUpperCase() + short.slice(1);
 }
 
 export function renderActionControl({

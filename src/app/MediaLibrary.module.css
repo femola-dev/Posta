@@ -1,4 +1,6 @@
-.panel { position: absolute; z-index: 45; left: 36px; top: 80px; bottom: 80px; width: 260px; display: flex; flex-direction: column; gap: 12px; padding: 12px; border: 1px solid var(--border); border-radius: 12px; background: var(--background); color: var(--foreground); box-shadow: 0 12px 36px #0005; }
+/* A popover beside Insert (useInsertAnchor places it), as tall as its list
+   needs, up to the window's bottom edge. */
+.panel { position: fixed; z-index: 45; right: 340px; top: 80px; width: min(272px, calc(100vw - 32px)); max-height: min(480px, calc(100vh - 96px)); display: flex; flex-direction: column; gap: 12px; border-radius: 12px; color: var(--foreground); }
 .header { display: flex; align-items: center; justify-content: space-between; font-size: 13px; }
 .list { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 12px; }
 .item { border: 1px solid var(--border); border-radius: 8px; padding: 8px; display: flex; flex-direction: column; gap: 8px; }

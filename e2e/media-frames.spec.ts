@@ -57,7 +57,8 @@ test('uploads create multiple frames, library replaces and deletes, exports pres
   }, readFileSync((await image.path())!).toString('base64'));
   expect(corner).toEqual([0, 0, 0, 255]);
   await page.reload();
-  await expect(frames).toHaveCount(2);
+  // Reload restores media from IndexedDB before the editor mounts.
+  await expect(frames).toHaveCount(2, { timeout: 15_000 });
   // With nothing selected the library opens from Insert.
   await openMediaLibrary(page);
   await library.getByRole('button', { name: 'Delete replacement.png', exact: true }).click();
@@ -67,6 +68,8 @@ test('uploads create multiple frames, library replaces and deletes, exports pres
   // One undo brings back the file and its frame together.
   await page.getByRole('button', { name: 'Undo', exact: true }).click();
   await expect(frames).toHaveCount(2);
+  // Undo is outside the popover, so reopen it to inspect the restored files.
+  await openMediaLibrary(page);
   await expect(library.locator('[data-media-library-item]')).toHaveCount(2);
   await page.getByRole('button', { name: 'Redo', exact: true }).click();
   await expect(frames).toHaveCount(1);

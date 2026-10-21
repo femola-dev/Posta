@@ -19,6 +19,7 @@ import {
   exportFromFooter,
   openExportMenu,
   selectedLayers,
+  slidesPanel,
 } from "./posta-test-helpers";
 
 async function chooseExportFormat(page: import("@playwright/test").Page, label: "Image" | "Video" | "GIF"): Promise<void> {
@@ -49,7 +50,7 @@ test("Settings holds Canvas settings and one Export settings dropdown; the foote
   await expect(field(page, "export.video.format")).toBeVisible();
   // Every export is in the footer's Export as menu: the selected slide's
   // PNG and MP4, then the GIF and every slide in one zip.
-  await expect(await openExportMenu(page)).toHaveText(["Export PNG", "Export MP4", "Export GIF", "Export all slides"]);
+  await expect(await openExportMenu(page)).toHaveText(["PNG", "MP4", "GIF", "All slides"]);
   await page.keyboard.press("Escape");
   // One header collapses everything.
   await page.getByRole("button", { exact: true, name: "Collapse Settings section" }).click();
@@ -63,13 +64,13 @@ test("Export GIF saves every selected slide, in order, as one animated GIF", asy
   await setSlideCount(page, 3);
   // Give slide 2 its own background so the frames differ.
   await selectSlide(page, 2);
-  await commitField(page, selectionPanel(page), "Slide 2 background hex", "#FF0000");
+  await commitField(page, slidesPanel(page), "Slide 2 background hex", "#FF0000");
   await page.getByRole("button", {name:"Select slide 1",exact:true}).click();
   await page.keyboard.press("ControlOrMeta+A");
   await chooseExportFormat(page, "GIF");
   await setChoice(page, "export.gif.width", "540 px");
   const downloading = page.waitForEvent("download");
-  await exportFromFooter(page, "Export GIF");
+  await exportFromFooter(page, "GIF");
   const download = await downloading;
   expect(download.suggestedFilename()).toBe("posta-carousel.gif");
   const bytes = readFileSync((await download.path())!);

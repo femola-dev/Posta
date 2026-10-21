@@ -147,8 +147,8 @@ test("Insert > Text adds a text box in the last style; Delete and the Delete but
   // Clicking an empty corner selects the slide: Selection shows the slide.
   const canvas = (await page.locator("[data-posta-editor]").boundingBox())!;
   await page.mouse.click(canvas.x + 20, canvas.y + 20);
-  await expect(movement(page)).toContainText(/Slide \d+ background/);
-  await expect(typography(page).getByRole("combobox", { name: "Font" })).toHaveCount(0);
+  await expect(page.locator("[data-posta-selected-slide]")).toHaveCount(1);
+  await expect(typography(page).getByRole("combobox", { name: "Font" })).toBeDisabled();
   await addText(page);
   await expect(textBoxes(page)).toHaveCount(2);
   await typeIntoEditingBox(page, "Second");
@@ -159,7 +159,7 @@ test("Insert > Text adds a text box in the last style; Delete and the Delete but
   await textBoxes(page).first().click();
   await page.keyboard.press("Delete");
   await expect(textBoxes(page)).toHaveCount(0);
-  await expect(movement(page)).toContainText(/Slide \d+ background/);
+  await expect(page.locator("[data-posta-selected-slide]")).toHaveCount(1);
 });
 
 test("a media frame moves with Position & size and by dragging", async ({ page }) => {

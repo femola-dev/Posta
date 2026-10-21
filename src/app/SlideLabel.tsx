@@ -12,6 +12,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSepara
 
 import { maxSlides } from "../posta/slide-model";
 import { moveSlideTo, runSlideAction, slideActionLabels, type SlideAction } from "./slide-commands";
+import { requestSlideDelete } from "./slide-delete";
 import styles from "./PostaCanvas.module.css";
 
 const dragThreshold = 6;
@@ -41,7 +42,10 @@ export function SlideLabel({
   const [offset, setOffset] = useState<number | null>(null);
   const number = index + 1;
 
-  const run = (action: SlideAction) => runSlideAction(dispatch, store.getState(), slideId, action);
+  // Delete asks first when the slide has content (slide-delete.tsx).
+  const run = (action: SlideAction) => action === "delete"
+    ? requestSlideDelete(dispatch, store.getState(), [slideId])
+    : runSlideAction(dispatch, store.getState(), slideId, action);
   const items: readonly (SlideAction | null)[] = ["duplicate", "insert-before", "insert-after", null, "move-left", "move-right", null, "delete"];
   const disabled = (action: SlideAction) =>
     (action === "move-left" && index === 0)

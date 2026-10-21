@@ -76,6 +76,8 @@ export type ToolcraftArtifactSettingsSelectControl<
 > = Readonly<{
   applicability: ToolcraftControlApplicabilitySchema;
   defaultValue: string;
+  // Posta: help shown beside the control's label.
+  description?: string;
   label: Extract<NonNullable<ToolcraftControlSchema["label"]>, string>;
   options: readonly ToolcraftArtifactSettingsSelectOption[];
   performanceRole: PerformanceRole;

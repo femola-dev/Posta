@@ -12,7 +12,6 @@ import {
   openBrand,
   openMediaLibrary,
   openPosta,
-  selectionPanel,
   selectSlide,
   setGuides,
   setSlideCount,
@@ -68,7 +67,7 @@ test("Download project, clearing the browser's storage and Open project brings b
   await uploadSlide(page, 1, fixtures.photo);
   // Slide 2: its own red background and a text box in an uploaded font.
   await selectSlide(page, 2);
-  const background = selectionPanel(page).getByRole("textbox", { exact: true, name: "Slide 2 background hex" });
+  const background = slidesPanel(page).getByRole("textbox", { exact: true, name: "Slide 2 background hex" });
   await background.fill("#FF0000");
   await background.press("Enter");
   await expect.poll(() => slideCenterColor(page, 2)).toEqual([255, 0, 0]);

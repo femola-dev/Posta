@@ -289,7 +289,7 @@ test("copy, paste, duplicate, Escape, Cmd+A and a selection box work on the canv
   await expect(selection.getByRole("textbox", { exact: true, name: "X" })).toHaveValue("468");
 
   await page.keyboard.press("Escape");
-  await expect(selection).toContainText(/Slide \d+ background/);
+  await expect(page.locator("[data-posta-selected-slide]")).toHaveCount(1);
   await page.keyboard.press("ControlOrMeta+A");
   await expect(selectedLayers(page)).toHaveCount(3);
   await page.keyboard.press("Escape");
@@ -347,8 +347,10 @@ test("Layers shows only while one slide is selected", async ({ page }) => {
   await page.getByRole("button", { exact: true, name: "Select slide 1" }).click();
   await page.getByRole("button", { exact: true, name: "Select slide 2" }).click({ modifiers: ["Shift"] });
   await expect(layers).toHaveCount(0);
-  // Deleting them leaves nothing selected: still hidden.
+  // Deleting them leaves nothing selected: still hidden. Slide 2 has a
+  // rectangle, so Delete asks first.
   await page.keyboard.press("Delete");
+  await page.getByRole("alertdialog").getByRole("button", { name: "Delete slides" }).click();
   await expect(page.locator("[data-posta-slide]")).toHaveCount(1);
   await expect(layers).toHaveCount(0);
   await selectSlide(page, 1);

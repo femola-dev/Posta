@@ -91,7 +91,7 @@ describe("slide deck", () => {
     expect(resolveSlides(deck, [])[0]).toMatchObject({ asset: null, background: "#000000", kind: null });
   });
 
-  it("turns 1.1.0.0 uploaded slides into deck slides with the same ids", () => {
+  it("turns 0.1.0.0 uploaded slides into deck slides with the same ids", () => {
     const deck = readDeck(
       { [postaTargets.media]: [{ fit: "fit", mediaId: "b" }, { mediaId: "a", shade: 400 }] },
       [asset("a", "video/mp4"), asset("b", "image/jpeg"), { ...asset("font", "font/ttf"), sourceTarget: postaTargets.fonts }],

@@ -1,6 +1,6 @@
 // Slides: pick the Instagram format (sizes every slide), how many slides, and
-// the default background. All slides show side by side on the canvas. A
-// slide's own background is in Selection (MovementControl.tsx). Lowering the
+// the selected slide's background, with an option to apply it to all slides.
+// All slides show side by side on the canvas. Lowering the
 // count asks first when the slides it would remove hold anything; each
 // slide's own ⋯ menu (SlideLabel.tsx) duplicates, inserts, moves or deletes it.
 
@@ -16,6 +16,7 @@ import {
   readHexColor,
   setSlideCount,
   slideFormats,
+  updateDeckSlide,
   type SlideFormat,
   withColorOpacity,
 } from "../posta/slide-model";
@@ -124,7 +125,7 @@ export function SlidesControl({ dispatch, state }: ToolcraftCustomControlRendere
         </div>
       ) : null}
 
-      {/* Slide count and the default background share one row. */}
+      {/* Slide count and the selected slide's background share one row. */}
       <div className={styles.slidesRow}>
         <div className={styles.field}>
           <span className={`${styles.label} ${styles.nowrap}`}>{counting.label}</span>
@@ -152,17 +153,40 @@ export function SlidesControl({ dispatch, state }: ToolcraftCustomControlRendere
           </div>
         </div>
 
-        <ColorOpacity
-          hex={deck.background.slice(0, 7)}
-          opacity={colorOpacity(deck.background)}
-          name="Background"
-          showLabel
-          onValueChange={(value, meta) => {
-            const background = readHexColor(withColorOpacity(value.hex, value.opacity));
-            if (background) writeDeck(dispatch, { ...deck, background }, { historyGroup: gestureGroup(meta, "posta-deck-background"), label: "Change background" });
-          }}
-        />
+        {/* The selected slide's background; each slide can have its own. */}
+        {slide ? (
+          <ColorOpacity
+            hex={slide.background.slice(0, 7)}
+            opacity={colorOpacity(slide.background)}
+            name={`Slide ${slide.index + 1} background`}
+            showLabel
+            onValueChange={(value, meta) => {
+              const background = readHexColor(withColorOpacity(value.hex, value.opacity));
+              if (background) {
+                writeDeck(dispatch, updateDeckSlide(deck, slide.id, { background }), {
+                  historyGroup: gestureGroup(meta, `posta-slide-background-${slide.id}`),
+                  label: "Change slide background",
+                });
+              }
+            }}
+          />
+        ) : null}
       </div>
+      {slide && slides.some((item) => item.background !== slide.background) ? (
+        <Button
+          className={styles.alignEnd}
+          onClick={() => writeDeck(dispatch, {
+            ...deck,
+            background: slide.background,
+            slides: deck.slides.map((item) => (item.background ? { ...item, background: null } : item)),
+          }, { label: "Apply background to all slides" })}
+          size="sm"
+          type="button"
+          variant="ghost"
+        >
+          Apply to all slides
+        </Button>
+      ) : null}
     </div>
   );
 }

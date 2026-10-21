@@ -7,12 +7,12 @@
 // the keyboard and the canvas's right-click menu. Dragging on the canvas does the same. A shift-click
 // multi-selection gets the same block for the group's box: aligning or moving
 // it moves every element, W/H scale them together. With no element selected
-// it shows the selected slide's own settings.
+// it leaves slide settings to the Slides section.
 
 import { useEffect, useState } from "react";
 
 import type { ToolcraftCustomControlRendererProps } from "@/toolcraft/runtime/react";
-import { AnchorGrid, Button, ColorOpacity, InputGroup, InputGroupAddon, InputGroupInput, InputGroupText, PanelAssetIcon } from "@/toolcraft/ui";
+import { AnchorGrid, InputGroup, InputGroupAddon, InputGroupInput, InputGroupText, PanelAssetIcon } from "@/toolcraft/ui";
 
 import type { MediaFrame } from "../posta/media-frame";
 import { alignElements, boundsOf, moveElements, scaleElements, type AlignEdge } from "../posta/elements";
@@ -28,9 +28,9 @@ import {
   type ElementRef,
   type SlideLayout,
 } from "../posta/layout";
-import { colorOpacity, readBrand, readHexColor, updateDeckSlide, withColorOpacity } from "../posta/slide-model";
+import { readBrand } from "../posta/slide-model";
 import { readEditorContext } from "./editor-context";
-import { gestureGroup, writeDeck, writeSlideLayout } from "./layout-commands";
+import { writeSlideLayout } from "./layout-commands";
 import styles from "./PanelControls.module.css";
 import alignBottomIcon from "./panel-icons/align-bottom-edges.svg";
 import alignCenterIcon from "./panel-icons/align-horizontal-centers.svg";
@@ -120,7 +120,7 @@ function PositionSize({
   onAlign: (anchor: Anchor) => void;
   onAlignEdge?: (edge: AlignEdge) => void;
   onRect?: (patch: Partial<Rect>) => void;
-  rect?: Rect;
+  rect?: Pick<Rect, "height" | "width" | "x" | "y">;
 }>) {
   return (
     <>
@@ -152,7 +152,7 @@ function PositionSize({
 
 export function MovementControl({ dispatch, state }: ToolcraftCustomControlRendererProps) {
   const values = state.values;
-  const { deck, layout, layoutValue, selection, slide } = readEditorContext(state);
+  const { layout, layoutValue, selection, slide } = readEditorContext(state);
   if (!slide) return <p className={styles.hint}>Add a slide in Slides to start.</p>;
   const slideId = slide.id;
   const frame = state.canvas.size;
@@ -161,47 +161,20 @@ export function MovementControl({ dispatch, state }: ToolcraftCustomControlRende
   // Whole pixels (the workspace's pixel grid is only a background), sizes at least 16px.
   const clean = (patch: Partial<Rect>): Partial<Rect> => Object.fromEntries(Object.entries(patch).map(([key, value]) =>
     [key, key === "width" || key === "height" ? Math.max(16, Math.round(value)) : Math.round(value)]));
-  const prefix = `Slide ${slide.index + 1}`;
   // Alignment: one element against the slide, several against their group's box.
   const alignTo = (refs: readonly ElementRef[]) => (edge: AlignEdge) => {
     const target = refs.length > 1 ? boundsOf(layout, refs) : { height: frame.height, width: frame.width, x: 0, y: 0 };
     if (target) write(alignElements(layout, refs, edge, target), refs.length > 1 ? "Align elements" : "Align element");
   };
 
-  // --- Nothing on the slide selected: the slide itself --------------------
+  // --- Nothing on the slide selected -----------------------------------------
+  // The slide's background is set in Slides. Alignment and position show,
+  // disabled, until something on the slide is selected: never an empty section.
   if (!selection || selection.element === "slide") {
     return (
-      <div className={styles.stack} data-posta-selected-slide={slide.index + 1}>
-        <div className={styles.row}>
-          <div className={styles.grow}>
-            <ColorOpacity
-              hex={slide.background.slice(0, 7)}
-              opacity={colorOpacity(slide.background)}
-              name={`${prefix} background`}
-              showLabel
-              onValueChange={(value, meta) => {
-                const background = readHexColor(withColorOpacity(value.hex, value.opacity));
-                if (background) {
-                  writeDeck(dispatch, updateDeckSlide(deck, slideId, { background }), {
-                    historyGroup: gestureGroup(meta, `posta-slide-background-${slideId}`),
-                    label: "Change slide background",
-                  });
-                }
-              }}
-            />
-          </div>
-          {slide.settings.background ? (
-            <Button
-              className={styles.alignEnd}
-              onClick={() => writeDeck(dispatch, updateDeckSlide(deck, slideId, { background: null }), { label: "Use default background" })}
-              type="button"
-              variant="ghost"
-            >
-              Use default
-            </Button>
-          ) : null}
-        </div>
-      </div>
+      <fieldset aria-label="Alignment and position (select something on the slide to use them)" className={`${styles.stack} ${styles.placeholderSet}`} data-posta-movement="placeholder" data-posta-selected-slide={slide.index + 1} disabled>
+        <PositionSize anchor={null} onAlign={() => undefined} onAlignEdge={() => undefined} onRect={() => undefined} rect={{ height: 0, width: 0, x: 0, y: 0 }} />
+      </fieldset>
     );
   }
 
@@ -281,7 +254,7 @@ export function MovementControl({ dispatch, state }: ToolcraftCustomControlRende
     );
   }
 
-  // --- A 1.1.1.0 slide photo/video (fills the slide; only its crop moves) -------
+  // --- A 0.1.1.0 slide photo/video (fills the slide; only its crop moves) -------
   if (selection.element === "media") {
     return (
       <div className={styles.stack} data-posta-movement="media">

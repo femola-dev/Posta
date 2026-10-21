@@ -1,5 +1,6 @@
 // The media library: uploads, replacements and deletions of slide media, and
-// the "Uploaded media" popup that lists every file in the deck. It lives in an
+// the "Uploaded media" popover that lists every file in the deck, beside the
+// Insert section like Insert's other popovers. It lives in an
 // always-mounted host (EditorHosts.tsx) so Insert > Media and the media
 // inspector share one file input and one popup, even while their panel
 // sections are collapsed.
@@ -153,6 +154,7 @@ export function MediaLibraryHost() {
   const dispatch = useToolcraftDispatch();
   const input = useRef<HTMLInputElement>(null);
   const replaceId = useRef<string | null>(null);
+  const panelRef = useRef<HTMLElement | null>(null);
   const { busy, cancel, error, open, status } = useMediaLibraryState();
   // The file whose Delete is waiting for a yes.
   const [confirming, setConfirming] = useState<string | null>(null);
@@ -169,6 +171,22 @@ export function MediaLibraryHost() {
     };
     return () => { chooser = null; };
   }, []);
+
+  // Popover dismissal works even when Safari leaves focus on the opener.
+  useEffect(() => {
+    if (!open) return;
+    const key = (event: KeyboardEvent) => { if (event.key === "Escape") setLibraryState({ open: false }); };
+    const outside = (event: PointerEvent) => {
+      const target = event.target;
+      if (!(target instanceof Element) || panelRef.current?.contains(target) || target.closest('[data-posta-insert]')) return;
+      setLibraryState({ open: false });
+    };
+    // Capture phase: the slides stop their own presses from bubbling, and a
+    // click there must close the popover too.
+    document.addEventListener("keydown", key);
+    document.addEventListener("pointerdown", outside, true);
+    return () => { document.removeEventListener("keydown", key); document.removeEventListener("pointerdown", outside, true); };
+  }, [open]);
 
   // Update every reference so a library action never leaves a dangling frame.
   const changeReferences = (assetId: string, replacement: string | null, kind?: MediaKind) => {
@@ -271,6 +289,7 @@ export function MediaLibraryHost() {
   const assets = slideMediaAssets(mediaAssets);
   const deck = readDeck({ [postaTargets.deck]: deckValue }, mediaAssets);
   const close = () => setLibraryState({ open: false });
+  const place = useInsertAnchor(open);
 
   return <>
     <input ref={input} type="file" accept={accept} multiple className={styles.hiddenInput} data-posta-media-input="" aria-label="Upload media"
@@ -281,7 +300,9 @@ export function MediaLibraryHost() {
         replaceId.current = null;
         enqueue(files, null, replacing);
       }} />
-    {open && portalRoot && createPortal(<section role="dialog" aria-label="Uploaded media" aria-modal="false" className={libraryStyles.panel}
+    {open && portalRoot && createPortal(<section role="dialog" aria-label="Uploaded media" aria-modal="false"
+      ref={panelRef} className={`toolcraft-panel-surface ${styles.glassPopover} ${libraryStyles.panel}`} data-posta-media-library=""
+      style={place ? { maxHeight: place.maxHeight, right: place.right, top: place.top } : undefined}
       onKeyDown={(event) => { event.stopPropagation(); if (event.key === "Escape") close(); }}>
       <header className={libraryStyles.header}><strong>Uploaded media</strong><Button size="icon" variant="ghost" aria-label="Close media library" onClick={close}><X /></Button></header>
       <p className={styles.hint}>All media in this deck. Select a file to find its frame.</p>
@@ -323,4 +344,36 @@ export function MediaLibraryHost() {
       <Button variant="outline" onClick={() => chooseMediaFile()}><Upload /> {busy ? "Add more (they upload next)" : "Add media"}</Button>
     </section>, portalRoot)}
   </>;
+}
+
+/**
+ * Where the library popover sits: 24 px left of the Insert section, its top
+ * level with Insert's, like Insert's Shapes, Icons and Brand popovers. Follows
+ * the panel while it scrolls or the window resizes.
+ */
+function useInsertAnchor(open: boolean): { maxHeight: number; right: number; top: number } | null {
+  const [place, setPlace] = useState<{ maxHeight: number; right: number; top: number } | null>(null);
+  useEffect(() => {
+    if (!open) return;
+    const measure = () => {
+      const anchor = document.querySelector('[role="group"][aria-label="Insert"]') ?? document.querySelector("[data-toolcraft-controls-panel-shell]");
+      if (!anchor) return setPlace(null);
+      const box = anchor.getBoundingClientRect();
+      const top = Math.max(16, Math.min(box.top, window.innerHeight - 240));
+      setPlace({ maxHeight: Math.min(480, window.innerHeight - top - 16), right: Math.max(16, Math.min(window.innerWidth - 288, window.innerWidth - box.left + 24)), top });
+    };
+    measure();
+    // Sections above Insert can grow or shrink (an upload, a warning), which
+    // moves Insert without any scroll or resize event.
+    const sizes = new ResizeObserver(measure);
+    for (const section of document.querySelectorAll("[data-toolcraft-controls-panel-shell], [data-toolcraft-controls-panel-shell] section")) sizes.observe(section);
+    window.addEventListener("resize", measure);
+    window.addEventListener("scroll", measure, true);
+    return () => {
+      sizes.disconnect();
+      window.removeEventListener("resize", measure);
+      window.removeEventListener("scroll", measure, true);
+    };
+  }, [open]);
+  return place;
 }

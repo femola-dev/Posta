@@ -9,6 +9,11 @@
   box-shadow: 0 0 0 calc(2px * var(--posta-ui, 1)) color-mix(in oklab, #4c9dff 55%, transparent);
 }
 
+/* Empty slide space under the pointer: a click there selects the whole slide. */
+.root:not([data-slide-selected]):hover:not(:has(.box:hover, [role="menu"]:hover)) {
+  box-shadow: 0 0 0 calc(1.5px * var(--posta-ui, 1)) color-mix(in oklab, #4c9dff 45%, transparent);
+}
+
 .root[data-media-selected] {
   box-shadow: inset 0 0 0 calc(2px * var(--posta-ui, 1)) #4c9dff;
 }

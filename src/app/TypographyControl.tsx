@@ -255,7 +255,10 @@ export function TypographyControl({ dispatch, state }: ToolcraftCustomControlRen
   // the controls show the first and change them all.
   const textIds = selectionRefs(selection).filter((ref) => ref.element === "text").map((ref) => ref.id);
   const boxes = layout.texts.filter((item) => textIds.includes(item.id));
-  const box = boxes[0] ?? null;
+  // With nothing on the slide selected, Selection still shows these controls,
+  // disabled, for a default text box: the section is never empty.
+  const placeholder = selectionRefs(selection).length === 0;
+  const box = boxes[0] ?? (placeholder ? { ...createTextBox(state.canvas.size, 0, defaultTextStyle, ""), id: "posta-placeholder-text" } : null);
 
   // Read the real weights of the selected box's installed family.
   const inspectFamily = box?.fontSource === "installed" && installed.status === "ready" ? box.family : null;
@@ -304,8 +307,8 @@ export function TypographyControl({ dispatch, state }: ToolcraftCustomControlRen
   const faceValue = box.fontFace ?? `${box.fontWeight}-${box.fontStyle}`;
   const missingFont = missingFontReason(box, catalog, installed);
 
-  return (
-    <div className={`${styles.stack} ${styles.formatText}`} data-posta-typography="text">
+  const content = (
+    <div className={`${styles.stack} ${styles.formatText}`} data-posta-typography={placeholder ? "placeholder" : "text"}>
       <span className={styles.subTitle}>{boxes.length > 1 ? `Format text · ${boxes.length} boxes` : "Format text"}</span>
       <FontPicker
         onPick={(choice) => {
@@ -396,6 +399,7 @@ export function TypographyControl({ dispatch, state }: ToolcraftCustomControlRen
       ) : null}
     </div>
   );
+  return placeholder ? <fieldset aria-label="Text formatting (select a text box to use it)" className={styles.placeholderSet} disabled>{content}</fieldset> : content;
 }
 
 function SizeField({ onCommit, value }: Readonly<{ onCommit: (value: number) => void; value: number }>) {

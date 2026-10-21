@@ -78,7 +78,7 @@ test("shift-click selects several elements, and Selection edits them together", 
   await expect(selectedLayers(page)).toHaveCount(2);
   await slideEditor(page, 1).press("Delete");
   await expect(shapes(page)).toHaveCount(0);
-  await expect(selection).toContainText(/Slide \d+ background/);
+  await expect(page.locator("[data-posta-selected-slide]")).toHaveCount(1);
 });
 
 test("a text box and a shape selected together show both text and color controls", async ({ page }) => {

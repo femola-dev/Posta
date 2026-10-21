@@ -66,9 +66,10 @@ test("Selection follows what is selected: one Position & size, one Color, a Dele
   await setGuides(page, false);
   const selection = selectionPanel(page);
   // Nothing selected: the slide's own settings.
-  await expect(selection).toContainText("Slide 1");
-  await expect(selection.getByRole("textbox", { exact: true, name: "Slide 1 background hex" })).toBeVisible();
-  await expect(selection.getByRole("textbox", { exact: true, name: "X" })).toHaveCount(0);
+  await expect(page.locator("[data-posta-selected-slide]")).toHaveCount(1);
+  await expect(selection.getByRole("textbox", { name: /background hex/u })).toHaveCount(0);
+  await expect(page.locator("[data-posta-slides]").getByRole("textbox", { exact: true, name: "Slide 1 background hex" })).toBeVisible();
+  await expect(selection.getByRole("textbox", { exact: true, name: "X" })).toBeDisabled();
 
   // A shape: position and size, color; no text controls.
   await insertVector(page, "Shapes", "Rectangle");
@@ -85,7 +86,7 @@ test("Selection follows what is selected: one Position & size, one Color, a Dele
   await page.locator("[data-posta-slide='1'] [data-posta-vector]").first().click();
   await page.keyboard.press("Delete");
   await expect(page.locator("[data-posta-slide='1'] [data-posta-editor] [aria-label='Resize element']")).toHaveCount(0);
-  await expect(selection).toContainText(/Slide \d+ background/);
+  await expect(page.locator("[data-posta-selected-slide]")).toHaveCount(1);
 
   // A logo: Insert > Brand uploads it, a click adds it to the slide; W keeps
   // its proportions; tint can be removed.

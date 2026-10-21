@@ -37,7 +37,19 @@ export function ColorControl({ dispatch, state }: ToolcraftCustomControlRenderer
   const tint = tints.find((value) => value !== undefined);
   const firstText = texts[0];
   const selectedColor = firstText ? (isTextColorRole(firstText.color) ? brand.colors[firstText.color] : firstText.color) : vectors[0]?.color ?? tint;
-  if (!slide || (texts.length === 0 && vectors.length === 0 && frames.length === 0 && logos.length === 0 && !backgroundMedia)) return null;
+  if (!slide) return null;
+  // Nothing on the slide selected: the color row, disabled, so Selection is never empty.
+  if (refs.length === 0 && !backgroundMedia) {
+    return <fieldset aria-label="Color (select something on the slide to use it)" className={`${styles.placeholderSet} ${styles.colorBlock}`} data-posta-color="placeholder" disabled>
+      <div className={styles.colorRow}>
+        <div className={styles.grow}><ColorOpacity hex="#FFFFFF" name="Color Picker" onValueChange={() => undefined} opacity={100} /></div>
+        <span className={styles.eyedropperTrack}>
+          <button aria-label="Pick a color from the screen" className={styles.eyedropper} type="button"><PanelAssetIcon size={16} src={eyedropperIcon} /></button>
+        </span>
+      </div>
+    </fieldset>;
+  }
+  if (texts.length === 0 && vectors.length === 0 && frames.length === 0 && logos.length === 0 && !backgroundMedia) return null;
 
   // Only media and logos selected: their color is a tint.
   const isTint = texts.length === 0 && vectors.length === 0;

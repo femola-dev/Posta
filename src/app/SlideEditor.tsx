@@ -276,8 +276,10 @@ export const SlideEditor = memo(function SlideEditor(props: SlideEditorProps) {
     if (!menuOpen) return;
     const close = () => setMenu(null);
     const key = (event: KeyboardEvent) => { if (event.key === "Escape") close(); };
-    window.addEventListener("keydown", key); window.addEventListener("blur", close); window.addEventListener("pointerdown", close);
-    return () => { window.removeEventListener("keydown", key); window.removeEventListener("blur", close); window.removeEventListener("pointerdown", close); };
+    // Capture phase, so a press on a slide (which stops its own bubbling) closes it too.
+    const outside = (event: PointerEvent) => { if (!(event.target instanceof Element && event.target.closest('[role="menu"]'))) close(); };
+    window.addEventListener("keydown", key); window.addEventListener("blur", close); window.addEventListener("pointerdown", outside, true);
+    return () => { window.removeEventListener("keydown", key); window.removeEventListener("blur", close); window.removeEventListener("pointerdown", outside, true); };
   }, [menuOpen]);
   const order = orderedElements(layout);
   const layerStyle = (box: MediaFrame, ref: ElementRef) => ({ ...boxStyle(box, frame), zIndex: order.findIndex(item => sameRef(item, ref)) + 1 });
@@ -574,12 +576,17 @@ export const SlideEditor = memo(function SlideEditor(props: SlideEditorProps) {
       startDrag(event, { base: refs, kind: "marquee", origin: toSlide(event) });
       return;
     }
-    if (!props.hasMedia) {
-      // A plain click makes this the working slide; Shift/Cmd-click adds it
-      // to the whole-slide selection (like its label). Dragging draws a
-      // selection box.
-      if (event.shiftKey || event.metaKey || event.ctrlKey) props.onSelectSlide(true);
-      else select({ element: "slide", slideId });
+    // Legacy media can be letterboxed: empty space beside it still belongs to the slide.
+    const point = toSlide(event);
+    const media = props.getMediaSize();
+    const mediaX = media ? (frame.width - media.width) / 2 * (1 + layout.media.x) : 0;
+    const mediaY = media ? (frame.height - media.height) / 2 * (1 + layout.media.y) : 0;
+    const touchesMedia = props.hasMedia && media && point.x >= mediaX && point.x <= mediaX + media.width && point.y >= mediaY && point.y <= mediaY + media.height;
+    if (!touchesMedia) {
+      // A click anywhere empty selects the whole slide, like its label;
+      // Shift/Cmd-click adds it to the slides already selected. Dragging
+      // draws a selection box.
+      props.onSelectSlide(event.shiftKey || event.metaKey || event.ctrlKey);
       startDrag(event, { base: [], kind: "marquee", origin: toSlide(event) });
       return;
     }

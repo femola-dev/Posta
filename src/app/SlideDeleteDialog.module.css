@@ -1,0 +1,43 @@
+/* The "Delete slide?" dialog, centered over a dimmed editor. */
+.backdrop {
+  align-items: center;
+  background: rgb(0 0 0 / 0.45);
+  display: flex;
+  inset: 0;
+  justify-content: center;
+  padding: 16px;
+  position: fixed;
+  z-index: 60;
+}
+
+.dialog {
+  border-radius: 12px;
+  box-shadow: 0 16px 48px rgb(0 0 0 / 0.4);
+  color: var(--foreground);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-width: 340px;
+  padding: 16px;
+  width: 100%;
+}
+
+.title {
+  font-size: 14px;
+  font-weight: 600;
+  margin: 0;
+}
+
+.text {
+  color: var(--muted-foreground);
+  font-size: 12px;
+  line-height: 18px;
+  margin: 0;
+}
+
+.actions {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+  margin-top: 8px;
+}

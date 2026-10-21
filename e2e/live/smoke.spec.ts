@@ -49,7 +49,7 @@ test("the live site serves the latest Posta and every export works", async ({ pa
   const mp4 = await downloadVideo(page);
   expect(readFileSync((await mp4.path())!).subarray(4, 8).toString("latin1")).toBe("ftyp");
   const gifDownload = page.waitForEvent("download");
-  await exportFromFooter(page, "Export GIF");
+  await exportFromFooter(page, "GIF");
   const gif = await gifDownload;
   expect(readFileSync((await gif.path())!).subarray(0, 6).toString("latin1")).toBe("GIF89a");
 

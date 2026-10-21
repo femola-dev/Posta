@@ -15,7 +15,6 @@ import {
 import { cn } from "../../lib/utils";
 import { PanelAssetIcon, panelIcons } from "../../icons";
 import {
-  ControlSectionHelp,
   ControlSectionTitle,
 } from "./control-section-title";
 
@@ -125,7 +124,6 @@ export function ControlSectionHeader({
   collapsed = false,
   collapsible = false,
   children,
-  description,
   onCollapsedChange,
 }: {
   action?: React.ReactNode;
@@ -173,7 +171,7 @@ export function ControlSectionHeader({
             {children}
           </ControlSectionTitle>
         )}
-        <span onClick={(event) => event.stopPropagation()}><ControlSectionHelp description={description} titleText={titleText} /></span>
+        {/* Posta: section titles carry no help icon; controls keep theirs. */}
       </div>
       {action ? (
         <div className="inline-flex shrink-0 items-center gap-1" onClick={(event) => event.stopPropagation()} onKeyDown={(event) => event.stopPropagation()}>

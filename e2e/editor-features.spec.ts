@@ -18,7 +18,7 @@ test("custom format and whole-slide selection/deletion", async ({ page }) => {
   await page.getByRole('button', {name:'Select slide 2', exact:true}).click({modifiers:['Shift']});
   await expect(page.locator('[data-slide-selected]')).toHaveCount(2);
   const download = page.waitForEvent('download');
-  await exportFromFooter(page, 'Export GIF');
+  await exportFromFooter(page, 'GIF');
   const gif = await download;
   expect(gif.suggestedFilename()).toBe('posta-carousel.gif');
   expect(gifFrameCount(readFileSync((await gif.path())!))).toBe(2);
@@ -80,16 +80,16 @@ test("icon families browse and preview real SVG data", async ({page}) => {
   await expect(page.locator('[data-posta-vector]')).toHaveCount(1);
 });
 
-test("clicking empty slide space only picks the working slide: GIF exports every slide and Delete keeps it", async ({ page }) => {
+test("clicking empty slide space selects that slide for GIF export and deletion", async ({ page }) => {
   await openPosta(page);
   await setGuides(page, false);
   await setSlideCount(page, 3);
   await selectSlide(page, 2);
-  await expect(page.locator('[data-slide-selected]')).toHaveCount(0);
-  await page.keyboard.press('Delete');
-  await page.keyboard.press('Backspace');
-  await expect(page.locator('[data-posta-slide]')).toHaveCount(3);
+  await expect(page.locator('[data-slide-selected]')).toHaveCount(1);
   const download = page.waitForEvent('download');
-  await exportFromFooter(page, 'Export GIF');
-  expect(gifFrameCount(readFileSync((await (await download).path())!))).toBe(3);
+  await exportFromFooter(page, 'GIF');
+  expect(gifFrameCount(readFileSync((await (await download).path())!))).toBe(1);
+  await selectSlide(page, 2);
+  await page.keyboard.press('Delete');
+  await expect(page.locator('[data-posta-slide]')).toHaveCount(2);
 });

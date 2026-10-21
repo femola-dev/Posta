@@ -1,4 +1,4 @@
-// Golden fixtures: workspaces saved by the frozen 1.1.0.0, 1.2.0.0 and 1.3.0.0 builds (each
+// Golden fixtures: workspaces saved by the frozen 0.1.0.0, 0.2.0.0 and 0.3.0.0 builds (each
 // with a photo, a logo file, an uploaded font and a typed text box), loaded
 // the way the app loads them and upgraded to the current format.
 
@@ -7,9 +7,9 @@ import { describe, expect, it } from "vitest";
 import { parseToolcraftPersistenceSnapshotResult } from "@/toolcraft/runtime/composition/public-persistence";
 
 import { appSchema } from "../app/app-schema";
-import workspaceV2 from "./__fixtures__/workspace-v1.1.0.0.json";
-import workspaceV3 from "./__fixtures__/workspace-v1.2.0.0.json";
-import workspaceV4 from "./__fixtures__/workspace-v1.3.0.0.json";
+import workspaceV2 from "./__fixtures__/workspace-v0.1.0.0.json";
+import workspaceV3 from "./__fixtures__/workspace-v0.2.0.0.json";
+import workspaceV4 from "./__fixtures__/workspace-v0.3.0.0.json";
 import { postaDataVersion, readPostaDataVersion, upgradeSlideLogos, upgradeWorkspace } from "./deck-migrations";
 import { readSlideLayout } from "./layout";
 import { postaTargets, readDeck, type MediaAsset } from "./slide-model";
@@ -50,7 +50,7 @@ const texts = (values: Record<string, unknown>, slideId: string) =>
   readSlideLayout(values[postaTargets.layout], slideId).texts.map((box) => box.text);
 
 describe("saved work from older versions", () => {
-  it("1.1.0.0: uploaded slides become a Carousel deck with the same ids, text and a placed logo", () => {
+  it("0.1.0.0: uploaded slides become a Carousel deck with the same ids, text and a placed logo", () => {
     const workspace = load(workspaceV2);
     expect(readPostaDataVersion(workspace.values)).toBe(0);
     const values = upgrade(workspace);
@@ -58,14 +58,14 @@ describe("saved work from older versions", () => {
     expect(deck).toMatchObject({ format: "carousel", postaDataVersion });
     expect(deck.slides.map((slide) => [slide.id, slide.media?.assetId, slide.logo])).toEqual([["media-1", "media-1", false]]);
     expect(texts(values, "media-1")).toContain("Hello v2");
-    // 1.1.0.0 showed the logo file on every slide; now it is a placed logo.
+    // 0.1.0.0 showed the logo file on every slide; now it is a placed logo.
     expect(readSlideLayout(values[postaTargets.layout], "media-1").logos).toEqual([
       expect.objectContaining({ assetId: "media-2", ...logoFrame }),
     ]);
     expect(workspace.mediaAssets.map((asset) => asset.sourceTarget)).toContain(postaTargets.fonts);
   });
 
-  it("1.2.0.0: the slide's logo frame becomes a placed logo; frames, text and the Carousel stay", () => {
+  it("0.2.0.0: the slide's logo frame becomes a placed logo; frames, text and the Carousel stay", () => {
     const workspace = load(workspaceV3);
     const before = readSlideLayout(workspace.values[postaTargets.layout], "slide-1");
     expect(before.logoFrame).toBeDefined();
@@ -80,7 +80,7 @@ describe("saved work from older versions", () => {
     expect(texts(values, "slide-1")).toContain("Hello v3");
   });
 
-  it("1.3.0.0: a chosen Carousel is kept; only the version is recorded", () => {
+  it("0.3.0.0: a chosen Carousel is kept; only the version is recorded", () => {
     const workspace = load(workspaceV4);
     const values = upgrade(workspace);
     const deck = readDeck(values, workspace.mediaAssets);

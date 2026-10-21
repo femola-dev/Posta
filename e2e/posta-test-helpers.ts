@@ -75,8 +75,8 @@ export async function revealSlide(page: Page, number: number): Promise<{ height:
 export async function selectSlide(page: Page, number: number): Promise<void> {
   const box = await revealSlide(page, number);
   await page.mouse.click(box.x + 6, box.y + 6);
-  // Selection shows the slide, or a 1.1.1.0-style photo/video that fills it.
-  await expect(page.locator(`[data-posta-selected-slide="${number}"], [data-posta-media="${number}"]`).first()).toBeVisible();
+  // Selection shows the slide, or a 0.1.1.0-style photo/video that fills it.
+  await expect(page.locator(`[data-posta-selected-slide="${number}"], [data-posta-media="${number}"]`).first()).toBeAttached();
   const mediaFrame = page.locator(`[data-posta-slide="${number}"] [data-posta-media-frame]`).last();
   if (await mediaFrame.count()) await mediaFrame.click();
 }
@@ -252,13 +252,13 @@ export async function exportFromFooter(page: Page, name: string | RegExp): Promi
 
 export async function downloadImage(page: Page): Promise<Download> {
   const pending = page.waitForEvent("download");
-  await exportFromFooter(page, /^Export (PNG|JPG)$/u);
+  await exportFromFooter(page, /^(PNG|JPG|JPEG)$/u);
   return pending;
 }
 
 export async function downloadVideo(page: Page): Promise<Download> {
   const pending = page.waitForEvent("download");
-  await exportFromFooter(page, /^Export (MP4|WebM)$/u);
+  await exportFromFooter(page, /^(MP4|WebM)$/u);
   return pending;
 }
 

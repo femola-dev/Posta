@@ -32,7 +32,7 @@ export type MediaItem = MediaFrame & Readonly<{
 
 /**
  * Seconds into a clip at timeline time `seconds`: from clipStart, looping
- * within clipStart–clipEnd when an end is set (before 1.3.9.0 no clip had one).
+ * within clipStart–clipEnd when an end is set (before 0.3.9.0 no clip had one).
  */
 export function clipTime(clipStart: number, clipEnd: number | undefined, seconds: number): number {
   if (clipEnd === undefined || clipEnd <= clipStart) return clipStart + seconds;

@@ -19,6 +19,7 @@ import { LogoMigrationHost } from "./LogoControl";
 import { MediaLibraryHost } from "./MediaLibrary";
 import { registerWorkspaceStore } from "./project-transfer";
 import { selectionSection } from "./posta-controls";
+import { SlideDeleteDialogHost } from "./slide-delete";
 import { hasRecentSelectionIntent, markSelectionIntent } from "./selection-intent";
 
 function selectionKey(value: unknown): string | null {
@@ -105,8 +106,10 @@ function StorageSafetyHost() {
 }
 
 export function EditorHosts() {
+  const store = useToolcraftStore();
   return (
     <>
+      <SlideDeleteDialogHost getState={store.getState} />
       <StorageSafetyHost />
       <MediaLibraryHost />
       <BrandUploadsHost />

@@ -11,12 +11,12 @@ import {
   mediaPanel,
   openPosta,
   selectSlide,
-  selectionPanel,
   setGuides,
   setSlideCount,
   uploadSlide,
   exportFromFooter,
   openExportMenu,
+  slidesPanel,
 } from "./posta-test-helpers";
 
 
@@ -49,16 +49,16 @@ test("Export all slides saves every slide, in order, as posta-01.png, posta-02.p
   await setSlideCount(page, 3);
   // Slides 1 and 2 get their own backgrounds so their order shows in the files.
   await selectSlide(page, 1);
-  await commitField(page, selectionPanel(page), "Slide 1 background hex", "#0000FF");
+  await commitField(page, slidesPanel(page), "Slide 1 background hex", "#0000FF");
   await selectSlide(page, 2);
-  await commitField(page, selectionPanel(page), "Slide 2 background hex", "#FF0000");
+  await commitField(page, slidesPanel(page), "Slide 2 background hex", "#FF0000");
   // Slide 3 plays a clip, so it exports as video.
   await uploadSlide(page, 3, fixtures.clip);
   await timelineToClip(page);
 
   // The footer's Export as menu lists every export.
   await selectSlide(page, 2);
-  await expect(await openExportMenu(page)).toHaveText(["Export PNG", "Export MP4", "Export GIF", "Export all slides"]);
+  await expect(await openExportMenu(page)).toHaveText(["PNG", "MP4", "GIF", "All slides"]);
   await page.keyboard.press("Escape");
 
   // A single-slide export is named after its slide.
@@ -66,7 +66,7 @@ test("Export all slides saves every slide, in order, as posta-01.png, posta-02.p
   expect(single.suggestedFilename()).toBe("posta-02.png");
 
   const downloading = page.waitForEvent("download", { timeout: 60_000 });
-  await exportFromFooter(page, "Export all slides");
+  await exportFromFooter(page, "All slides");
   // Progress names the slide being exported.
   await expect(page.locator("[data-slot=panel-export-status]")).toContainText(/Slide \d of 3/u);
   const download = await downloading;
@@ -96,7 +96,7 @@ test("Export all slides can be cancelled; nothing is saved", async ({ page }) =>
   await setSlideCount(page, 2);
   let downloads = 0;
   page.on("download", () => { downloads += 1; });
-  await exportFromFooter(page, "Export all slides");
+  await exportFromFooter(page, "All slides");
   const status = page.locator("[data-slot=panel-export-status]");
   await expect(status).toContainText("Slide 1 of 2");
   await status.getByRole("button", { exact: true, name: "Cancel export" }).click();

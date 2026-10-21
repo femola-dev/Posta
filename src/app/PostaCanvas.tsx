@@ -29,7 +29,6 @@ import {
 import { getMediaPlacement, renderSlide, type DrawableSource } from "../posta/render-slide";
 import { vectorImageUrl } from "../posta/vector-image";
 import {
-  createDeckSlide,
   findUploadedAsset,
   postaTargets,
   readBrand,
@@ -43,10 +42,11 @@ import {
   type SlideFormat,
 } from "../posta/slide-model";
 import { clipTime, type MediaItem } from "../posta/media-frame";
+import { requestSlideDelete } from "./slide-delete";
 import styles from "./PostaCanvas.module.css";
 import { postaPipeline } from "./posta-pipeline";
 import { placeLogo } from "./logo-placement";
-import { writeDeck, writeSelection } from "./layout-commands";
+import { writeSelection } from "./layout-commands";
 import { SlideEditor } from "./SlideEditor";
 import { SlideLabel } from "./SlideLabel";
 import { missingFamilies } from "./missing-fonts";
@@ -343,10 +343,8 @@ export function PostaCanvas() {
       }
       if (selectedIds.length && (event.key === "Delete" || event.key === "Backspace")) {
         event.preventDefault(); event.stopPropagation();
-        const remaining = deck.slides.filter(item => !selectedIds.includes(item.id));
-        const next = remaining.length ? remaining : [createDeckSlide()];
-        writeDeck(dispatch, { ...deck, slides: next }, { label: "Delete slides" });
-        writeSelection(dispatch, null);
+        // Asks first when any of them has content (slide-delete.tsx).
+        requestSlideDelete(dispatch, store.getState(), selectedIds);
       }
     }}>
       {slides.map((slide) => (

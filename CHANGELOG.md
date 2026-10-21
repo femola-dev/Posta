@@ -38,6 +38,15 @@ Every release was moved under version 1: the old whole number became the second 
 4. Run `npm run version:archive` to freeze the build.
 5. Commit and push to `main`. GitHub keeps every frozen copy; Cloudflare deploys only the latest app (`npm run build:deploy` + `npx wrangler deploy`, see "Deploying" in `AGENTS.md`).
 
+## v1.4.1.0 — 2026-10-21
+
+- **Sharper MP4s on Instagram.** Instagram re-encodes every video, so Posta now hands it a clean one: about 15 Mbps for a 1080 × 1920 Reel (it was about 3 Mbps) and up to 60 Mbps at 4K. **4K** now turns with the slide, so a Reel exports at 2160 × 3840 instead of 1216 × 2160. The first video size is now called **Slide size (Instagram)**: Reels and Stories are shown at 1080 × 1920, so this size isn't rescaled on upload. Also turn on Instagram's own Settings › Media quality › Upload at highest quality.
+- **Standard everywhere.** The whole app now uses the Standard typeface, not just the panel, and Standard (Book and Bold, with italics) is a built-in font for slides in every browser.
+- **Click outside to deselect.** A click on empty workspace outside the slides deselects what's selected on them; a drag or pan there doesn't.
+- **Drag layers.** In Layers, drag a row up to bring that element forward or down to send it back (Alt+↑ / Alt+↓ from the keyboard). Each move is one undo step.
+- **Proportional resizing.** Hold Shift while dragging a corner of a shape, icon or media frame to keep its proportions.
+- **Triangle icon.** The triangle in Insert > Shapes is an outline, like the rectangle and ellipse.
+
 ## v1.4.0.0 — 2026-10-20
 
 A major release: the controls panel is rebuilt from the Figma panel design, so the way you work in it changes. Saved work opens as before.

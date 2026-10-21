@@ -119,9 +119,14 @@ export function getToolcraftVideoExportSize(
     };
   }
 
+  // Posta: the 4K box turns with the frame, so a 1080 × 1920 Reel becomes
+  // 2160 × 3840 (it was fitted into 3840 × 2160: 1216 × 2160).
+  const box = cssHeight > cssWidth
+    ? { height: targetMaxSize.width, width: targetMaxSize.height }
+    : targetMaxSize;
   const pixelRatio = Math.min(
-    targetMaxSize.width / cssWidth,
-    targetMaxSize.height / cssHeight,
+    box.width / cssWidth,
+    box.height / cssHeight,
   );
   const width = roundVideoDimension(cssWidth * pixelRatio);
   const height = roundVideoDimension(cssHeight * pixelRatio);

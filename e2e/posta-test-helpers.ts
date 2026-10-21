@@ -313,9 +313,10 @@ export async function waitForSelectionReveal(page: Page): Promise<void> {
   await settled(async () => (await selectionPanel(page).boundingBox())?.y ?? null, { samples: 3 });
 }
 
-// Hashes the slide's exact pixels. A 1:1 copy, not a scaled-down one: Safari
-// can scale the same pixels to slightly different results from one call to
-// the next, so a downscaled hash changed with nothing redrawn.
+// Hashes the slide's pixels without scaling them (Safari can scale the same
+// pixels to slightly different results from one call to the next), sampled
+// on a fixed grid so a zoom that changes the preview's resolution doesn't
+// change the hash of an unchanged slide.
 export async function readSlideHash(page: Page, number: number): Promise<string> {
   return page.evaluate((n) => {
     const canvas = document.querySelector<HTMLCanvasElement>(`[data-posta-slide="${n}"] canvas`);
@@ -324,8 +325,18 @@ export async function readSlideHash(page: Page, number: number): Promise<string>
     const ctx = probe.getContext("2d", { willReadFrequently: true })!;
     ctx.drawImage(canvas, 0, 0);
     const pixels = new Uint32Array(ctx.getImageData(0, 0, canvas.width, canvas.height).data.buffer);
+    // A 270 × 480 grid of points, each read as is (no scaling), so the same
+    // picture hashes the same at any preview resolution.
+    const columns = 270;
+    const rows = 480;
     let hash = 2166136261;
-    for (const value of pixels) hash = Math.imul(hash ^ value, 16777619);
+    for (let row = 0; row < rows; row += 1) {
+      const y = Math.floor(((row + 0.5) * canvas.height) / rows);
+      for (let column = 0; column < columns; column += 1) {
+        const x = Math.floor(((column + 0.5) * canvas.width) / columns);
+        hash = Math.imul(hash ^ pixels[y * canvas.width + x]!, 16777619);
+      }
+    }
     return (hash >>> 0).toString(16);
   }, number);
 }

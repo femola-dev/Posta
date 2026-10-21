@@ -173,6 +173,19 @@ function boxStyle(box: MediaFrame, frame: Frame): CSSProperties {
 // like Figma.
 const textEdges: readonly FrameEdge[] = ["n", "s", "e", "w", "ne", "nw", "se", "sw"];
 
+/** A corner drag with Shift: the larger change wins and the other side follows, anchored at the opposite corner. */
+function keepAspect(start: Rect, free: Rect, edge: FrameEdge): Rect {
+  const scale = Math.max(free.width / start.width, free.height / start.height);
+  const width = Math.max(16, start.width * scale);
+  const height = Math.max(16, start.height * scale);
+  return {
+    height,
+    width,
+    x: edge.includes("w") ? start.x + start.width - width : start.x,
+    y: edge.includes("n") ? start.y + start.height - height : start.y,
+  };
+}
+
 /**
  * A logo resized from an edge keeps its proportions: a top or bottom edge
  * drives the width, every other edge the height, and the side opposite the
@@ -444,8 +457,10 @@ export const SlideEditor = memo(function SlideEditor(props: SlideEditorProps) {
       return;
     }
     if (drag.kind === "element-edge") {
-      const raw = sized(resizeFromEdge(drag.start, drag.edge, dx, dy), drag.edge);
       const ref = drag.ref;
+      // Shift on a corner keeps a shape's or frame's proportions too.
+      const free = resizeFromEdge(drag.start, drag.edge, dx, dy);
+      const raw = pointer.shiftKey && drag.edge.length === 2 && ref.element !== "logo" ? keepAspect(drag.start, free, drag.edge) : sized(free, drag.edge);
       const next = ref.element === "logo" ? keepProportions(drag.start, raw, drag.edge) : raw;
       const replace = <T extends { id: string }>(items: readonly T[] | undefined) => items?.map((item) => item.id === ref.id ? { ...item, ...next } : item);
       const label = ref.element === "logo" ? "Resize logo" : ref.element === "media" ? "Resize media frame" : "Resize element";

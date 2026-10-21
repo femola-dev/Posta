@@ -125,6 +125,11 @@ export const postaVersions: readonly PostaVersion[] = [
     summary: "A redesigned controls panel in the Standard typeface: a new Selection section, a color picker beside the panel, one Export as menu, Clip slides, and every element resizes from any side.",
     version: "1.4.0.0",
   },
+  {
+    date: "2026-10-21",
+    summary: "Sharper MP4s for Instagram (true 4K for Reels, higher bitrate), Standard everywhere, a click outside a slide deselects, drag layers to reorder, Shift keeps a shape's proportions.",
+    version: "1.4.1.0",
+  },
 ];
 
 export const latestPostaVersion = postaVersions[postaVersions.length - 1]!.version;

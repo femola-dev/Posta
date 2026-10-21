@@ -38,7 +38,9 @@ const videoExportModuleDefinition =
               defaultValue: "current",
               label: "Resolution",
               options: [
-                { label: "Current", value: "current" },
+                // Posta: the slide's own size is what Instagram shows, so
+                // nothing gets rescaled on upload.
+                { label: "Slide size (Instagram)", value: "current" },
                 { label: "4K", value: "4k" },
               ],
               performanceRole:

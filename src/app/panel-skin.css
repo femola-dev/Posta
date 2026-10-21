@@ -6,30 +6,7 @@
    Scoped to the controls panel, so popovers and the rest of the app keep the
    UI kit's look. Unlayered, so it wins over the kit's Tailwind utilities. */
 
-/* The panel's typeface, as the Figma design sets it: Standard by Bryce
-   Wilner (SIL Open Font License, fonts/standard/FONTLOG.txt), Book and Bold.
-   Inter stands in for any glyph it lacks. */
-@font-face {
-  font-display: swap;
-  font-family: "Standard";
-  font-style: normal;
-  font-weight: 400;
-  src: url("./fonts/standard/standard-book-webfont.woff2") format("woff2");
-}
-
-@font-face {
-  font-display: swap;
-  font-family: "Standard";
-  font-style: normal;
-  font-weight: 700;
-  src: url("./fonts/standard/standard-bold-webfont.woff2") format("woff2");
-}
-
-[data-panel-id="properties"],
-.posta-color-popup {
-  --font-sans: "Standard", "Inter Variable", sans-serif;
-  font-family: var(--font-sans);
-}
+/* The panel's typeface, Standard, is the whole app's (styles.css). */
 
 [data-toolcraft-theme] {
   --posta-panel-bg: #0a0a0e;

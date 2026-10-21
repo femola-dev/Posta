@@ -130,6 +130,11 @@ export const postaVersions: readonly PostaVersion[] = [
     summary: "Sharper MP4s for Instagram (true 4K for Reels, higher bitrate), Standard everywhere, a click outside a slide deselects, drag layers to reorder, Shift keeps a shape's proportions.",
     version: "1.4.1.0",
   },
+  {
+    date: "2026-10-21",
+    summary: "The view stays put when slides are added or deleted, Insert is always open, the color row from the Figma design with the eyedropper back, Layers only for a selected slide, and panel text no longer highlights.",
+    version: "1.4.2.0",
+  },
 ];
 
 export const latestPostaVersion = postaVersions[postaVersions.length - 1]!.version;

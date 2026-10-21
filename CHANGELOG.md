@@ -38,6 +38,15 @@ Every release was moved under version 1: the old whole number became the second 
 4. Run `npm run version:archive` to freeze the build.
 5. Commit and push to `main`. GitHub keeps every frozen copy; Cloudflare deploys only the latest app (`npm run build:deploy` + `npx wrangler deploy`, see "Deploying" in `AGENTS.md`).
 
+## v1.4.2.0 — 2026-10-21
+
+- **The view stays put.** Adding, duplicating, inserting or deleting slides (and changing the slide count) no longer re-zooms or re-centers the canvas. Changing the format or the slide size still fits every slide on screen, which had stopped working: it framed only slide 1.
+- **Insert is always open.** The Insert section can't be collapsed. The "This slide is empty" card on a new slide is gone.
+- **Color row from the Figma design.** Swatch, hex and opacity sit in one row with no label, and the eyedropper is back beside it: in Chrome, Brave, Edge, Arc and Dia it picks any color on screen; in Safari and Firefox the next click on a slide picks from it (Escape cancels).
+- **Layers belong to a slide.** Layers shows only while a slide, or something on it, is selected; with nothing selected or several slides selected it hides.
+- **No stray highlighting.** Panel labels, buttons and menus can't be highlighted by a drag or select-all; text fields and text you're typing on a slide still can.
+- **Less helper text.** Selection no longer says "Click something on the slide to edit it…".
+
 ## v1.4.1.0 — 2026-10-21
 
 - **Sharper MP4s on Instagram.** Instagram re-encodes every video, so Posta now hands it a clean one: about 15 Mbps for a 1080 × 1920 Reel (it was about 3 Mbps) and up to 60 Mbps at 4K. **4K** now turns with the slide, so a Reel exports at 2160 × 3840 instead of 1216 × 2160. The first video size is now called **Slide size (Instagram)**: Reels and Stories are shown at 1080 × 1920, so this size isn't rescaled on upload. Also turn on Instagram's own Settings › Media quality › Upload at highest quality.

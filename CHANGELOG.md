@@ -1,6 +1,6 @@
 # Posta changelog
 
-Each version is listed in `src/posta/versions.ts` and frozen under `public/builds/v<N>/`. Open any of them from the version menu in the top-left corner of the app.
+Each version is listed in `src/posta/versions.ts` and frozen under `public/builds/v<N>/`. The top-left pill shows the running version; frozen builds remain in the repository.
 
 ## Versioning
 
@@ -41,6 +41,14 @@ Every release was moved under one first number: the old whole number became the 
 3. Add an entry below, newest first.
 4. Run `npm run version:archive` to freeze the build.
 5. Commit and push to `main`. GitHub keeps every frozen copy; Cloudflare deploys only the latest app (`npm run build:deploy` + `npx wrangler deploy`, see "Deploying" in `AGENTS.md`).
+
+## v0.4.4.0 — 2026-10-22
+
+- **Playback waits for Play.** New and restored workspaces start paused, including older projects that saved a playing timeline. Importing media does not start playback.
+- **A steady canvas view.** New workspaces and zoom reset use 25%. Changing slide format or custom dimensions preserves the zoom and pan, and saved zoom levels still restore. Center canvas remains an explicit fit action.
+- **A simple version pill.** The top-left corner shows only Posta and the running version. The version dropdown is gone.
+- **Project files and backups are gone for now.** Download project, Open project and the backup buttons on the crash screen and the "can't save" notice are removed, to come back redesigned in a later major release (`docs/project-backup-log.md` records how they worked). Work still saves automatically in the browser; the crash screen keeps Reload and Reset workspace.
+- **Brand is for logos and fonts.** Removed its Light, Dark and Accent color settings. The existing color picker handles edits; saved brand colors still render as before.
 
 ## v0.4.3.0 — 2026-10-21
 

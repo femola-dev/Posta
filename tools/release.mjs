@@ -42,7 +42,7 @@ if (archive.status !== 0) fail("npm run version:archive failed.");
 console.log(`
 Next steps for v${version}:
   1. npm run lint && npm run typecheck && npm test && npm run test:e2e && npm run test:e2e:safari
-  2. Look at the frozen copy: npm run dev, then the Posta menu > v${version}.
+  2. Look at the frozen copy: npm run dev, then http://v${version.replaceAll(".", "-")}.localhost:3002/builds/v${version}/index.html
   3. Commit (versions.ts, CHANGELOG.md, public/builds/v${version}/) and push to main; Cloudflare deploys it.
   4. Optionally tag it:
        git tag -a v${version} -m "Posta v${version}" && git push origin v${version}

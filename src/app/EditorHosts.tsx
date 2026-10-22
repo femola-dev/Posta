@@ -1,9 +1,8 @@
 // Editor behavior that must not depend on a panel section being expanded
 // (collapsed sections unmount): the media file input and library popup, the
 // logo and font file inputs, upgrading work saved by older versions, opening
-// Selection for whatever was just added or picked, asking the browser to keep
-// storage once something is uploaded, and handing the store to Download
-// project. Mounted in the top-left chrome slot.
+// Selection for whatever was just added or picked, and asking the browser to
+// keep storage once something is uploaded. Mounted in the top-left chrome slot.
 
 import { useEffect } from "react";
 
@@ -17,7 +16,6 @@ import { requestPersistentStorage } from "../posta/storage-persistence";
 import { BrandUploadsHost } from "./BrandKit";
 import { LogoMigrationHost } from "./LogoControl";
 import { MediaLibraryHost } from "./MediaLibrary";
-import { registerWorkspaceStore } from "./project-transfer";
 import { selectionSection } from "./posta-controls";
 import { SlideDeleteDialogHost } from "./slide-delete";
 import { hasRecentSelectionIntent, markSelectionIntent } from "./selection-intent";
@@ -86,14 +84,13 @@ function DataMigrationHost() {
 }
 
 /**
- * Registers the store for Download project, and the first time media, a logo
- * or a font is uploaded asks the browser to keep Posta's storage
+ * The first time media, a logo or a font is uploaded, asks the browser to keep
+ * Posta's storage
  * (storage-persistence.ts). Files restored with the workspace don't count.
  */
 function StorageSafetyHost() {
   const store = useToolcraftStore();
   useEffect(() => {
-    registerWorkspaceStore(store);
     const restored = new Set(store.getCommittedState().mediaAssets.map((asset) => asset.id));
     const unsubscribe = store.subscribe(() => {
       if (store.getCommittedState().mediaAssets.every((asset) => restored.has(asset.id))) return;

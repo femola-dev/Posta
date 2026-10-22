@@ -46,19 +46,15 @@ test("the panel reads Slides, Insert, Selection, with runtime settings last", as
   expect(box.y + box.height).toBeLessThan(page.viewportSize()!.height / 2);
 });
 
-test("a format change fits every slide on screen, clear of the panel", async ({ page }) => {
+test("format changes preserve the user's canvas zoom", async ({ page }) => {
   await openPosta(page);
   await setSlideCount(page, 3);
-  await chooseFormat(page, "Story");
-  const panel = (await page.locator("[data-toolcraft-controls-panel-shell]").boundingBox())!;
-  const viewport = page.viewportSize()!;
-  for (const n of [1, 2, 3]) {
-    const slide = (await slideEditor(page, n).boundingBox())!;
-    expect(slide.x).toBeGreaterThan(20);
-    expect(slide.y).toBeGreaterThan(20);
-    expect(slide.x + slide.width).toBeLessThan(panel.x);
-    expect(slide.y + slide.height).toBeLessThan(viewport.height);
-  }
+  await page.getByRole('button', { name: 'Zoom in', exact: true }).click();
+  const before = (await slideEditor(page, 1).boundingBox())!;
+  await chooseFormat(page, "Carousel");
+  const after = (await slideEditor(page, 1).boundingBox())!;
+  // Reel and Carousel share their width; keeping it proves zoom was retained.
+  expect(after.width).toBeCloseTo(before.width, 1);
 });
 
 test("Selection follows what is selected: one Position & size, one Color, a Delete button", async ({ page }) => {

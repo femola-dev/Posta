@@ -205,25 +205,6 @@ export function PostaCanvas() {
     return () => clearTimeout(timer);
   }, [zoom, settledZoom]);
 
-  // A fresh workspace opens at 100% zoom, where one slide overflows a laptop
-  // screen. Fit the slides once the panel has laid out; a view the user has
-  // panned or zoomed (saved with the workspace) is left alone.
-  const fitOnOpen = useToolcraftSelector((s) => s.canvas.zoom === 100 && s.canvas.offset.x === 0 && s.canvas.offset.y === 0);
-  const fitOnMount = useRef(fitOnOpen);
-  useEffect(() => {
-    if (!fitOnMount.current) return;
-    let inner = 0;
-    const outer = requestAnimationFrame(() => {
-      inner = requestAnimationFrame(() => {
-        dispatch({ type: "canvas.center", wholeDeck: true });
-      });
-    });
-    return () => {
-      cancelAnimationFrame(outer);
-      cancelAnimationFrame(inner);
-    };
-  }, [dispatch]);
-
   useEffect(() => {
     publishPresentationUrls(urls);
     closeClipsExcept(new Set(urls.values()));

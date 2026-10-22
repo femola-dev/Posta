@@ -53,8 +53,8 @@ returnToArchivedBuild();
 
 // "Center canvas" fits the slide being worked on into the part of the screen
 // the rulers, the floating controls panel and the toolbar leave free, and
-// centers it there. Format and size changes and a fresh workspace fit
-// the whole row of slides the same way (`wholeDeck`). Reads the viewport and panel
+// centers it there. Fitting is an explicit user action; startup, format and
+// size changes preserve the zoom. Reads the viewport and panel
 // size from the DOM; outside a browser it falls back to the old fixed
 // allowance and keeps the zoom.
 const controlsPanelAllowance = 320;
@@ -82,7 +82,7 @@ setToolcraftCanvasCenterResolver((state, request) => {
   const panelLeft = panel && panel.width > 0 && panel.left > viewport.left + viewport.width / 2
     ? panel.left - viewport.left
     : viewport.width - controlsPanelAllowance;
-  // Free area: right of the left ruler, below the top ruler and version menu,
+  // Free area: right of the left ruler, below the top ruler and version pill,
   // left of the panel, above the bottom toolbar.
   const free = { bottom: viewport.height - 64, left: rulerSize, right: panelLeft - 12, top: rulerSize + 40 };
   const freeWidth = Math.max(80, free.right - free.left - 2 * fitPadding);
@@ -131,7 +131,7 @@ export const appComposition = composeToolcraftApp(appSchema, {
       return undefined;
     },
   },
-  // The version menu, plus the always-mounted media library and logo
+  // The version pill, plus the always-mounted media library and logo
   // placement (kept outside the canvas so its pointer handlers never see them).
   chrome: { topLeft: <><VersionMenu /><EditorHosts /></> },
   controls: {

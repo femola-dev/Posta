@@ -7,7 +7,7 @@
 > - **Toolcraft is forked.** `src/toolcraft/` is Posta's own code and may be edited (see `AGENTS.md`). The bans described below (no `mediabunny`, `<video>` or `document.createElement` in product code, no product downloads) and the integrity manifest are gone.
 > - **Video decoding uses Mediabunny** (`src/posta/clip-decoder.ts`) with WebCodecs. The hand-written `src/posta/mp4-demux.ts` mentioned below no longer exists. Clips a browser can't decode are converted once with ffmpeg.wasm (`src/posta/clip-convert.ts`).
 > - **Several slides export at once.** Export GIF saves every selected slide as one GIF; exporting all slides as numbered files is no longer blocked by the framework.
-> - **Saved work** is versioned (`postaDataVersion`, `src/posta/deck-migrations.ts`) and can be moved between browsers with Download project / Open project (`src/posta/project-file.ts`).
+> - **Saved work** is versioned (`postaDataVersion`, `src/posta/deck-migrations.ts`). It stays in the browser: project files (Download / Open project) were removed in 0.4.4.0 to be redesigned (`docs/project-backup-log.md`).
 >
 > For how Posta works today, read `AGENTS.md` and `CHANGELOG.md`.
 

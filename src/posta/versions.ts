@@ -1,9 +1,9 @@
 // Posta's release history. The newest version is last. Each release also
 // archives a frozen copy of the app under public/builds/v<N>/ (see
-// tools/archive-build.mjs), which the top-left version menu can open.
+// tools/archive-build.mjs); the top-left pill shows the running one.
 //
 // Releasing version N: append it here, add a CHANGELOG.md entry, then run
-// `npm run version:archive`. The version menu reads this list directly.
+// `npm run version:archive`.
 
 // Versions are written as strings of four numbers, 0.MAJOR.MINOR.FIX
 // ("0.3.10.0"). Until launch the first number stays 0; launch is 1.0.0.0.
@@ -139,6 +139,11 @@ export const postaVersions: readonly PostaVersion[] = [
     date: "2026-10-21",
     summary: "Select slides from empty space, a compact media popover beside Insert, backgrounds in Slides, cleaner section and export labels, clearer video resolution choices, a confirmation before deleting slides with content, a Selection that's never empty, and every release renumbered under version 0 so launch can be 1.0.0.0.",
     version: "0.4.3.0",
+  },
+  {
+    date: "2026-10-22",
+    summary: "Playback starts paused, canvas zoom defaults to 25% and stays put across format changes, a plain version pill replaces the project and release menu, project files and backups are removed until a redesign, and Brand contains only logos and fonts.",
+    version: "0.4.4.0",
   },
 ];
 

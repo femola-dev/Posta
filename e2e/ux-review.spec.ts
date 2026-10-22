@@ -198,21 +198,13 @@ test("every element resizes from any side: the dragged edge moves, the opposite 
   expect(await value("Y") + await value("Height")).toBe(y + height);
 });
 
-test("brand colors are editable in Insert > Brand, and text in a brand color follows them", async ({ page }) => {
+test("Brand contains logos and fonts without a separate color section", async ({ page }) => {
   await openPosta(page);
-  await setGuides(page, false);
-  await typeText(page, "Brand");
-  await page.keyboard.press("Escape");
-  const before = await readSlideHash(page, 1);
   const brand = await openBrand(page);
-  const colors = brand.locator("[data-posta-brand-colors]");
-  await commitField(page, colors, "Light hex", "#FF0000");
-  await expect.poll(async () => (await saved(page)).values["colors.light"]).toBe("#FF0000");
-  // The text (Light) is redrawn red.
-  await expect.poll(() => readSlideHash(page, 1)).not.toBe(before);
-  await colors.getByRole("button", { name: "Reset" }).click();
-  await expect.poll(async () => (await saved(page)).values["colors.light"]).toBe("#FFFFFF");
-  await expect.poll(() => readSlideHash(page, 1)).toBe(before);
+  await expect(brand.locator('[data-posta-brand-colors]')).toHaveCount(0);
+  await expect(brand.getByText('Colors', { exact: true })).toHaveCount(0);
+  await expect(brand.getByRole('button', { name: 'Upload logos', exact: true })).toBeVisible();
+  await expect(brand.getByText('Fonts', { exact: true })).toBeVisible();
 });
 
 test("dragging snaps to the slide edges with guides, Cmd drags freely, and arrows nudge 1 px or 10 px", async ({ page }) => {

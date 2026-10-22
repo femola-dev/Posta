@@ -24,7 +24,7 @@ Prefer reusing the runtime and UI kit where they fit. When they don't, change th
 - `npm run lint` (ESLint: typescript-eslint and the Rules of Hooks)
 - `npm run version:archive` — freeze the newest version (see `CHANGELOG.md`)
 - `npm run release` — checks the newest version has a `CHANGELOG.md` entry, freezes it and prints the remaining steps
-- `npm run build:deploy` — the build Cloudflare deploys: the latest app only (no `public/builds`), with the version menu as a read-only release history
+- `npm run build:deploy` — the build Cloudflare deploys: the latest app only (no `public/builds`)
 
 ## Deploying
 
@@ -34,7 +34,7 @@ GitHub holds every version: `public/builds/` (the frozen copies) is committed. C
 - Build command `npm run build:deploy`; deploy command `npx wrangler deploy`. Node comes from `.node-version` (22).
 - Every push to `main` deploys the latest version. From this Mac instead: `npm run build:deploy && npx wrangler deploy`.
 
-`build:deploy` runs `npm test` first, so a failing unit test stops the deploy. `VITE_POSTA_DEPLOY=1` (set by `build:deploy`) is the only difference from a local build: frozen copies aren't shipped (public/ isn't copied; only `public/_headers` is), so the version menu doesn't link to them and old `/builds/…` URLs open the current app. Saved work lives in each visitor's browser, so the deployed site starts empty on a new device; Download project / Open project (Posta menu) move it.
+`build:deploy` runs `npm test` first, so a failing unit test stops the deploy. `VITE_POSTA_DEPLOY=1` (set by `build:deploy`) is the only difference from a local build: frozen copies aren't shipped (public/ isn't copied; only `public/_headers` is), so old `/builds/…` URLs open the current app. Saved work lives in each visitor's browser, so the deployed site starts empty on a new device. There is no way to move it yet: project files (Download / Open project and backups) were removed in 0.4.4.0 to be redesigned; `docs/project-backup-log.md` records how they worked.
 
 `public/_headers` sets the deployed site's response headers: a Content-Security-Policy plus `X-Content-Type-Options`, `Referrer-Policy` and `Permissions-Policy`. A new external host (an API, a CDN) must be added to its `connect-src`. `npm run preview` sends the same headers (vite.config.ts), so check a CSP change there; `npm run dev` doesn't.
 

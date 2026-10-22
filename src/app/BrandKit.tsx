@@ -1,6 +1,5 @@
-// The brand kit: the three brand colors, any number of logo files and the
-// brand font files, shared by every slide. Text set to a brand color (Light,
-// Dark, Accent) follows an edit here on every slide. Insert > Brand opens BrandPanel in a popover: drag a logo onto
+// The brand kit holds logo and font files shared by every slide.
+// Insert > Brand opens BrandPanel in a popover: drag a logo onto
 // a slide (or click it to add it to the selected slide). The file inputs and the
 // "use the font once it has loaded" step live in BrandUploadsHost, which is
 // always mounted (EditorHosts.tsx), so an upload still finishes after the
@@ -13,14 +12,12 @@ import { useToolcraftDispatch, useToolcraftMediaPresentationUrls, type Toolcraft
 import { useToolcraftSourceAssetCoordinator } from "@/toolcraft/runtime/react/app-shell/toolcraft-source-asset-context";
 import { useToolcraftStore } from "@/toolcraft/runtime/react/app-shell/toolcraft-store-context";
 import type { ToolcraftControlSchema } from "@/toolcraft/runtime/schema/types";
-import { Button, Color } from "@/toolcraft/ui";
+import { Button } from "@/toolcraft/ui";
 
 import { fontsTarget } from "../posta/font-library";
 import { useFontCatalog } from "./editor-hooks";
 import { readSlideLayout, withSlideLayout } from "../posta/layout";
-import { brandDefaults, postaTargets, readBrand, readDeck, readHexColor, type MediaAsset } from "../posta/slide-model";
-import type { TextColorRole } from "../posta/layout";
-import { gestureGroup } from "./layout-commands";
+import { postaTargets, readDeck, type MediaAsset } from "../posta/slide-model";
 import { readEditorContext } from "./editor-context";
 import { logoDragType, placeLogo } from "./logo-placement";
 import { insertSection } from "./posta-controls";
@@ -122,12 +119,6 @@ export function BrandUploadsHost() {
   );
 }
 
-const brandColorTargets: Readonly<Record<TextColorRole, string>> = {
-  accent: postaTargets.colorAccent,
-  dark: postaTargets.colorDark,
-  light: postaTargets.colorLight,
-};
-
 /** Slide numbers where a placed logo uses this file. */
 function logoUses(state: Pick<ToolcraftCustomControlRendererProps, "state">["state"], assetId: string): number[] {
   return readDeck(state.values, state.mediaAssets as readonly MediaAsset[]).slides.flatMap((item, index) =>
@@ -155,7 +146,6 @@ export function BrandPanel({ dispatch, state }: Pick<ToolcraftCustomControlRende
   const urls = useToolcraftMediaPresentationUrls(state.mediaAssets);
   const { slide } = readEditorContext(state);
 
-  const brand = readBrand(state.values);
   // The logo or font file whose Remove is waiting for a yes.
   const [confirming, setConfirming] = useState<string | null>(null);
 
@@ -178,47 +168,7 @@ export function BrandPanel({ dispatch, state }: Pick<ToolcraftCustomControlRende
 
   return (
     <div className={styles.stack} data-posta-brand="">
-      <div className={styles.stack} data-posta-brand-colors="">
-        <span className={styles.groupTitle}>Colors</span>
-        <div className={styles.brandColors}>
-          {(["light", "dark", "accent"] as const).map((role) => (
-            <Color
-              hex={brand.colors[role]}
-              key={role}
-              name={role === "light" ? "Light" : role === "dark" ? "Dark" : "Accent"}
-              onValueChange={(value, meta) => {
-                const hex = readHexColor(value.hex);
-                if (!hex || hex === brand.colors[role]) return;
-                const historyGroup = gestureGroup(meta, `posta-brand-${role}`);
-                dispatch({
-                  history: historyGroup ? "merge" : "record",
-                  ...(historyGroup ? { historyGroup } : {}),
-                  label: "Change brand color",
-                  target: brandColorTargets[role],
-                  type: "controls.setValue",
-                  value: hex,
-                });
-              }}
-              showLabel
-            />
-          ))}
-        </div>
-        <p className={styles.hint}>
-          Text set to Light, Dark or Accent follows these on every slide.
-          {(["light", "dark", "accent"] as const).some((role) => brand.colors[role] !== brandDefaults.colors[role]) ? (
-            <>
-              {" "}
-              <button className={styles.linkButton} onClick={() => dispatch({
-                label: "Reset brand colors",
-                type: "controls.apply",
-                values: Object.fromEntries((["light", "dark", "accent"] as const).map((role) => [brandColorTargets[role], brandDefaults.colors[role]])),
-              })} type="button">Reset</button>
-            </>
-          ) : null}
-        </p>
-      </div>
-
-      <div className={`${styles.stack} ${styles.group}`}>
+      <div className={styles.stack}>
         <span className={styles.groupTitle}>Logos</span>
         {logos.length > 0 ? (
           <ul aria-label="Brand logos" className={styles.logoGrid}>
@@ -327,7 +277,7 @@ export function BrandPanel({ dispatch, state }: Pick<ToolcraftCustomControlRende
         <Button onClick={chooseFontFiles} type="button" variant="outline">
           <Upload /> Upload font
         </Button>
-        <p className={styles.hint}>TTF, OTF or WOFF. Uploaded fonts are saved in this browser and included in Download project (Posta menu, top left). Fonts installed on this computer are in the font menu, but aren't included.</p>
+        <p className={styles.hint}>TTF, OTF or WOFF. Uploaded fonts are saved in this browser. Fonts installed on this computer are available from the font menu.</p>
       </div>
     </div>
   );

@@ -54,7 +54,6 @@ export function SlidesControl({ dispatch, state }: ToolcraftCustomControlRendere
       dispatch({ label: "Change format", mode: state.canvas.mode, size: { height, unit: "px", width }, type: "canvas.applySettings" });
     }
     if (deck.format !== format) writeDeck(dispatch, { ...deck, format }, { label: "Change format" });
-    dispatch({ type: "canvas.center", wholeDeck: true });
   };
 
   const setCount = (count: number, confirmed = false) => {
@@ -99,7 +98,6 @@ export function SlidesControl({ dispatch, state }: ToolcraftCustomControlRendere
             const next = Math.round(Math.min(8192, Math.max(16, value)));
             if (!Number.isFinite(next)) return;
             dispatch({ type: "canvas.applySettings", label: "Resize slides", mode: "finite", size: { ...size, [axis]: next, unit: "px" } });
-            dispatch({ type: "canvas.center", wholeDeck: true });
           }} />
         </label>)}
       </div> : null}

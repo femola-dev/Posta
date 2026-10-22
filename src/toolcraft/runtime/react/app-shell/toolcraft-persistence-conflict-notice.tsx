@@ -8,26 +8,19 @@ import { useToolcraftPersistenceStatus } from "./use-toolcraft-persistence";
 
 type FailureReason = Extract<ToolcraftPersistenceWriteResult, { status: "failed" }>["reason"];
 
-/**
- * Posta fork: an app-provided way to keep the unsaved work (Posta: Download
- * project), offered when saving fails because storage is full or blocked.
- */
-export type ToolcraftPersistenceBackupAction = Readonly<{ label: string; run: () => void }>;
-export const ToolcraftPersistenceBackupContext = React.createContext<ToolcraftPersistenceBackupAction | null>(null);
-
 const failureCopy: Partial<Record<FailureReason, { description: string; title: string }>> = {
   quota: {
     description:
-      "This browser's storage for this site is full, so your latest changes are only in this tab and are lost if you close it. Download them now, then remove media you no longer use to free space.",
+      "This browser's storage for this site is full, so your latest changes are only in this tab and are lost if you close it. Remove media you no longer use to free space.",
     title: "Can't save: storage is full",
   },
   unavailable: {
     description:
-      "This browser isn't letting the site store anything (a private window, or site data is blocked), so your work is only in this tab and is lost if you close it. Download it to keep it.",
+      "This browser isn't letting the site store anything (a private window, or site data is blocked), so your work is only in this tab and is lost if you close it.",
     title: "Can't save in this browser",
   },
   unknown: {
-    description: "Your latest changes are only in this tab and are lost if you close it. Download them to keep them.",
+    description: "Your latest changes are only in this tab and are lost if you close it.",
     title: "Can't save your changes",
   },
 };
@@ -37,7 +30,6 @@ const failureCopy: Partial<Record<FailureReason, { description: string; title: s
 // first, so a full disk lost work silently.
 export function ToolcraftPersistenceConflictNotice() {
   const status = useToolcraftPersistenceStatus();
-  const backup = React.useContext(ToolcraftPersistenceBackupContext);
   // Every edit retries the save (status "pending"): keep the notice up until
   // a save succeeds instead of flashing it on and off.
   const [failure, setFailure] = React.useState<FailureReason | null>(null);
@@ -70,7 +62,6 @@ export function ToolcraftPersistenceConflictNotice() {
     >
       <AlertTitle>{copy.title}</AlertTitle>
       <AlertDescription>{copy.description}</AlertDescription>
-      {backup ? <Button onClick={backup.run}>{backup.label}</Button> : null}
     </Alert>
   );
 }

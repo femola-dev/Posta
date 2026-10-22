@@ -130,7 +130,7 @@ function ToolcraftAppContent({
       {surfaces.panels.toolbar.enabled ? (
         <ToolbarPanel panelPlacement="floating" />
       ) : null}
-      {/* Posta: leave the 24px top/left rulers clear of the version menu. */}
+      {/* Posta: leave the 24px top/left rulers clear of the version pill. */}
       {chromeTopLeft ? (
         <div className="pointer-events-none absolute top-9 left-9 z-40" data-slot="toolcraft-chrome-top-left">
           <div className="pointer-events-auto">{chromeTopLeft}</div>

@@ -83,9 +83,10 @@ function createDefaultTimelineState({
     durationSeconds: defaultDurationSeconds,
     expanded: false,
     isLooping: true,
-    isPlaying: true,
     selectedKeyframeId: null,
     ...timeline,
+    // Posta: opening or restoring work never starts playback without Play.
+    isPlaying: false,
     keyframeGroups: cloneTimelineKeyframeGroups(timeline?.keyframeGroups ?? [], controls),
   };
 }

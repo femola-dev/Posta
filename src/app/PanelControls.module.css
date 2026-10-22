@@ -518,9 +518,6 @@
 }
 .layerName:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; border-radius: 6px; }
 
-/* Brand colors: Light, Dark and Accent side by side. */
-.brandColors { display: grid; gap: 6px; grid-template-columns: minmax(0, 1fr); }
-.linkButton { background: none; border: 0; color: var(--foreground); cursor: pointer; font: inherit; padding: 0; text-decoration: underline; }
 
 /* Format text: no divider; 36 px below Position (the list adds 14). */
 .formatText { padding-top: 22px; }

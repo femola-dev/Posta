@@ -130,25 +130,17 @@ test("media goes on the selected slide and export saves the selected slide", asy
   await expect.poll(() => slideCenterColor(page, 3)).toEqual([0, 0, 0]);
 });
 
-test("version menu in the top-left corner lists every build and opens frozen ones", async ({ page }) => {
+test("top-left version is a plain pill without project or version menus", async ({ page }) => {
   await openPosta(page);
-  const trigger = page.getByRole("button", { name: "App version" });
-  const box = (await trigger.boundingBox())!;
+  const pill = page.locator('[data-posta-version-pill]');
+  await expect(pill).toHaveText(/^Posta v\d+(\.\d+){3}$/u);
+  const box = (await pill.boundingBox())!;
   expect(box.x).toBeLessThan(40);
   expect(box.y).toBeLessThan(40);
-  await expect(trigger).toContainText(/v\d+(\.\d+)*/u);
-  await expect(page.locator("[data-posta-version-menu]")).toHaveCount(1);
-  await expect(field(page, "version.builds")).toHaveCount(0);
-
-  await trigger.click();
-  // Download / Open project come first, then the versions, newest (running) first.
-  await expect(page.getByRole("menuitem").first()).toContainText("Download project");
-  await expect(page.locator("[data-posta-version]").first()).toBeDisabled();
-  await expect(page.locator('[data-posta-version="0.0.0.0"]')).toBeVisible();
-  await page.locator('[data-posta-version="0.0.0.0"]').click();
-  // Its own origin (storage), separate from the latest build and other copies.
-  await page.waitForURL(/\/\/v0-0-0-0\.localhost:\d+\/builds\/v0\.0\.0\.0\//u);
-  await expect(page.locator("#root > *").first()).toBeAttached();
+  await pill.click();
+  await expect(page.getByRole('menu')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'App version' })).toHaveCount(0);
+  await expect(page.getByRole('menuitem', { name: /Download project|Open project/ })).toHaveCount(0);
 });
 
 test("work saved before versions were recorded opens in its saved format; a never-edited one becomes a Reel", async ({ page }) => {

@@ -29,7 +29,7 @@ export const appSchema = defineToolcraft({
     panels: {
       controls: {
         sections: [slidesSection, insertSection, selectionSection, gifSettingsSection, gifActionSection],
-        // The version shows in the top-left version menu (VersionMenu.tsx).
+        // The version shows in the top-left pill (VersionMenu.tsx).
         title: "Posta",
       },
     },

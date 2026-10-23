@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   createTextBox,
+  defaultTextEffect,
   defaultTextStyle,
   matchMediaAnchor,
   matchTextBoxAnchor,
@@ -9,11 +10,13 @@ import {
   placeTextBox,
   readSelectionOnSlide,
   readSlideLayout,
+  readTextBox,
   removeTextBox,
   resolveLetterSpacing,
   resolveLineHeight,
   updateTextBox,
   withSlideLayout,
+  withTextEffect,
 } from "./layout";
 
 const frame = { height: 1350, width: 1080 };
@@ -96,5 +99,27 @@ describe("movement", () => {
     expect(placeMedia("center")).toEqual({ x: 0, y: 0 });
     expect(matchMediaAnchor(placeMedia("bottom-right"))).toBe("bottom-right");
     expect(matchMediaAnchor({ x: 0.3, y: 0 })).toBeNull();
+  });
+});
+
+describe("text effects", () => {
+  const box = readTextBox({ fontSize: 50, id: "t", text: "Hi" })!;
+
+  it("shadow, outline and highlight can be on together, and each comes off on its own", () => {
+    let next = withTextEffect(box, "shadow", defaultTextEffect("shadow", box.fontSize));
+    next = withTextEffect(next, "outline", { color: "#FF0000", width: 12 });
+    next = withTextEffect(next, "highlight", defaultTextEffect("highlight", box.fontSize));
+    expect(Object.keys(next.effects!)).toEqual(["shadow", "outline", "highlight"]);
+    expect(readTextBox(JSON.parse(JSON.stringify(next)))!.effects).toEqual(next.effects);
+    next = withTextEffect(next, "outline", null);
+    expect(next.effects).toEqual({ highlight: { color: "#FF5A36" }, shadow: { color: "#00000099" } });
+    next = withTextEffect(withTextEffect(next, "shadow", null), "highlight", null);
+    expect(next).not.toHaveProperty("effects");
+  });
+
+  it("a new outline is 8% of the font size; its width stays within 1 to 200 px", () => {
+    expect(defaultTextEffect("outline", 50)).toEqual({ color: "#000000", width: 4 });
+    expect(readTextBox({ effects: { outline: { color: "#000000", width: 999 } }, id: "t" })!.effects?.outline?.width).toBe(200);
+    expect(readTextBox({ effects: { outline: { color: "#000000", width: 0 } }, id: "t" })!.effects?.outline?.width).toBe(1);
   });
 });

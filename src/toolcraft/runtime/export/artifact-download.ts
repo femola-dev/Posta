@@ -9,8 +9,9 @@ export type ToolcraftArtifactFileExtension =
   | ".png"
   | ".svg"
   | ".webm"
-  // Posta: Export all slides saves one zip.
-  | ".zip";
+  // Posta: Export all slides saves one zip; Export GIF a GIF.
+  | ".zip"
+  | ".gif";
 
 type ToolcraftDownloadAnchor = {
   click: () => void;
@@ -31,6 +32,18 @@ export type ToolcraftArtifactDownloadRequest = Readonly<{
 }>;
 
 export type ToolcraftArtifactDownloadResult = Readonly<{ fileName: string }>;
+
+/**
+ * Posta: an export can be written somewhere other than the browser's
+ * downloads (a folder the user picked, src/app/export-folder.ts). The saver
+ * returns true when it takes the file (and falls back to a download itself if
+ * writing fails), false for a normal download.
+ */
+export type ToolcraftArtifactSaver = (blob: Blob, fileName: string) => boolean;
+let artifactSaver: ToolcraftArtifactSaver | undefined;
+export function installToolcraftArtifactSaver(saver: ToolcraftArtifactSaver | undefined): void {
+  artifactSaver = saver;
+}
 
 export function sanitizeToolcraftArtifactBaseFileName(value: string): string {
   const sanitized = value
@@ -62,6 +75,9 @@ export function downloadToolcraftArtifact(
   )}${request.extension}`;
   let anchor: ToolcraftDownloadAnchor | null = null;
   let objectUrl: string | null = null;
+
+  // Posta: tests pass their own anchor; real exports may go to the saver.
+  if (!request.createAnchor && artifactSaver?.(request.blob, fileName)) return { fileName };
 
   try {
     objectUrl = createObjectUrl(request.blob);

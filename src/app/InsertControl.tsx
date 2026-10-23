@@ -82,7 +82,7 @@ export function InsertControl({ dispatch, state }: ToolcraftCustomControlRendere
     return () => window.removeEventListener("keydown", onKey);
   }, [open]);
   const { layout, layoutValue, slide } = readEditorContext(state);
-  if (!slide) return <p className={styles.hint}>Add a slide in Slides to start.</p>;
+  if (!slide) return <p className={styles.hint}>Add a slide to start.</p>;
   const mediaCount = slideMediaAssets(state.mediaAssets).length;
   const toggle = (name: NonNullable<typeof open>) => (next: boolean) => setOpen(next ? name : null);
 
@@ -130,7 +130,7 @@ export function InsertControl({ dispatch, state }: ToolcraftCustomControlRendere
           </Button>
         </div>
         {svgError ? <p className={styles.error} role="alert">{svgError}</p> : (
-          <p className={styles.hint}>Custom SVG keeps its own colors; parts drawn in currentColor follow the color picker.</p>
+          <p className={styles.hint}>Custom SVGs keep their own colors.</p>
         )}
       </InsertPopover>
       <InsertPopover anchor={bar} onOpenChange={toggle("icons")} open={open === "icons"} trigger={{ icon: iconsIcon, label: "Icons", title: "Icons" }} width={300}>

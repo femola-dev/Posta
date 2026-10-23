@@ -2,7 +2,7 @@
 .top, .left { position: absolute; margin: 0; padding: 0; border: 0; overflow: hidden; background: var(--background, #191919); color: var(--muted-foreground, #aaa); pointer-events: auto; touch-action: none; }
 .top { top: 0; left: 24px; right: 0; height: 24px; border-bottom: 1px solid var(--border, #444); cursor: ns-resize; }
 .left { top: 24px; left: 0; bottom: 0; width: 24px; border-right: 1px solid var(--border, #444); cursor: ew-resize; }
-.corner { position: absolute; top: 0; left: 0; width: 24px; height: 24px; background: var(--background, #191919); color: var(--muted-foreground, #aaa); font: 10px/24px monospace; text-align: center; }
+.corner { position: absolute; top: 0; left: 0; width: 24px; height: 24px; background: var(--background, #191919); color: var(--muted-foreground, #aaa); font: 12px/24px monospace; text-align: center; }
 .tick { position: absolute; pointer-events: none; font: 9px/1 monospace; }
 .top .tick { bottom: 0; height: 4px; border-left: 1px solid var(--muted-foreground, #888); }
 .top .tick[data-major] { height: 8px; }

@@ -22,6 +22,7 @@
   --posta-button: rgb(250 250 250 / 0.1);
   --posta-pressed: rgb(250 250 250 / 0.2);
   --posta-hairline: rgb(250 250 250 / 0.12);
+  --posta-focus-line: rgb(250 250 250 / 0.3);
   --posta-dot: rgb(250 250 250 / 0.18);
   --posta-text: #fafafa;
   --posta-text-soft: rgb(250 250 250 / 0.72);
@@ -44,6 +45,7 @@
   --posta-button: rgb(10 10 14 / 0.06);
   --posta-pressed: rgb(10 10 14 / 0.12);
   --posta-hairline: rgb(10 10 14 / 0.12);
+  --posta-focus-line: rgb(10 10 14 / 0.3);
   --posta-dot: rgb(10 10 14 / 0.18);
   --posta-text: #0a0a0e;
   --posta-text-soft: rgb(10 10 14 / 0.72);
@@ -92,14 +94,14 @@
   line-height: 16px;
 }
 
-/* Field labels: 10 px at 60%, over the label's own 60% (as drawn). */
+/* Field labels: 12 px at 60%, over the label's own 60% (as drawn). */
 [data-panel-id="properties"] [data-slot="field-label"] [data-slot="label"] {
   font-weight: 400;
 }
 
 [data-panel-id="properties"] [data-slot="template-field-label-text"] {
   color: var(--posta-text-label);
-  font-size: 10px;
+  font-size: 12px;
   line-height: 16.5px;
 }
 
@@ -196,7 +198,7 @@
   background: var(--posta-sheen), var(--posta-raised);
   border: 0;
   border-radius: 4px;
-  box-shadow: var(--posta-elevation), var(--posta-glow);
+  box-shadow: none;
   height: 24px;
   width: 56px;
 }
@@ -206,6 +208,15 @@
   color: var(--posta-text);
   font-family: inherit;
   font-size: 12px;
+}
+
+/* Input fields: no line at rest; a 1 px line only while typing. */
+[data-panel-id="properties"] [data-slot="input-group"]:focus-within,
+[data-panel-id="properties"] input[data-slot="input"]:focus,
+.posta-color-popup [data-slot="input-group"]:focus-within,
+.posta-glass-input:focus-within {
+  outline: 1px solid var(--posta-focus-line);
+  outline-offset: -1px;
 }
 
 /* Selects: a soft track, no border, medium 12 px value. */
@@ -333,7 +344,7 @@
   background: var(--posta-sheen), var(--posta-raised);
   border: 0;
   border-radius: 4px;
-  box-shadow: var(--posta-elevation), var(--posta-glow);
+  box-shadow: none;
   height: 20px;
   width: 51px;
 }

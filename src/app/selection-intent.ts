@@ -2,7 +2,8 @@
 // a key, or an upload they started) rather than from restoring a workspace.
 // EditorHosts' SelectionRevealHost opens the Selection section only then.
 
-let lastIntent = 0;
+// Never at first: a page younger than the window must not count as a click.
+let lastIntent = Number.NEGATIVE_INFINITY;
 
 /** Marks that the next selection is the user's (an upload that finishes later calls it too). */
 export function markSelectionIntent(): void {

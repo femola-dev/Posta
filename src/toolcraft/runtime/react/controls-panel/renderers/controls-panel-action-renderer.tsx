@@ -6,6 +6,7 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
   PanelAssetIcon,
   panelIcons,
@@ -134,6 +135,8 @@ function RuntimePanelActions({
     }
   };
 
+  const extra = exportMenuExtra?.() ?? null;
+
   // Posta: the Figma panel design's footer is one "Export as ..." button
   // whose menu lists the export actions, instead of a grid of buttons.
   return (
@@ -153,11 +156,25 @@ function RuntimePanelActions({
               {menuLabel(labels[index]!)}
             </DropdownMenuItem>
           ))}
+          {extra ? (
+            <>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem onClick={extra.run}>{extra.label}</DropdownMenuItem>
+            </>
+          ) : null}
         </DropdownMenuContent>
       </DropdownMenu>
       <PanelActionsStatus />
     </div>
   );
+}
+
+// Posta: an app's own item below the exports (Choose export folder…). Its
+// click is a user gesture, which a folder picker needs.
+export type ToolcraftExportMenuExtra = Readonly<{ label: string; run: () => void }>;
+let exportMenuExtra: (() => ToolcraftExportMenuExtra | null) | undefined;
+export function installToolcraftExportMenuExtra(extra: (() => ToolcraftExportMenuExtra | null) | undefined): void {
+  exportMenuExtra = extra;
 }
 
 // Posta: under "Export as ...", each item names only its output ("PNG",

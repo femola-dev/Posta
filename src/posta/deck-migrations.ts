@@ -17,9 +17,13 @@
 //        and the canvas follows even if an older default left it Carousel
 //        sized. A saved deck keeps its format: a saved Carousel may have
 //        been chosen, so it is never switched.
-//   1  The current format.
+//   1  Posta 0.3.9.0 to 0.4.4.0: a text box had one effect (`effect`, with an
+//      optional `effectColor`). It becomes `effects`, which can hold a shadow,
+//      an outline and a highlight together; an outline gets the width it
+//      was drawn with (8% of the font size), so nothing looks different.
+//   2  The current format.
 
-import { newLogoId, readSlideLayout, withSlideLayout, type LayoutValue } from "./layout";
+import { newLogoId, readSlideLayout, readTextEffects, withSlideLayout, type LayoutValue } from "./layout";
 import type { MediaFrame } from "./media-frame";
 import { finiteNumber, record } from "./read-values";
 import {
@@ -47,6 +51,8 @@ export type WorkspaceUpgrade = Readonly<{
   /** The canvas size to apply, or null to keep it. */
   canvasSize: CanvasSize | null;
   deck: Deck;
+  /** The slide layouts to save, or null to keep them. */
+  layoutValue: unknown;
 }>;
 
 /**
@@ -67,7 +73,29 @@ export function upgradeWorkspace(
   return {
     canvasSize: hasSavedDeck || canvasMatches ? null : { height: size.height, width: size.width },
     deck: { ...deck, postaDataVersion },
+    layoutValue: upgradeTextEffects(values[postaTargets.layout]),
   };
+}
+
+/**
+ * Text boxes saved with one `effect` (data version 1 and earlier) get
+ * `effects` instead. Null when no box has one.
+ */
+export function upgradeTextEffects(layoutValue: unknown): unknown {
+  let changed = false;
+  const layouts = Object.fromEntries(Object.entries(record(layoutValue)).map(([slideId, raw]) => {
+    const slide = record(raw);
+    if (!Array.isArray(slide.texts)) return [slideId, raw];
+    const texts = slide.texts.map((text: unknown) => {
+      const box = record(text);
+      if (!("effect" in box) && !("effectColor" in box)) return text;
+      changed = true;
+      const { effect: _effect, effectColor: _color, ...rest } = box;
+      return { ...rest, ...readTextEffects(box) };
+    });
+    return [slideId, { ...slide, texts }];
+  }));
+  return changed ? layouts : null;
 }
 
 export type SlideLogoUpgrade = Readonly<{ deck: Deck; layoutValue: unknown }>;

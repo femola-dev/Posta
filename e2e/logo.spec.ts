@@ -2,6 +2,9 @@ import { expect, test, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { addLogo, commitField, downloadImage, fixtures, insertPanel, openBrand, openPosta, selectSlide, selectionPanel, setGuides, setSlideCount, slideEditor, uploadLogo,
   selectedLayers,
+  editSavedWorkspace,
+  readSavedWorkspace,
+  reloadPosta,
 } from './posta-test-helpers';
 
 const placedLogos = (page: Page, slide: number) => page.locator(`[data-posta-slide="${slide}"] [data-posta-logo]`);
@@ -81,7 +84,7 @@ test('brand logos drop onto any slide, move and resize freely, and export keeps 
   }, { base64: readFileSync((await download.path())!).toString('base64'), sample });
   expect(pixel).toEqual([20, 195, 142, 255]);
 
-  await page.reload();
+  await reloadPosta(page);
   await expect(logo).toHaveCount(1);
   expect((await logo.boundingBox())!.x).toBeCloseTo(resized.x, 0);
   expect((await logo.boundingBox())!.width).toBeCloseTo(resized.width, 0);
@@ -121,23 +124,18 @@ test('a slide holds several logos, and removing a logo file removes it everywher
 test('a workspace from before 1.3 keeps its one logo, now as a placed logo', async ({ page }) => {
   await openPosta(page);
   await uploadLogo(page, fixtures.logo);
-  await expect.poll(() => page.evaluate(() => localStorage.getItem('toolcraft:posta:state:v2') ?? '')).toContain('posta-logo.svg');
+  await expect.poll(() => readSavedWorkspace(page)).toContain('posta-logo.svg');
   // Rewrite the saved workspace the way 0.2.1.0 stored a logo: the slide's
   // `logo` switch on, with its frame in the layout.
-  await page.addInitScript(() => {
-    if (sessionStorage.getItem('posta-test-legacy-logo')) return;
-    sessionStorage.setItem('posta-test-legacy-logo', '1');
-    const key = 'toolcraft:posta:state:v2';
-    const saved = JSON.parse(localStorage.getItem(key)!);
+  await editSavedWorkspace(page, (saved) => {
     saved.state.values['slides.deck'] = { background: '#000000', format: 'carousel', slides: [{ id: 'slide-1', logo: true }] };
     saved.state.values['slides.layout'] = { 'slide-1': { logoFrame: { height: 120, width: 300, x: 100, y: 200 }, media: { x: 0, y: 0 }, texts: [] } };
-    localStorage.setItem(key, JSON.stringify(saved));
   });
-  await page.reload();
+  await reloadPosta(page);
   await expect(placedLogos(page, 1)).toHaveCount(1);
   await placedLogos(page, 1).click();
   await expect(selectionPanel(page).getByRole('textbox', { exact: true, name: 'X' })).toHaveValue('100');
   await expect(selectionPanel(page).getByRole('textbox', { exact: true, name: 'Width' })).toHaveValue('300');
   // Converted once: the slide's old switch is off, so it never doubles up.
-  await expect.poll(async () => JSON.parse(await page.evaluate(() => localStorage.getItem('toolcraft:posta:state:v2') ?? '{}')).state.values['slides.deck'].slides[0].logo).toBe(false);
+  await expect.poll(async () => JSON.parse((await readSavedWorkspace(page)) || '{}').state?.values['slides.deck'].slides[0].logo).toBe(false);
 });

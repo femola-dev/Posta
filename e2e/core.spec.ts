@@ -18,6 +18,9 @@ import {
   slideEditor,
   slidesPanel,
   uploadSlide,
+  editSavedWorkspace,
+  readSavedWorkspace,
+  reloadPosta,
 } from "./posta-test-helpers";
 
 // Average color of a slide's canvas, sampled from its center.
@@ -66,7 +69,7 @@ test("slide count lays slides out side by side, each with a black default backgr
   expect(boxes[1]!.y).toBeCloseTo(boxes[0]!.y, 0);
   for (const n of [1, 2, 3]) expect(await slideCenterColor(page, n)).toEqual([0, 0, 0]);
 
-  // Background in Slides colors the selected slide; Apply to all copies it.
+  // Background in Slides colors the selected slide only.
   await selectSlide(page, 1);
   await setHexIn(page, "Slide 1 background", "#204080");
   await expect.poll(() => slideCenterColor(page, 1)).toEqual([32, 64, 128]);
@@ -77,14 +80,12 @@ test("slide count lays slides out side by side, each with a black default backgr
   expect(await slideCenterColor(page, 1)).toEqual([32, 64, 128]);
   // Selection has no background control any more.
   await expect(selectionPanel(page).getByRole("textbox", { name: /background hex/u })).toHaveCount(0);
-  await selectSlide(page, 1);
-  await slidesPanel(page).getByRole("button", { exact: true, name: "Apply to all slides" }).click();
-  for (const n of [1, 2, 3]) await expect.poll(() => slideCenterColor(page, n)).toEqual([32, 64, 128]);
-  await expect(slidesPanel(page).getByRole("button", { exact: true, name: "Apply to all slides" })).toHaveCount(0);
+  // There's no "Apply to all slides": each slide keeps its own.
+  await expect(slidesPanel(page).getByRole("button", { name: /Apply to all/u })).toHaveCount(0);
 
   // Fewer slides removes them from the end; it survives a reload.
   await setSlideCount(page, 2);
-  await page.reload();
+  await reloadPosta(page);
   await expect(page.locator("[data-posta-slide]")).toHaveCount(2);
 });
 
@@ -144,30 +145,26 @@ test("top-left version is a plain pill without project or version menus", async 
 });
 
 test("work saved before versions were recorded opens in its saved format; a never-edited one becomes a Reel", async ({ page }) => {
-  const saved = () => page.evaluate(() => localStorage.getItem("toolcraft:posta:state:v2") ?? "");
+  const saved = () => readSavedWorkspace(page);
   await openPosta(page);
   await chooseFormat(page, "Carousel");
   await expect.poll(saved).toContain('"format":"carousel"');
-  await expect.poll(saved).toContain(`"postaDataVersion":1`);
+  await expect.poll(saved).toContain(`"postaDataVersion":2`);
   // Saved by 0.3.8.0 or earlier: no version on the deck. A saved Carousel may
   // have been chosen, so it stays a Carousel.
-  await page.evaluate(() => {
-    const workspace = JSON.parse(localStorage.getItem("toolcraft:posta:state:v2")!);
-    delete workspace.state.values["slides.deck"].postaDataVersion;
-    localStorage.setItem("toolcraft:posta:state:v2", JSON.stringify(workspace));
-    localStorage.removeItem("posta:reel-default:v1");
+  await editSavedWorkspace(page, (workspace) => {
+    delete (workspace.state.values["slides.deck"] as { postaDataVersion?: number }).postaDataVersion;
   });
-  await page.reload();
+  await page.evaluate(() => localStorage.removeItem("posta:reel-default:v1"));
+  await reloadPosta(page);
   await expect(slidesPanel(page)).toContainText("Instagram carousel : 1080 × 1350 px");
-  await expect.poll(saved).toContain(`"postaDataVersion":1`);
+  await expect.poll(saved).toContain(`"postaDataVersion":2`);
   // Slides never edited (no deck saved) on an old Carousel-sized canvas: a Reel, like any new workspace.
-  await page.evaluate(() => {
-    const workspace = JSON.parse(localStorage.getItem("toolcraft:posta:state:v2")!);
+  await editSavedWorkspace(page, (workspace) => {
     delete workspace.state.values["slides.deck"];
     workspace.state.canvas.size = { height: 1350, unit: "px", width: 1080 };
-    localStorage.setItem("toolcraft:posta:state:v2", JSON.stringify(workspace));
   });
-  await page.reload();
+  await reloadPosta(page);
   await expect(slidesPanel(page)).toContainText("Instagram reel : 1080 × 1920 px");
   await expect.poll(saved).toContain('"height":1920');
 });

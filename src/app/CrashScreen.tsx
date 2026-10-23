@@ -40,7 +40,7 @@ export function CrashScreen({ error }: Readonly<{ error: unknown }>) {
               undone.
             </p>
             <div className={styles.actions}>
-              <Button onClick={resetWorkspace} type="button" variant="destructive">
+              <Button onClick={() => void resetWorkspace()} type="button" variant="destructive">
                 Delete and reset
               </Button>
               <Button onClick={() => setConfirmingReset(false)} type="button" variant="outline">

@@ -153,7 +153,7 @@ function PositionSize({
 export function MovementControl({ dispatch, state }: ToolcraftCustomControlRendererProps) {
   const values = state.values;
   const { layout, layoutValue, selection, slide } = readEditorContext(state);
-  if (!slide) return <p className={styles.hint}>Add a slide in Slides to start.</p>;
+  if (!slide) return <p className={styles.hint}>Add a slide to start.</p>;
   const slideId = slide.id;
   const frame = state.canvas.size;
   const margin = readBrand(values).margin;
@@ -205,7 +205,7 @@ export function MovementControl({ dispatch, state }: ToolcraftCustomControlRende
           }}
           rect={bounds}
         />
-        <p className={styles.hint}>Shift-click or drag a box on the slide to add elements.</p>
+        <p className={styles.hint}>Shift-click to select more.</p>
       </div>
     );
   }
@@ -259,7 +259,7 @@ export function MovementControl({ dispatch, state }: ToolcraftCustomControlRende
     return (
       <div className={styles.stack} data-posta-movement="media">
         <PositionSize anchor={matchMediaAnchor(layout.media)} onAlign={(anchor) => write({ ...layout, media: placeMedia(anchor) }, "Align media")} />
-        <p className={styles.hint}>Or drag it on the slide. Raise Zoom to give it room to move.</p>
+        <p className={styles.hint}>Or drag it. Zoom in for room to move.</p>
       </div>
     );
   }

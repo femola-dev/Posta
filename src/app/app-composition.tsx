@@ -20,6 +20,11 @@ import {
 import { emptySlideLayout, readSlideLayout } from "../posta/layout";
 import { postaTargets, readBrand, readDeck, readSelectedSlide, slideGap, slideStride, type PostaMediaAsset } from "../posta/slide-model";
 import { returnToArchivedBuild } from "../posta/build-navigation";
+import { installToolcraftArtifactSaver } from "@/toolcraft/runtime/export/artifact-download";
+import { installToolcraftActionStartHook } from "@/toolcraft/runtime/react/controls-panel/actions/controls-panel-actions";
+import { isToolcraftArtifactExportAction } from "@/toolcraft/runtime/schema/artifact-export-actions";
+import { installToolcraftExportMenuExtra } from "@/toolcraft/runtime/react/controls-panel/renderers/controls-panel-action-renderer";
+import { changeExportFolder, exportFolderName, exportFolderSupported, loadExportFolder, prepareExportFolder, saveToExportFolder } from "./export-folder";
 import { appSchema } from "./app-schema";
 import { CanvasRulers } from "./CanvasRulers";
 import { PostaCanvas } from "./PostaCanvas";
@@ -50,6 +55,19 @@ import { postaPipeline } from "./posta-pipeline";
 import "./panel-skin.css";
 
 returnToArchivedBuild();
+
+// Exports go into the folder the user picked (export-folder.ts): asked for in
+// the click that starts an export, written once the file is ready.
+void loadExportFolder();
+installToolcraftArtifactSaver(saveToExportFolder);
+installToolcraftExportMenuExtra(() => {
+  if (!exportFolderSupported()) return null;
+  const name = exportFolderName();
+  return { label: name ? `Export folder: ${name}…` : "Choose export folder…", run: changeExportFolder };
+});
+installToolcraftActionStartHook((action) => {
+  if (isToolcraftArtifactExportAction(action) || action.value === exportAllActionValue || action.value === gifExportActionValue) prepareExportFolder();
+});
 
 // "Center canvas" fits the slide being worked on into the part of the screen
 // the rulers, the floating controls panel and the toolbar leave free, and

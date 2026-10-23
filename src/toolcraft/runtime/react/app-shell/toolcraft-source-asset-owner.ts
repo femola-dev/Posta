@@ -13,6 +13,7 @@ import {
 } from "../../source-assets/source-asset-presentation-resources";
 import type { ToolcraftExternalStore } from "../../state/toolcraft-external-store";
 import { readToolcraftPersistedResourceRefs } from "../../state/persistence-resource-refs";
+import { getToolcraftWorkspaceStorage } from "../../state/persistence-storage";
 
 type ToolcraftSourceAssetCoordinatorFactory = (
   store: ToolcraftExternalStore,
@@ -48,7 +49,8 @@ const sourceAssetOwners = new WeakMap<
 
 function createRepository(): ToolcraftBinaryAssetRepository {
   const collectionOptions = {
-    getPersistedResourceRefs: () => readToolcraftPersistedResourceRefs(() => window.localStorage),
+    // Posta: the saved workspace may not be in localStorage (persistence-storage.ts).
+    getPersistedResourceRefs: () => readToolcraftPersistedResourceRefs(() => getToolcraftWorkspaceStorage()),
   };
   if (typeof globalThis.indexedDB === "undefined") {
     return typeof navigator !== "undefined" &&

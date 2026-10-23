@@ -218,7 +218,7 @@ function createInfinityCanvasControl(
     // Posta: the Figma panel design gives both mode switches a help button.
     // Shown as "Clip slides", the inverse of Infinity canvas (the switch
     // renderer flips it): on hides whatever reaches past a slide's edges.
-    description: "Hides whatever reaches past a slide's edges, as the export will. Off shows everything in full, even past a slide. Exports always use the slide size.",
+    description: "Hides what reaches past a slide's edges, like the export.",
     label: "Clip slides",
     orderRole: "input",
     target: toolcraftCanvasInfinityTarget,
@@ -236,7 +236,7 @@ function createTimelineExtendedControl(
   return {
     applicability: alwaysApplicable,
     defaultValue: false,
-    description: "Shows the full timeline (scrubber, duration and loop) under the canvas. Off keeps just the Play button. Changes nothing in your slides or exports.",
+    description: "Shows the full timeline under the canvas. Exports don't change.",
     label: "Timeline",
     target: toolcraftTimelinePanelExtendedTarget,
     type: "switch",

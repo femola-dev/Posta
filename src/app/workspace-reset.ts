@@ -2,19 +2,23 @@
 // Project files (Download / Open project and backups) were removed in 0.4.4.0;
 // docs/project-backup-log.md records how they worked.
 
-import { getToolcraftPersistenceKey } from "@/toolcraft/runtime/composition/public-persistence";
-
-import { appSchema } from "./app-schema";
-
-const workspaceKey = getToolcraftPersistenceKey(appSchema.persistence)!;
+import { installedWorkspaceStorage, workspaceKey } from "./workspace-storage-setup";
 
 // Posta's own localStorage entries describe the work (ruler guides), except
 // what describes this device rather than the work.
 const deviceOnlyKeys = new Set(["posta:installed-fonts:v1", "posta:reel-default:v1"]);
 const isWorkSetting = (key: string) => key.startsWith("posta:") && !deviceOnlyKeys.has(key);
 
-/** Removes the workspace and Posta's settings (stored files are cleaned up as unused), then reloads. */
-export function resetWorkspace(): void {
+/**
+ * Removes the workspace (IndexedDB, and any older copy in localStorage) and
+ * Posta's settings, then reloads. Stored files are cleaned up as unused.
+ */
+export async function resetWorkspace(): Promise<void> {
+  try {
+    await installedWorkspaceStorage()?.removeItem(workspaceKey);
+  } catch (error) {
+    console.error("Couldn't remove the saved workspace.", error);
+  }
   try {
     const settings: string[] = [];
     for (let index = 0; index < localStorage.length; index += 1) {

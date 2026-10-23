@@ -20,9 +20,9 @@ git show 392ff45:src/posta/project-file.ts
 | `src/app/EditorHosts.tsx` | `StorageSafetyHost` registered the live store for downloads. |
 | `e2e/project-safety.spec.ts` | Browser tests: download → clear storage → open; bad file; storage full; crash. |
 
-## Where Posta keeps work (unchanged)
+## Where Posta kept work
 
-Everything stays in the visitor's browser, per site (localhost, each frozen build's own `v<N>.localhost` host, and the deployed site are separate):
+Everything stays in the visitor's browser, per site (localhost, each frozen build's own `v<N>.localhost` host, and the deployed site are separate). Since 0.4.5.0 the workspace is in IndexedDB `posta-workspace` instead of localStorage (`src/posta/workspace-storage.ts`), under the same key and format; the list below is as of 0.4.4.0.
 
 - **localStorage `toolcraft:posta:state:v2`** — the workspace: slides, text, layout, brand values, canvas size, zoom and pan, the list of media assets (references, not bytes). Saved automatically after every edit.
 - **localStorage `posta:*`** — Posta's own settings, such as ruler guides (`posta:ruler-guides:v1`) and the installed-fonts list cache (`posta:installed-fonts:v1`, device-only).

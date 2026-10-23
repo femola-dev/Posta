@@ -11,16 +11,16 @@ type FailureReason = Extract<ToolcraftPersistenceWriteResult, { status: "failed"
 const failureCopy: Partial<Record<FailureReason, { description: string; title: string }>> = {
   quota: {
     description:
-      "This browser's storage for this site is full, so your latest changes are only in this tab and are lost if you close it. Remove media you no longer use to free space.",
+      "Your latest changes are only in this tab. Free up disk space or remove unused media.",
     title: "Can't save: storage is full",
   },
   unavailable: {
     description:
-      "This browser isn't letting the site store anything (a private window, or site data is blocked), so your work is only in this tab and is lost if you close it.",
+      "Site data is blocked, so nothing is kept after you close this tab. Allow site data, then reload.",
     title: "Can't save in this browser",
   },
   unknown: {
-    description: "Your latest changes are only in this tab and are lost if you close it.",
+    description: "Your latest changes are only in this tab.",
     title: "Can't save your changes",
   },
 };
@@ -43,8 +43,7 @@ export function ToolcraftPersistenceConflictNotice() {
       <Alert aria-label="Workspace saving paused" className="absolute bottom-16 left-3 z-50 max-w-96">
         <AlertTitle>Saving paused</AlertTitle>
         <AlertDescription>
-          Another tab changed this workspace. Your changes remain in this tab. Reloading opens the
-          saved workspace and discards this tab's unsaved changes.
+          Another tab changed this workspace. Reload to open it; this tab's changes are lost.
         </AlertDescription>
         <Button onClick={() => window.location.reload()}>Reload saved workspace</Button>
       </Alert>
@@ -56,7 +55,8 @@ export function ToolcraftPersistenceConflictNotice() {
   return (
     <Alert
       aria-label="Workspace not saved"
-      className="absolute bottom-16 left-3 z-50 max-w-96"
+      // Posta: an opaque background; the alert's own tint let slides show through.
+      className="absolute bottom-16 left-3 z-50 max-w-96 bg-[color:color-mix(in_oklab,var(--destructive)_10%,var(--background))]"
       data-toolcraft-persistence-notice={failure ?? undefined}
       variant="destructive"
     >

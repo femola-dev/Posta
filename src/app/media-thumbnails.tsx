@@ -78,3 +78,28 @@ export function MediaThumbnail({ asset }: Readonly<{ asset: MediaAsset }>) {
   }, [asset, coordinator]);
   return url ? <img src={url} alt="" loading="lazy" decoding="async" /> : null;
 }
+
+/** A stored photo's or video's size in pixels, or null when it can't be read. */
+export async function mediaAssetSize(asset: MediaAsset & { resourceRef?: string }, resolve: Resolve | undefined): Promise<{ height: number; width: number } | null> {
+  if (!resolve || !asset.resourceRef) return null;
+  try {
+    const blob = await resolve(asset.resourceRef, { signal: new AbortController().signal });
+    if (!blob) return null;
+    if (getMediaKind(asset) === "image") {
+      const bitmap = await createImageBitmap(blob);
+      const size = { height: bitmap.height, width: bitmap.width };
+      bitmap.close();
+      return size;
+    }
+    const clip = await ClipDecoder.open(blob);
+    try {
+      await clip.seek(0);
+      const frame = clip.frame;
+      return frame ? { height: frame.displayHeight, width: frame.displayWidth } : null;
+    } finally {
+      clip.close();
+    }
+  } catch {
+    return null;
+  }
+}

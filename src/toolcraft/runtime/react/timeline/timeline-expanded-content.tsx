@@ -188,7 +188,8 @@ export function TimelineExpandedContent({
         <div className="flex min-w-0 items-center px-3 text-[11px] leading-4 text-[color:color-mix(in_oklab,var(--foreground)_75%,transparent)] select-none">
           <span className="min-w-0 truncate opacity-60">Properties</span>
         </div>
-        <div className="relative min-w-0 text-[10px] leading-none text-[color:color-mix(in_oklab,var(--muted-foreground)_80%,transparent)] tabular-nums">
+        {/* Posta: no text smaller than 12 px (was 10 px). */}
+        <div className="relative min-w-0 text-xs leading-none text-[color:color-mix(in_oklab,var(--muted-foreground)_80%,transparent)] tabular-nums">
           <div
             className="absolute top-[13px] h-2 overflow-visible"
             data-slot="timeline-expanded-ruler-labels"

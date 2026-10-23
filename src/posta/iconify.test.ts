@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { catalogIcon, iconCategories, overviewPerCategory } from "./icon-catalog";
-import { cleanSvgFile, matchesIconStyle, parseIconName, readIconSearch, sizeSvg, styleQuery, svgAspect } from "./iconify";
+import { cleanSvgFile, parseIconName, phosphorIcon, phosphorNames, readIconSearch, sizeSvg, svgAspect } from "./iconify";
 
 describe("Iconify", () => {
   it("parses icon names", () => {
@@ -50,18 +50,17 @@ describe("SVG markup", () => {
   });
 });
 
-describe("icon styles", () => {
-  it("builds style searches", () => {
-    expect(styleQuery("heart", "fill")).toBe("heart style:fill");
-    expect(styleQuery("heart", "line")).toBe("heart style:stroke");
-    expect(styleQuery("heart", "duotone")).toBe("heart duotone");
+describe("Phosphor icon styles", () => {
+  it("names an icon in each of the six styles", () => {
+    expect(phosphorIcon("heart", "regular")).toBe("ph:heart");
+    expect(["thin", "light", "bold", "fill", "duotone"].map((style) => phosphorIcon("heart", style as never))).toEqual(
+      ["ph:heart-thin", "ph:heart-light", "ph:heart-bold", "ph:heart-fill", "ph:heart-duotone"],
+    );
   });
 
-  it("keeps only icons of the chosen style", () => {
-    const icons = ["mdi:heart", "mdi:heart-outline", "solar:heart-bold", "solar:heart-linear", "ph:heart-duotone", "ic:twotone-home", "ri:heart-fill", "tabler:heart-filled"];
-    expect(icons.filter((icon) => matchesIconStyle(icon, "fill"))).toEqual(["mdi:heart", "solar:heart-bold", "ri:heart-fill", "tabler:heart-filled"]);
-    expect(icons.filter((icon) => matchesIconStyle(icon, "line"))).toEqual(["mdi:heart", "mdi:heart-outline", "solar:heart-linear"]);
-    expect(icons.filter((icon) => matchesIconStyle(icon, "duotone"))).toEqual(["ph:heart-duotone", "ic:twotone-home"]);
+  it("shows each search result once, whatever styles the search returned", () => {
+    expect(phosphorNames(["ph:heart", "ph:heart-bold", "ph:heart-break-fill", "ph:heart-break", "mdi:heart", "ph:heartbeat-duotone"]))
+      .toEqual(["heart", "heart-break", "heartbeat"]);
   });
 });
 
@@ -69,7 +68,7 @@ describe("icon catalog", () => {
   it("shows 50 icons before a search, in categories, in every style", () => {
     expect(iconCategories.length * overviewPerCategory).toBe(50);
     for (const category of iconCategories) expect(category.names.length).toBeGreaterThanOrEqual(overviewPerCategory);
-    expect(catalogIcon("heart", "line")).toBe("ph:heart");
+    expect(catalogIcon("heart", "regular")).toBe("ph:heart");
     expect(catalogIcon("heart", "fill")).toBe("ph:heart-fill");
     expect(catalogIcon("heart", "duotone")).toBe("ph:heart-duotone");
   });

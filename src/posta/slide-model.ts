@@ -97,7 +97,7 @@ export type Deck = Readonly<{
 }>;
 
 /** The saved-work format this build writes; see deck-migrations.ts. */
-export const postaDataVersion = 1;
+export const postaDataVersion = 2;
 
 export const defaultBackground = "#000000";
 

@@ -2,9 +2,12 @@
    needs, up to the window's bottom edge. */
 .panel { position: fixed; z-index: 45; right: 340px; top: 80px; width: min(272px, calc(100vw - 32px)); max-height: min(480px, calc(100vh - 96px)); display: flex; flex-direction: column; gap: 12px; border-radius: 12px; color: var(--foreground); }
 .header { display: flex; align-items: center; justify-content: space-between; font-size: 13px; }
-.list { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 12px; }
-.item { border: 1px solid var(--border); border-radius: 8px; padding: 8px; display: flex; flex-direction: column; gap: 8px; }
-.select { display: flex; align-items: center; text-align: left; gap: 8px; background: transparent; border: 0; padding: 0; color: inherit; min-width: 0; }
+.list { flex: 1; min-height: 0; overflow-x: hidden; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; }
+.item { position: relative; border: 1px solid var(--border); border-radius: 8px; padding: 8px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+/* Delete sits in the card's top-right corner; the name leaves it room. */
+.delete { position: absolute; top: 4px; right: 4px; }
+.actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.select { display: flex; align-items: center; text-align: left; gap: 8px; background: transparent; border: 0; padding: 0 28px 0 0; color: inherit; min-width: 0; }
 .select img, .select video { width: 48px; height: 48px; object-fit: cover; border-radius: 4px; flex-shrink: 0; }
 .select > span { min-width: 0; }
 .name { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }

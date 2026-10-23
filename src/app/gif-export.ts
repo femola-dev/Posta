@@ -6,6 +6,7 @@
 import { GIFEncoder, applyPalette, quantize } from "gifenc";
 
 import type { ToolcraftPanelActionContext } from "@/toolcraft/runtime/react/controls-panel/actions/controls-panel-actions";
+import { downloadToolcraftArtifact } from "@/toolcraft/runtime/export/artifact-download";
 
 import { readSelection, readSlideLayout, selectedSlideIds } from "../posta/layout";
 import { renderSlide } from "../posta/render-slide";
@@ -87,17 +88,7 @@ export async function exportDeckGif(context: ToolcraftPanelActionContext): Promi
     reportProgress(0, "Exporting GIF");
     const bytes = await encodeDeckGif(context.state, (progress) => reportProgress(progress * 0.98, "Exporting GIF"), signal);
     signal.throwIfAborted();
-    const url = URL.createObjectURL(new Blob([bytes as BlobPart], { type: "image/gif" }));
-    try {
-      const link = document.createElement("a");
-      link.download = "posta-carousel.gif";
-      link.href = url;
-      document.body.append(link);
-      link.click();
-      link.remove();
-    } finally {
-      setTimeout(() => URL.revokeObjectURL(url), 10_000);
-    }
+    downloadToolcraftArtifact({ blob: new Blob([bytes as BlobPart], { type: "image/gif" }), extension: ".gif", rawBaseFileName: "posta-carousel" });
     reportProgress(1);
   });
   if (!job) {

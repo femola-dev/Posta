@@ -1,13 +1,14 @@
 export type SharedInputControlSize = "sm" | "default" | "lg" | "xl";
 
+// Posta: no border line at rest or on hover; it shows only while typing (focus).
 export const SHARED_INPUT_CONTROL_SURFACE_CLASS_NAME =
-  "border-[color:color-mix(in_oklab,var(--border)_12%,transparent)] bg-[color:color-mix(in_oklab,var(--input)_5%,transparent)] bg-clip-padding text-[color:var(--foreground)]";
+  "border-transparent bg-[color:color-mix(in_oklab,var(--input)_5%,transparent)] bg-clip-padding text-[color:var(--foreground)]";
 
 export const SHARED_INPUT_CONTROL_BASE_CLASS_NAME = [
   "w-full min-w-0 cursor-text rounded-lg border transition-colors outline-none",
   "file:inline-flex file:border-0 file:bg-transparent file:font-medium file:text-[color:var(--foreground)]",
   "placeholder:text-[color:var(--muted-foreground)]",
-  "[&:not(:focus):hover]:!border-[color:color-mix(in_oklab,var(--border)_20%,transparent)] [&:not(:focus):hover]:text-[color:var(--foreground)]",
+  "[&:not(:focus):hover]:text-[color:var(--foreground)]",
   "focus:border-[color:color-mix(in_oklab,var(--border)_30%,transparent)]",
   "focus-visible:border-[color:color-mix(in_oklab,var(--border)_30%,transparent)]",
   "disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50",

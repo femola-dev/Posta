@@ -1,0 +1,149 @@
+{
+  "state": {
+    "values": {
+      "slides.deck": {
+        "background": "#000000",
+        "format": "reel",
+        "postaDataVersion": 1,
+        "slides": [
+          {
+            "background": null,
+            "clipStart": 0,
+            "fit": "fill",
+            "logo": false,
+            "media": null,
+            "mediaKind": "image",
+            "shade": 0,
+            "zoom": 100,
+            "id": "slide-1"
+          }
+        ]
+      },
+      "slides.guides": true,
+      "editor.snap": true,
+      "editor.shapes": null,
+      "editor.selection": {
+        "element": "text",
+        "id": "text-mvk2tobb-6",
+        "slideId": "slide-1"
+      },
+      "slides.layout": {
+        "slide-1": {
+          "media": {
+            "x": 0,
+            "y": 0
+          },
+          "texts": [
+            {
+              "align": "left",
+              "effect": "highlight",
+              "effectColor": "#204080",
+              "color": "light",
+              "family": null,
+              "fontSource": "uploaded",
+              "fontFace": null,
+              "fontSize": 72,
+              "fontStyle": "normal",
+              "fontWeight": 400,
+              "height": 87,
+              "id": "text-mvk2t3iv-5",
+              "letterSpacing": 0,
+              "lineHeight": {
+                "unit": "auto"
+              },
+              "text": "Outlined",
+              "verticalAlign": "top",
+              "width": 260,
+              "x": 72,
+              "y": 874
+            },
+            {
+              "align": "left",
+              "color": "light",
+              "family": null,
+              "fontSource": "uploaded",
+              "fontFace": null,
+              "fontSize": 72,
+              "fontStyle": "normal",
+              "fontWeight": 400,
+              "height": 87,
+              "id": "text-mvk2tobb-6",
+              "letterSpacing": 0,
+              "lineHeight": {
+                "unit": "auto"
+              },
+              "text": "Shadowed",
+              "verticalAlign": "top",
+              "width": 327,
+              "x": 72,
+              "y": 874,
+              "effect": "shadow"
+            }
+          ],
+          "vectors": []
+        }
+      },
+      "editor.media": null,
+      "editor.color": null,
+      "editor.layers": null,
+      "export.gif.seconds": 2,
+      "export.gif.width": "720",
+      "export.gif.loop": true,
+      "export.image.format": "png",
+      "export.image.resolution": "4k",
+      "export.video.format": "mp4",
+      "export.video.resolution": "current",
+      "canvas.workspaceBackground": "dots"
+    },
+    "canvas": {
+      "offset": {
+        "x": 0,
+        "y": 0
+      },
+      "size": {
+        "height": 1920,
+        "unit": "px",
+        "width": 1080
+      },
+      "zoom": 25,
+      "mode": "finite"
+    },
+    "panels": {
+      "controls": {
+        "collapsedSections": {},
+        "offset": {
+          "x": 0,
+          "y": 0
+        },
+        "scrollTop": 658
+      },
+      "layers": {
+        "offset": {
+          "x": 0,
+          "y": 0
+        }
+      },
+      "timeline": {
+        "offset": {
+          "x": 0,
+          "y": 0
+        }
+      },
+      "toolbar": {
+        "offset": {
+          "x": 0,
+          "y": 0
+        }
+      }
+    },
+    "timeline": {
+      "durationSeconds": 8,
+      "expanded": false,
+      "isLooping": true,
+      "selectedKeyframeId": null,
+      "keyframeGroups": []
+    },
+    "mediaAssets": []
+  },
+  "version": 2
+}

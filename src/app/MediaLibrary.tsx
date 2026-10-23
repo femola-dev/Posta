@@ -21,7 +21,7 @@ import { readSlideLayout, withSlideLayout } from "../posta/layout";
 import { postaTargets, readDeck, type MediaAsset, type MediaKind } from "../posta/slide-model";
 import { readEditorContext } from "./editor-context";
 import { writeDeck, writeSelection, writeSlideLayout } from "./layout-commands";
-import { MediaThumbnail } from "./media-thumbnails";
+import { MediaThumbnail, mediaAssetSize } from "./media-thumbnails";
 import { markSelectionIntent } from "./selection-intent";
 import styles from "./PanelControls.module.css";
 import libraryStyles from "./MediaLibrary.module.css";
@@ -161,6 +161,8 @@ export function MediaLibraryHost() {
   const mediaAssets = useToolcraftSelector((s) => s.mediaAssets);
   const deckValue = useToolcraftSelector((s) => s.values[postaTargets.deck]);
   const layoutValue = useToolcraftSelector((s) => s.values[postaTargets.layout]);
+  // The slide being worked on: media not on it yet can be added to it.
+  const currentSlide = useToolcraftSelector((s) => readEditorContext(s).slide?.id ?? null);
   const [portalRoot, setPortalRoot] = useState<Element | null>(null);
   useEffect(() => setPortalRoot(document.querySelector('[data-slot="toolcraft-runtime-app"]') ?? document.body), []);
 
@@ -281,6 +283,27 @@ export function MediaLibraryHost() {
     return errors;
   };
 
+  /** Places another frame of an uploaded file on `slideId`, the size of one already placed, or fitted like a new upload. */
+  const addToSlide = async (asset: MediaAsset, slideId: string, placed: MediaItem | undefined) => {
+    const size = placed ?? await mediaAssetSize(asset, coordinator.resolveResource);
+    if (!size) {
+      setMediaError(`"${asset.fileName}" couldn't be read.`);
+      return;
+    }
+    const current = store.getState();
+    if (!readDeck(current.values, current.mediaAssets).slides.some((entry) => entry.id === slideId)) return;
+    const layout = readSlideLayout(current.values[postaTargets.layout], slideId);
+    const canvas = current.canvas.size;
+    const frame = placed
+      ? { height: placed.height, width: placed.width, x: Math.round((canvas.width - placed.width) / 2), y: Math.round((canvas.height - placed.height) / 2) }
+      : initialMediaFrame(canvas, size);
+    const id = crypto.randomUUID();
+    const item: MediaItem = { ...frame, assetId: asset.id, clipStart: 0, fit: "fit", id, zoom: 100 };
+    writeSlideLayout(dispatch, current.values[postaTargets.layout], slideId, { ...layout, mediaFrames: [...(layout.mediaFrames ?? []), item] }, { label: "Add media frame" });
+    markSelectionIntent();
+    writeSelection(dispatch, { element: "media", id, slideId });
+  };
+
   useEffect(() => {
     dropper = (files, slideId, point) => enqueue(files, slideId, null, point);
     return () => { dropper = null; };
@@ -305,7 +328,7 @@ export function MediaLibraryHost() {
       style={place ? { maxHeight: place.maxHeight, right: place.right, top: place.top } : undefined}
       onKeyDown={(event) => { event.stopPropagation(); if (event.key === "Escape") close(); }}>
       <header className={libraryStyles.header}><strong>Uploaded media</strong><Button size="icon" variant="ghost" aria-label="Close media library" onClick={close}><X /></Button></header>
-      <p className={styles.hint}>All media in this deck. Select a file to find its frame.</p>
+      <p className={styles.hint}>Select a file to find it on a slide.</p>
       {busy && <div className={styles.row}>
         <p role="status" className={`${styles.hint} ${styles.grow}`}>{status ?? "Uploading media…"}</p>
         {cancel && status ? <Button onClick={cancel} size="sm" variant="outline">Cancel</Button> : null}
@@ -318,6 +341,9 @@ export function MediaLibraryHost() {
             return [...items.filter((item) => item.assetId === asset.id).map((item) => ({ slideId: entry.id, id: item.id, number: index + 1 })),
               ...(entry.media?.assetId === asset.id ? [{ slideId: entry.id, id: undefined, number: index + 1 }] : [])];
           });
+          const firstFrame = deck.slides.flatMap((entry) => readSlideLayout(layoutValue, entry.id).mediaFrames ?? []).find((item) => item.assetId === asset.id);
+          const currentNumber = deck.slides.findIndex((entry) => entry.id === currentSlide) + 1;
+          const onCurrent = placements.some((placed) => placed.slideId === currentSlide);
           return <article key={asset.id} className={libraryStyles.item} data-media-library-item={asset.id}>
             <button className={libraryStyles.select} disabled={!placements.length} onClick={() => {
               const placed = placements[0]; if (placed) writeSelection(dispatch, { element: "media", slideId: placed.slideId, ...(placed.id ? { id: placed.id } : {}) });
@@ -333,15 +359,20 @@ export function MediaLibraryHost() {
                 <Button size="sm" variant="destructive" onClick={() => { setConfirming(null); changeReferences(asset.id, null); }}>Delete</Button>
                 <Button size="sm" variant="ghost" onClick={() => setConfirming(null)}>Cancel</Button>
               </div>
-            </div> : <div className={styles.row}>
-              <Button disabled={busy} variant="outline" onClick={() => chooseMediaFile(asset.id)}>Replace</Button>
-              <Button disabled={busy} variant="ghost" aria-label={`Delete ${asset.fileName}`} onClick={() => setConfirming(asset.id)}><Trash2 /> Delete</Button>
-            </div>}
+            </div> : <>
+              <Button aria-label={`Delete ${asset.fileName}`} className={libraryStyles.delete} disabled={busy} onClick={() => setConfirming(asset.id)} size="icon-sm" title="Delete" variant="ghost"><Trash2 /></Button>
+              <div className={libraryStyles.actions}>
+                {currentSlide && currentNumber > 0 && !onCurrent
+                  ? <Button disabled={busy} size="sm" variant="outline" onClick={() => void addToSlide(asset, currentSlide, firstFrame)}>Import into slide {currentNumber}</Button>
+                  : null}
+                <Button disabled={busy} size="sm" variant="outline" onClick={() => chooseMediaFile(asset.id)}>Replace</Button>
+              </div>
+            </>}
           </article>;
         })}
         {!assets.length && !busy && <p className={styles.hint}>No media uploaded yet.</p>}
       </div>
-      <Button variant="outline" onClick={() => chooseMediaFile()}><Upload /> {busy ? "Add more (they upload next)" : "Add media"}</Button>
+      <Button variant="outline" onClick={() => chooseMediaFile()}><Upload /> {busy ? "Add more" : "Add media"}</Button>
     </section>, portalRoot)}
   </>;
 }

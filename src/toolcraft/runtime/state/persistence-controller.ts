@@ -3,7 +3,11 @@ import type { ToolcraftPersistencePayload } from "./persistence-shared";
 import type { ToolcraftState } from "./types";
 import { equalToolcraftPersistenceSnapshots } from "./persistence-snapshot-equality";
 
-export type ToolcraftPersistenceStorage = Pick<Storage, "getItem" | "setItem">;
+// Posta: a write may finish later (IndexedDB, persistence-storage.ts).
+export type ToolcraftPersistenceStorage = {
+  getItem(key: string): string | null;
+  setItem(key: string, value: string): void | Promise<void>;
+};
 
 export type ToolcraftPersistenceWriteResult =
   | { status: "disabled" | "success" }
@@ -25,7 +29,10 @@ export type ToolcraftPersistenceController = {
   dispose(): ToolcraftPersistenceWriteResult;
   flush(): ToolcraftPersistenceWriteResult;
   getStatus(): ToolcraftPersistenceStatus;
-  schedule(): void;
+  /** Posta: a change hasn't been stored yet (waiting, being written, or failed). */
+  hasUnsavedChanges(): boolean;
+  /** `changed`: called for an edit, not just to check the saved state. */
+  schedule(options?: { changed?: boolean }): void;
 };
 
 function classifyPersistenceFailure(
@@ -69,6 +76,11 @@ export function createToolcraftPersistenceController({
   let disposed = false;
   let pending = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
+  // Posta: an edit not yet stored; the write in progress (a newer one replaces
+  // it); and a write that failed, so the next flush writes even if nothing changed.
+  let unsaved = false;
+  let writing: object | undefined;
+  let writeFailed = false;
 
   if (!blockedReason && schema.persistence.storage === "localStorage" && !checkpoint.current) {
     try {
@@ -87,6 +99,7 @@ export function createToolcraftPersistenceController({
         : { status: "disabled" };
 
   const publishStatus = (nextStatus: ToolcraftPersistenceStatus): void => {
+    if (nextStatus.status === "success") unsaved = false;
     status = nextStatus;
     onStatusChange?.(status);
   };
@@ -154,11 +167,35 @@ export function createToolcraftPersistenceController({
         publishStatus(result);
         return result;
       }
-      if (equalToolcraftPersistenceSnapshots(saved, serialized)) {
+      if (equalToolcraftPersistenceSnapshots(saved, serialized) && !writeFailed) {
         checkpoint.current = { snapshot: saved };
+        // Posta: the write in progress reports how it went.
+        if (writing) return { status: "success" };
       } else {
-        storage.setItem(schema.persistence.key, serialized);
+        const written = storage.setItem(schema.persistence.key, serialized);
         checkpoint.current = { snapshot: serialized };
+        if (written) {
+          // Posta: stored later. Only the newest write reports, and success
+          // waits until no further edit is waiting to be saved.
+          const write = {};
+          writing = write;
+          if (status.status !== "pending") publishStatus({ status: "pending" });
+          written.then(
+            () => {
+              if (writing !== write) return;
+              writing = undefined;
+              writeFailed = false;
+              if (!pending) publishStatus({ status: "success" });
+            },
+            (error: unknown) => {
+              if (writing !== write) return;
+              writing = undefined;
+              writeFailed = true;
+              publishStatus({ reason: classifyPersistenceFailure(error), status: "failed" });
+            },
+          );
+          return { status: "success" };
+        }
       }
 
       const result = { status: "success" } as const;
@@ -192,7 +229,11 @@ export function createToolcraftPersistenceController({
     getStatus() {
       return status;
     },
-    schedule() {
+    hasUnsavedChanges() {
+      return unsaved && (pending || writing !== undefined || status.status !== "success");
+    },
+    schedule(options) {
+      if (options?.changed) unsaved = true;
       if (
         blockedReason === "incompatible-version" ||
         disposed ||

@@ -183,42 +183,27 @@ export function cleanSvgFile(text: string): string | null {
   return sizeSvg(withNamespace);
 }
 
-// --- Icon styles ---------------------------------------------------------------
+// --- Phosphor -----------------------------------------------------------------
 
-export type IconStyle = "fill" | "line" | "duotone";
+// Insert > Icons offers Phosphor only (MIT), in its six weights. Each icon's
+// Iconify name is "ph:<name>" for Regular and "ph:<name>-<style>" for the rest.
+export const iconStyles = ["regular", "thin", "light", "bold", "fill", "duotone"] as const;
+export type IconStyle = (typeof iconStyles)[number];
+export const phosphorPrefix = "ph";
+const styleSuffix = /-(thin|light|bold|fill|duotone)$/u;
 
-const duotoneWords = /(^|[-_])(duotone|twotone|duo)([-_]|$)/u;
-const lineWords = /(^|[-_])(outline|outlined|line|linear|light|thin|stroke)([-_]|$)/u;
-const fillWords = /(^|[-_])(fill|filled|solid|bold|glyph)([-_]|$)/u;
-
-/**
- * Narrows a search to one style. Iconify's search understands "style:fill"
- * and "style:stroke" (set-level, so it lets some outline icons through);
- * duotone has no keyword, so it is searched for by name.
- */
-export function styleQuery(query: string, style: IconStyle): string {
-  return style === "duotone" ? `${query} duotone` : `${query} style:${style === "fill" ? "fill" : "stroke"}`;
+/** "heart" in Bold → "ph:heart-bold". */
+export function phosphorIcon(name: string, style: IconStyle): string {
+  return `${phosphorPrefix}:${name}${style === "regular" ? "" : `-${style}`}`;
 }
 
-/** Whether an icon's name fits the style (names without a style word fit fill and line). */
-export function matchesIconStyle(full: string, style: IconStyle): boolean {
-  const name = parseIconName(full)?.name ?? full;
-  if (style === "duotone") return duotoneWords.test(name);
-  if (duotoneWords.test(name)) return false;
-  return style === "fill" ? !lineWords.test(name) : !fillWords.test(name);
-}
-
-/** Browse a family before typing a search (Iconify collection endpoint). */
-export async function browseIconSet(prefix: string, limit: number, signal?: AbortSignal): Promise<IconSearch> {
-  const response = await iconifyFetch(`/collection?prefix=${encodeURIComponent(prefix)}&info=true`, signal);
-  if (!response.ok) throw new Error("Couldn't load this icon family.");
-  const body = await response.json();
-  const names: unknown[] = [...(body.uncategorized ?? []), ...Object.values(body.categories ?? {}).flat()];
-  const icons = [...new Set(names.filter((name): name is string => typeof name === "string"))].map(name => `${prefix}:${name}`);
-  const info = body.info ?? {};
-  return { icons: icons.slice(0, limit), more: icons.length > limit, sets: { [prefix]: {
-    name: info.name ?? prefix, license: info.license?.title ?? null, palette: info.palette === true,
-  } } };
+/** Search results ("ph:heart", "ph:heart-bold"…) → each icon's name once, in order. */
+export function phosphorNames(icons: readonly string[]): string[] {
+  const names = icons.flatMap((full) => {
+    const parsed = parseIconName(full);
+    return parsed?.prefix === phosphorPrefix ? [parsed.name.replace(styleSuffix, "")] : [];
+  });
+  return [...new Set(names)];
 }
 
 const svgCache = new Map<string, Promise<string>>();

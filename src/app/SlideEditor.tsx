@@ -49,7 +49,6 @@ import {
   clamp,
   isTextColorRole,
   removeTextBox,
-  textEffectDefaults,
   resolveLetterSpacing,
   resolveLineHeight,
   updateTextBox,
@@ -1006,8 +1005,9 @@ function TextBoxInput({
         style={{
           color,
           // Shadow and outline show while typing, like on the slide.
-          ...(box.effect === "shadow" ? { textShadow: `0 ${box.fontSize * 0.06 * cssScale}px ${box.fontSize * 0.15 * cssScale}px ${box.effectColor ?? textEffectDefaults.shadow}` } : {}),
-          ...(box.effect === "outline" ? { WebkitTextStroke: `${box.fontSize * 0.08 * cssScale}px ${box.effectColor ?? textEffectDefaults.outline}`, paintOrder: "stroke fill" } : {}),
+          ...(box.effects?.shadow ? { textShadow: `0 ${box.fontSize * 0.06 * cssScale}px ${box.fontSize * 0.15 * cssScale}px ${box.effects.shadow.color}` } : {}),
+          // The stroke is centered on the outline: twice the width, the letters drawn over its inner half.
+          ...(box.effects?.outline ? { WebkitTextStroke: `${box.effects.outline.width * 2 * cssScale}px ${box.effects.outline.color}`, paintOrder: "stroke fill" } : {}),
           fontFamily: cssFontFamily(box.family, box.fontSource, box.fontFace),
           fontSize: box.fontSize * cssScale,
           fontStyle: box.fontStyle,

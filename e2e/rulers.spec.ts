@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { openPosta, settledCanvasHash } from "./posta-test-helpers";
+import { openPosta, settledCanvasHash, reloadPosta } from "./posta-test-helpers";
 
 test("ruler guides track slide coordinates and remain editor-only", async ({ page }) => {
   await openPosta(page);
@@ -50,7 +50,7 @@ test("ruler guides track slide coordinates and remain editor-only", async ({ pag
   await vertical.focus();
   await page.keyboard.press('ArrowRight');
   await expect(vertical).toHaveAttribute('data-position', String(moved + 1));
-  await page.reload();
+  await reloadPosta(page);
   await expect(vertical).toHaveAttribute('data-position', String(moved + 1));
   // Drag the horizontal guide back onto the ruler to delete it.
   const horizontalBox = (await horizontal.boundingBox())!;

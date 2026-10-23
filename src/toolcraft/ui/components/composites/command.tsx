@@ -383,7 +383,8 @@ function CommandShortcut({ className, ...props }: SafeComposedHostElementProps<"
     <span
       data-slot="command-shortcut"
       className={cn(
-        "ml-auto text-[0.625rem] tracking-widest text-[color:color-mix(in_oklab,var(--foreground)_60%,transparent)] group-data-highlighted/command-item:text-[color:color-mix(in_oklab,var(--foreground)_95%,transparent)] group-data-[active=true]/command-item:text-[color:var(--foreground)]",
+        // Posta: no text smaller than 12 px (was 10 px).
+        "ml-auto text-xs tracking-widest text-[color:color-mix(in_oklab,var(--foreground)_60%,transparent)] group-data-highlighted/command-item:text-[color:color-mix(in_oklab,var(--foreground)_95%,transparent)] group-data-[active=true]/command-item:text-[color:var(--foreground)]",
         className,
       )}
       {...sanitizeComposedHostProps(props)}

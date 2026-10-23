@@ -226,11 +226,7 @@ export function BrandPanel({ dispatch, state }: Pick<ToolcraftCustomControlRende
             </div>
           </div>
         ) : null}
-        <p className={styles.hint}>
-          {logos.length > 0
-            ? "Drag a logo onto any slide, or click it to add it to the selected slide."
-            : "Upload as many as you like. SVG stays sharp at any size; PNG works too, keep it transparent."}
-        </p>
+        <p className={styles.hint}>SVG or PNG</p>
       </div>
 
       <div className={`${styles.stack} ${styles.group}`}>
@@ -265,7 +261,7 @@ export function BrandPanel({ dispatch, state }: Pick<ToolcraftCustomControlRende
           return (
             <div aria-label="Remove font?" className={styles.confirm} role="group">
               <p className={styles.hint}>
-                {usedOn(uses)}Remove {file.fileName}?{uses.length ? " That text falls back to the system font until you upload it again." : ""}
+                {usedOn(uses)}Remove {file.fileName}?{uses.length ? " Its text switches to the system font." : ""}
               </p>
               <div className={styles.row}>
                 <Button onClick={() => { dispatch({ mediaId: file.assetId, type: "media.delete" }); setConfirming(null); }} size="sm" type="button" variant="destructive">Remove</Button>
@@ -277,7 +273,7 @@ export function BrandPanel({ dispatch, state }: Pick<ToolcraftCustomControlRende
         <Button onClick={chooseFontFiles} type="button" variant="outline">
           <Upload /> Upload font
         </Button>
-        <p className={styles.hint}>TTF, OTF or WOFF. Uploaded fonts are saved in this browser. Fonts installed on this computer are available from the font menu.</p>
+        <p className={styles.hint}>TTF, OTF or WOFF</p>
       </div>
     </div>
   );

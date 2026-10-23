@@ -10,6 +10,7 @@ import {
   type ToolcraftPersistenceStatus,
 } from "../../composition/public-persistence";
 import { persistedTimeline } from "../../modules/built-ins/timeline/core/persistence";
+import { getToolcraftWorkspaceStorage, type ToolcraftWorkspaceStorage } from "../../state/persistence-storage";
 import { getToolcraftPersistedValueTargets } from "../../state/persistence-value-targets";
 import type { ToolcraftExternalStore } from "../../state/toolcraft-external-store";
 import type { ToolcraftState } from "../../state/types";
@@ -114,9 +115,9 @@ export function useToolcraftPersistence(
     }
 
     let mounted = true;
-    let storage: Storage | undefined;
+    let storage: ToolcraftWorkspaceStorage | undefined;
     try {
-      storage = window[options.storageKind ?? "localStorage"];
+      storage = getToolcraftWorkspaceStorage(options.storageKind);
     } catch {
       // Let the controller report its existing unavailable-storage result.
     }
@@ -132,9 +133,9 @@ export function useToolcraftPersistence(
       schema,
       storage,
     });
-    const scheduleWhenHydrated = (): void => {
+    const scheduleWhenHydrated = (changed = false): void => {
       if (!isPersistenceHydrationPending(store.getCommittedState(), persistence.include)) {
-        controller.schedule();
+        controller.schedule({ changed });
       }
     };
     const unsubscribe = store.subscribeSelector(
@@ -144,20 +145,31 @@ export function useToolcraftPersistence(
           persistence.include,
           persistence.additionalValueTargets,
         ),
-      scheduleWhenHydrated,
+      () => scheduleWhenHydrated(true),
       persistedStateReferencesEqual,
     );
     const handlePageHide = (): void => {
       prepareToolcraftPersistenceFlush(store);
       controller.flush();
     };
+    // Posta: closing or reloading the tab while an edit isn't stored yet (or
+    // can't be) asks first. The save starts now; the browser shows its own
+    // "Leave site?" prompt.
+    const handleBeforeUnload = (event: BeforeUnloadEvent): void => {
+      if (!controller.hasUnsavedChanges()) return;
+      handlePageHide();
+      event.preventDefault();
+      event.returnValue = "";
+    };
 
     window.addEventListener("pagehide", handlePageHide);
+    window.addEventListener("beforeunload", handleBeforeUnload);
     scheduleWhenHydrated();
 
     return () => {
       mounted = false;
       window.removeEventListener("pagehide", handlePageHide);
+      window.removeEventListener("beforeunload", handleBeforeUnload);
       unsubscribe();
       controller.dispose();
     };

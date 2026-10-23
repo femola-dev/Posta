@@ -4,6 +4,7 @@ import {
   parseToolcraftPersistenceSnapshotResult,
   type ToolcraftPersistenceCheckpoint,
 } from "../../composition/public-persistence";
+import { getToolcraftWorkspaceStorage } from "../../state/persistence-storage";
 import type { ToolcraftInitialState } from "../../state/types";
 
 export type ToolcraftPersistenceBootstrap = {
@@ -25,8 +26,15 @@ export function readToolcraftPersistenceBootstrap(
   }
 
   try {
-    const snapshot = window[storageKind].getItem(storageKey);
-    const checkpoint = { current: { snapshot } };
+    const storage = getToolcraftWorkspaceStorage(storageKind);
+    const snapshot = storage.getItem(storageKey);
+    // Posta: storage that couldn't be opened still shows what it read, and
+    // reports that it can't save from the start instead of after an edit.
+    const checkpoint: ToolcraftPersistenceCheckpoint = {
+      current: storage.unavailable
+        ? { reason: storage.unavailable.name === "QuotaExceededError" ? "quota" : "unavailable", status: "failed" }
+        : { snapshot },
+    };
     const parsed = parseToolcraftPersistenceSnapshotResult(schema, snapshot);
 
     if (parsed.kind === "incompatible-version") {

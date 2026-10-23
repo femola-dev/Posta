@@ -119,6 +119,12 @@ function getActionCommand(action: ToolcraftActionSchema): ToolcraftActionCommand
   }
 }
 
+/** Posta: runs synchronously in the click that starts any panel action. */
+let toolcraftActionStartHook: ((action: ToolcraftActionSchema) => void) | undefined;
+export function installToolcraftActionStartHook(hook: ((action: ToolcraftActionSchema) => void) | undefined): void {
+  toolcraftActionStartHook = hook;
+}
+
 export function useControlsPanelActions({
   dispatch,
   getState,
@@ -256,6 +262,9 @@ export function useControlsPanelActions({
     action: ToolcraftActionSchema,
     options: { trackFooterPending?: boolean } = {},
   ): void {
+    // Posta: still inside the click, so the app can ask for what needs a user
+    // gesture (the export folder) before a long export starts.
+    toolcraftActionStartHook?.(action);
     const actionId = nextActionIdRef.current;
     nextActionIdRef.current += 1;
     latestActionIdRef.current = actionId;

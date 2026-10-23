@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { readFileSync } from 'node:fs';
-import { fixtures, openPosta, openMediaLibrary, setGuides, settledCanvasHash, downloadImage, mediaPanel } from './posta-test-helpers';
+import { fixtures, openPosta, openMediaLibrary, setGuides, settledCanvasHash, downloadImage, mediaPanel, selectSlide, setSlideCount, uploadSlide, reloadPosta } from './posta-test-helpers';
 
 test('uploads create multiple frames, library replaces and deletes, exports preserve the background', async ({ page }) => {
   await openPosta(page);
@@ -56,7 +56,7 @@ test('uploads create multiple frames, library replaces and deletes, exports pres
     return [...ctx.getImageData(5, 5, 1, 1).data];
   }, readFileSync((await image.path())!).toString('base64'));
   expect(corner).toEqual([0, 0, 0, 255]);
-  await page.reload();
+  await reloadPosta(page);
   // Reload restores media from IndexedDB before the editor mounts.
   await expect(frames).toHaveCount(2, { timeout: 15_000 });
   // With nothing selected the library opens from Insert.
@@ -74,4 +74,33 @@ test('uploads create multiple frames, library replaces and deletes, exports pres
   await page.getByRole('button', { name: 'Redo', exact: true }).click();
   await expect(frames).toHaveCount(1);
   await page.screenshot({ path: '/tmp/posta-media-library.png' });
+});
+
+test('media already uploaded can be imported into another slide, as often as needed', async ({ page }) => {
+  await openPosta(page);
+  await setGuides(page, false);
+  await uploadSlide(page, 1, fixtures.photo);
+  await setSlideCount(page, 2);
+  await selectSlide(page, 2);
+  await openMediaLibrary(page);
+  const library = page.getByRole('dialog', { name: 'Uploaded media' });
+  const item = library.locator('[data-media-library-item]');
+  await expect(item).toHaveCount(1);
+  // Delete is an icon in the card's top-right corner, and nothing scrolls sideways.
+  const card = (await item.boundingBox())!;
+  const remove = (await item.getByRole('button', { name: 'Delete posta-photo.png', exact: true }).boundingBox())!;
+  expect(card.x + card.width - (remove.x + remove.width)).toBeLessThan(12);
+  expect(remove.y - card.y).toBeLessThan(12);
+  expect(await library.locator('[data-media-library-item]').first().evaluate((node) => {
+    const list = node.parentElement!;
+    return list.scrollWidth - list.clientWidth;
+  })).toBeLessThanOrEqual(0);
+  await item.getByRole('button', { name: 'Import into slide 2', exact: true }).click();
+  await expect(page.locator('[data-posta-slide="2"] [data-posta-media-frame]')).toHaveCount(1);
+  await expect(item).toContainText('Slide 1, 2');
+  // Already on slide 2: nothing to import there now.
+  await expect(item.getByRole('button', { name: /Import into slide/u })).toHaveCount(0);
+  // Same size as the frame on slide 1.
+  const sizes = await Promise.all([1, 2].map(async (n) => (await page.locator(`[data-posta-slide="${n}"] [data-posta-media-frame]`).boundingBox())!));
+  expect(Math.round(sizes[1]!.width)).toBe(Math.round(sizes[0]!.width));
 });

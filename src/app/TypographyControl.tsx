@@ -19,9 +19,12 @@ import {
   InputGroupAddon,
   InputGroupButton,
   InputGroupInput,
+  ControlFieldLabel,
+  Field,
   PanelAssetIcon,
-  Segmented,
   StaticSelect,
+  ToggleGroup,
+  ToggleGroupItem,
 } from "@/toolcraft/ui";
 
 import { setEditingTextId } from "../posta/editor-ui";
@@ -40,6 +43,10 @@ import {
   type TextAlignH,
   type TextAlignV,
   type TextBox,
+  defaultTextEffect,
+  outlineWidthRange,
+  textEffectOrder,
+  withTextEffect,
   type TextEffect,
   type TextStyle,
   textEffectDefaults,
@@ -443,10 +450,11 @@ function SizeField({ onCommit, value }: Readonly<{ onCommit: (value: number) => 
 }
 
 /**
- * The text Effect, under the color in Selection (ColorControl.tsx renders
- * it, as the Figma panel design orders them): None, Shadow, Outline or
- * Highlight, then the effect's color and opacity, and a trash key that
- * clears the effect (the same as None).
+ * The text effects, under the color in Selection (ColorControl.tsx renders
+ * them, as the Figma panel design orders them). Shadow, Outline and Highlight
+ * can be on together; None removes them all. Each effect on shows its color
+ * and opacity and a trash key that removes just that effect; Outline also
+ * has its width in slide pixels.
  */
 export function TextEffectControl({ dispatch, state }: Pick<ToolcraftCustomControlRendererProps, "dispatch" | "state">) {
   const { layout, layoutValue, selection, slide } = readEditorContext(state);
@@ -455,52 +463,115 @@ export function TextEffectControl({ dispatch, state }: Pick<ToolcraftCustomContr
   const box = boxes[0];
   if (!box || !slide) return null;
   const slideId = slide.id;
-  const setEffect = (value: string) => {
-    let next = layout;
-    for (const item of boxes) {
-      const { effect: _effect, effectColor: _color, ...rest } = item;
-      next = { ...next, texts: next.texts.map((entry) => entry.id === item.id ? (value === "none" ? rest : { ...rest, effect: value as TextEffect }) : entry) };
-    }
-    writeSlideLayout(dispatch, layoutValue, slideId, next, { label: value === "none" ? "Remove text effect" : "Change text effect" });
+  const effects = box.effects ?? {};
+  const active = textEffectOrder.filter((effect) => effects[effect]);
+  const write = (change: (item: TextBox) => TextBox, label: string, historyGroup?: string) => {
+    const next = { ...layout, texts: layout.texts.map((entry) => (textIds.includes(entry.id) ? change(entry) : entry)) };
+    writeSlideLayout(dispatch, layoutValue, slideId, next, { ...(historyGroup ? { historyGroup } : {}), label });
   };
-  const effectColor = box.effect ? box.effectColor ?? textEffectDefaults[box.effect] : null;
-  const colorName = box.effect === "shadow" ? "Shadow color" : box.effect === "outline" ? "Outline color" : "Highlight color";
+  const setActive = (pressed: readonly string[]) => {
+    if (pressed.includes("none") && active.length > 0) {
+      write((item) => textEffectOrder.reduce((next, effect) => withTextEffect(next, effect, null), item), "Remove text effects");
+      return;
+    }
+    const wanted = textEffectOrder.filter((effect) => pressed.includes(effect));
+    write((item) => textEffectOrder.reduce((next, effect) => {
+      const has = Boolean(next.effects?.[effect]);
+      if (wanted.includes(effect) === has) return next;
+      return withTextEffect(next, effect, has ? null : defaultTextEffect(effect, next.fontSize));
+    }, item), "Change text effects");
+  };
+  const labels: Readonly<Record<TextEffect, string>> = { highlight: "Highlight", outline: "Outline", shadow: "Shadow" };
   return (
     <div className={styles.effectBlock} data-posta-text-effect="">
-      <Segmented
-        name="Effect"
-        onValueChange={setEffect}
-        options={[
-          { label: "None", value: "none" },
-          { label: "Shadow", value: "shadow" },
-          { label: "Outline", value: "outline" },
-          { label: "Highlight", value: "highlight" },
-        ]}
-        value={box.effect ?? "none"}
-      />
-      {effectColor ? (
-        <div className={styles.effectColorRow}>
-          <div className={styles.grow}>
-            <ColorOpacity
-              hex={effectColor.slice(0, 7)}
-              name={colorName}
-              onValueChange={(value, meta) => {
-                // The opacity is the color's alpha: a shadow's softness.
-                const next = readHexColor(withColorOpacity(value.hex, value.opacity));
-                if (!next) return;
-                let updated = layout;
-                for (const item of boxes) updated = updateTextBox(updated, item.id, { effectColor: next });
-                writeSlideLayout(dispatch, layoutValue, slideId, updated, { historyGroup: gestureGroup(meta, `text-effect-color-${slideId}`), label: "Change effect color" });
-              }}
-              opacity={colorOpacity(effectColor)}
-              showLabel
-            />
+      <Field className="min-w-0 gap-2">
+        <ControlFieldLabel>Effect</ControlFieldLabel>
+        <ToggleGroup
+          aria-label="Effect"
+          className="w-full"
+          multiple
+          onValueChange={(pressed) => setActive(pressed)}
+          value={active.length > 0 ? [...active] : ["none"]}
+          variant="outline"
+        >
+          {(["none", ...textEffectOrder] as const).map((value) => (
+            <ToggleGroupItem aria-label={value === "none" ? "None" : labels[value]} className="min-w-0 flex-1" key={value} value={value}>
+              {value === "none" ? "None" : labels[value]}
+            </ToggleGroupItem>
+          ))}
+        </ToggleGroup>
+      </Field>
+      {active.map((effect) => {
+        const current = effects[effect]!;
+        return (
+          <div className={styles.effectColorRow} data-posta-text-effect-row={effect} key={effect}>
+            <div className={styles.grow}>
+              <ColorOpacity
+                hex={current.color.slice(0, 7)}
+                name={`${labels[effect]} color`}
+                onValueChange={(value, meta) => {
+                  // The opacity is the color's alpha: a shadow's softness.
+                  const color = readHexColor(withColorOpacity(value.hex, value.opacity));
+                  if (!color) return;
+                  write(
+                    (item) => withTextEffect(item, effect, { ...(item.effects?.[effect] ?? defaultTextEffect(effect, item.fontSize)), color }),
+                    `Change ${effect} color`,
+                    gestureGroup(meta, `text-${effect}-color-${slideId}`),
+                  );
+                }}
+                opacity={colorOpacity(current.color)}
+                showLabel
+              />
+            </div>
+            {effect === "outline" && effects.outline ? (
+              <OutlineWidthField
+                onCommit={(width) => write(
+                  (item) => withTextEffect(item, "outline", { color: item.effects?.outline?.color ?? textEffectDefaults.outline, width }),
+                  "Change outline width",
+                )}
+                value={effects.outline.width}
+              />
+            ) : null}
+            <button
+              aria-label={`Remove ${effect}`}
+              className={styles.trashKey}
+              onClick={() => write((item) => withTextEffect(item, effect, null), `Remove ${effect}`)}
+              title={`Remove ${effect}`}
+              type="button"
+            >
+              <PanelAssetIcon size={14} src={trashIcon} />
+            </button>
           </div>
-          <button aria-label="Remove effect" className={styles.trashKey} onClick={() => setEffect("none")} title="Remove effect" type="button">
-            <PanelAssetIcon size={14} src={trashIcon} />
-          </button>
-        </div>
-      ) : null}
+        );
+      })}
     </div>
+  );
+}
+
+/** The outline's width in slide pixels: how far it reaches outside the letters. */
+function OutlineWidthField({ onCommit, value }: Readonly<{ onCommit: (value: number) => void; value: number }>) {
+  const shown = String(value);
+  const [draft, setDraft] = useState(shown);
+  useEffect(() => setDraft(shown), [shown]);
+  const commit = () => {
+    const parsed = Math.round(Number.parseFloat(draft));
+    if (Number.isFinite(parsed) && parsed !== value) onCommit(Math.min(outlineWidthRange.max, Math.max(outlineWidthRange.min, parsed)));
+    else setDraft(shown);
+  };
+  return (
+    <InputGroup className={styles.outlineWidth}>
+      <InputGroupInput
+        aria-label="Outline width"
+        inputMode="numeric"
+        onBlur={commit}
+        onChange={(event) => setDraft(event.target.value)}
+        onKeyDown={(event) => {
+          if (event.key === "Enter") event.currentTarget.blur();
+          if (event.key === "Escape") setDraft(shown);
+        }}
+        value={draft}
+      />
+      <InputGroupAddon align="inline-end">px</InputGroupAddon>
+    </InputGroup>
   );
 }

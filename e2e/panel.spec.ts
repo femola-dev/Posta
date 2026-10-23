@@ -18,6 +18,7 @@ import {
   slideEditor,
   waitForSelectionReveal,
   selectedLayers,
+  readSavedWorkspace,
 } from "./posta-test-helpers";
 
 const sectionTitles = (page: import("@playwright/test").Page) =>
@@ -124,18 +125,17 @@ test("Shapes and Icons are separate popovers, and inserting opens a collapsed Se
   await expect(page.getByRole("button", { exact: true, name: "Insert ph:heart" })).toHaveCount(0);
   await page.keyboard.press("Escape");
 
-  // Families are available immediately; All icon sets keeps curated categories.
+  // Phosphor icons only: curated categories, then a search within Phosphor.
   await insertPanel(page).getByRole("button", { exact: true, name: "Icons" }).click();
-  await page.getByRole("combobox", {name: "Icon family"}).click();
-  await page.getByRole("option", {name: "All icon sets", exact:true}).click();
+  await expect(page.getByRole("combobox", { name: "Icon family" })).toHaveCount(0);
   await expect(page.getByRole("button", { exact: true, name: "Insert ph:heart" })).toBeVisible();
   await page.getByRole("textbox", { exact: true, name: "Search icons" }).fill("heart");
-  await expect(page.getByRole("button", { exact: true, name: "Insert mdi:heart-pulse" })).toBeVisible();
-  expect(iconify.some((request) => request.startsWith("/search?") && request.includes("query=heart+style%3Astroke"))).toBe(true);
-  await page.getByRole("button", { exact: true, name: "Insert mdi:heart-pulse" }).click();
+  await expect(page.getByRole("button", { exact: true, name: "Insert ph:heartbeat" })).toBeVisible();
+  expect(iconify.some((request) => request.startsWith("/search?") && request.includes("prefix=ph"))).toBe(true);
+  await page.getByRole("button", { exact: true, name: "Insert ph:heartbeat" }).click();
   await expect(page.locator("[data-posta-icons]")).toHaveCount(0);
-  await expect(page.locator("[data-posta-layers]")).toContainText("Icon · heart pulse");
-  expect(iconify).toContain("/mdi/heart-pulse.svg");
+  await expect(page.locator("[data-posta-layers]")).toContainText("Icon · heartbeat");
+  expect(iconify).toContain("/ph/heartbeat.svg");
   // A square icon stays square.
   await expect(selectionPanel(page).getByRole("textbox", { exact: true, name: "Height" })).toHaveValue("240");
   await expect(selectionPanel(page).getByRole("textbox", { exact: true, name: "Color Picker hex" })).toBeVisible();
@@ -152,8 +152,8 @@ test("Shapes > Custom SVG inserts an uploaded SVG, cleaned and in its own propor
   await expect(selectionPanel(page).getByRole("textbox", { exact: true, name: "Width" })).toHaveValue("240");
   await expect(selectionPanel(page).getByRole("textbox", { exact: true, name: "Height" })).toHaveValue("120");
   // Scripts and event handlers are not saved.
-  await expect.poll(() => page.evaluate(() => localStorage.getItem("toolcraft:posta:state:v2") ?? "")).toContain("viewBox");
-  const saved = await page.evaluate(() => localStorage.getItem("toolcraft:posta:state:v2") ?? "");
+  await expect.poll(() => readSavedWorkspace(page)).toContain("viewBox");
+  const saved = await readSavedWorkspace(page);
   expect(saved).not.toContain("alert(");
 });
 
@@ -164,12 +164,10 @@ test("Brand holds the logos and fonts", async ({ page }) => {
   await expect(brand.getByRole("button", { exact: true, name: "Upload font" })).toBeVisible();
 });
 
-test("Icons: 50 to start in category clusters, a style switch, one category at a time, and style-filtered search", async ({ page }) => {
+test("Icons: Phosphor only, 50 to start in categories, six styles, one category at a time, and search", async ({ page }) => {
   const iconify = await mockIconify(page);
   await openPosta(page);
   await insertPanel(page).getByRole("button", { exact: true, name: "Icons" }).click();
-  await page.getByRole("combobox", {name: "Icon family"}).click();
-  await page.getByRole("option", {name: "All icon sets", exact:true}).click();
   const picker = page.locator("[data-posta-icons]");
   const tiles = picker.getByRole("button", { name: /^Insert / });
   const clusters = picker.locator("[data-posta-icon-cluster]");
@@ -177,11 +175,15 @@ test("Icons: 50 to start in category clusters, a style switch, one category at a
   await expect(clusters).toHaveCount(10);
   await expect(clusters.first().locator("span").first()).toHaveText("Popular");
 
-  // The style switch changes every icon: line by default, then fill, duotone.
+  // The style changes every icon: Regular by default, then Bold, Duotone.
+  const chooseStyle = async (style: string) => {
+    await picker.getByRole("combobox", { name: "Icon style" }).click();
+    await page.getByRole("option", { exact: true, name: style }).click();
+  };
   await expect(tiles.first()).toHaveAccessibleName("Insert ph:heart");
-  await picker.getByRole("radio", { name: "Fill" }).or(picker.getByRole("button", { exact: true, name: "Fill" })).first().click();
-  await expect(tiles.first()).toHaveAccessibleName("Insert ph:heart-fill");
-  await picker.getByRole("radio", { name: "Duotone" }).or(picker.getByRole("button", { exact: true, name: "Duotone" })).first().click();
+  await chooseStyle("Bold");
+  await expect(tiles.first()).toHaveAccessibleName("Insert ph:heart-bold");
+  await chooseStyle("Duotone");
   await expect(tiles.first()).toHaveAccessibleName("Insert ph:heart-duotone");
 
   // One category shows all of its icons.
@@ -191,19 +193,13 @@ test("Icons: 50 to start in category clusters, a style switch, one category at a
   await expect(tiles).toHaveCount(20);
   await expect(tiles.first()).toHaveAccessibleName("Insert ph:arrow-right-duotone");
 
-  // Searching in duotone asks Iconify for duotone icons and keeps only those,
-  // grouped by icon set.
-  await picker.getByRole("radio", { name: "Fill" }).or(picker.getByRole("button", { exact: true, name: "Fill" })).first().click();
+  // A search looks in Phosphor only and shows each icon once, in the chosen style.
+  await chooseStyle("Fill");
   await picker.getByRole("textbox", { exact: true, name: "Search icons" }).fill("heart");
-  await expect(picker.getByRole("button", { exact: true, name: "Insert mdi:heart" })).toBeVisible();
-  // Fill drops the outline icon from the results.
-  await expect(picker.getByRole("button", { exact: true, name: "Insert mdi:heart-outline" })).toHaveCount(0);
-  expect(iconify.some((request) => request.includes("query=heart+style%3Afill"))).toBe(true);
-  await expect(clusters).toHaveCount(1);
-  await expect(clusters.first()).toContainText("Material Design Icons");
-  await picker.getByRole("radio", { name: "Duotone" }).or(picker.getByRole("button", { exact: true, name: "Duotone" })).first().click();
-  await expect(picker).toContainText('No duotone icons match "heart"');
-  expect(iconify.some((request) => request.includes("query=heart+duotone"))).toBe(true);
+  await expect(tiles).toHaveCount(2);
+  await expect(tiles.first()).toHaveAccessibleName("Insert ph:heart-fill");
+  await expect(tiles.nth(1)).toHaveAccessibleName("Insert ph:heartbeat-fill");
+  expect(iconify.some((request) => request.includes("query=heart") && request.includes("prefix=ph"))).toBe(true);
 });
 
 test("Selection's color swatch opens the picker just outside the panel", async ({ page }) => {

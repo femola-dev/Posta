@@ -1,6 +1,7 @@
 // Golden fixtures: workspaces saved by the frozen 0.1.0.0, 0.2.0.0 and 0.3.0.0 builds (each
-// with a photo, a logo file, an uploaded font and a typed text box), loaded
-// the way the app loads them and upgraded to the current format.
+// with a photo, a logo file, an uploaded font and a typed text box) and by
+// 0.4.4.0 (text with a highlight in its own color and a default shadow),
+// loaded the way the app loads them and upgraded to the current format.
 
 import { describe, expect, it } from "vitest";
 
@@ -10,8 +11,9 @@ import { appSchema } from "../app/app-schema";
 import workspaceV2 from "./__fixtures__/workspace-v0.1.0.0.json";
 import workspaceV3 from "./__fixtures__/workspace-v0.2.0.0.json";
 import workspaceV4 from "./__fixtures__/workspace-v0.3.0.0.json";
-import { postaDataVersion, readPostaDataVersion, upgradeSlideLogos, upgradeWorkspace } from "./deck-migrations";
-import { readSlideLayout } from "./layout";
+import workspaceV0440 from "./__fixtures__/workspace-v0.4.4.0.json";
+import { postaDataVersion, readPostaDataVersion, upgradeSlideLogos, upgradeTextEffects, upgradeWorkspace } from "./deck-migrations";
+import { readSlideLayout, textEffectDefaults } from "./layout";
 import { postaTargets, readDeck, type MediaAsset } from "./slide-model";
 
 type Loaded = { canvasSize: { height: number; width: number }; mediaAssets: readonly MediaAsset[]; values: Record<string, unknown> };
@@ -33,7 +35,10 @@ const logoFrame = { height: 100, width: 200, x: 800, y: 72 };
 function upgrade(workspace: Loaded): Record<string, unknown> {
   const values = { ...workspace.values };
   const upgraded = upgradeWorkspace(values, workspace.mediaAssets, workspace.canvasSize);
-  if (upgraded) values[postaTargets.deck] = upgraded.deck;
+  if (upgraded) {
+    values[postaTargets.deck] = upgraded.deck;
+    if (upgraded.layoutValue !== null) values[postaTargets.layout] = upgraded.layoutValue;
+  }
   const logo = workspace.mediaAssets.find((asset) => asset.sourceTarget === postaTargets.logo);
   const logos = upgradeSlideLogos(values, workspace.mediaAssets, logo ? { assetId: logo.id, frame: logoFrame } : null);
   if (logos) {
@@ -88,6 +93,35 @@ describe("saved work from older versions", () => {
     expect(deck.format).toBe("carousel");
     expect(values[postaTargets.layout]).toEqual(workspace.values[postaTargets.layout]);
     expect(texts(values, "slide-1")).toContain("Hello v4");
+  });
+
+  it("0.4.4.0: each text's one effect becomes its effects, in the same color", () => {
+    const workspace = load(workspaceV0440);
+    const values = upgrade(workspace);
+    expect(readDeck(values, workspace.mediaAssets).postaDataVersion).toBe(postaDataVersion);
+    const saved = (values[postaTargets.layout] as Record<string, { texts: Record<string, unknown>[] }>)["slide-1"]!.texts;
+    // The old fields are gone from what is saved.
+    for (const box of saved) {
+      expect(box).not.toHaveProperty("effect");
+      expect(box).not.toHaveProperty("effectColor");
+    }
+    const [highlighted, shadowed] = readSlideLayout(values[postaTargets.layout], "slide-1").texts;
+    expect(highlighted!.effects).toEqual({ highlight: { color: "#204080" } });
+    expect(shadowed!.effects).toEqual({ shadow: { color: textEffectDefaults.shadow } });
+    expect(texts(values, "slide-1")).toEqual(["Outlined", "Shadowed"]);
+  });
+});
+
+describe("text effects saved before data version 2", () => {
+  it("an outline keeps the width it was drawn with: 8% of the font size", () => {
+    const layout = { s: { texts: [{ effect: "outline", fontSize: 100, id: "t", text: "Hi" }] } };
+    const upgraded = upgradeTextEffects(layout);
+    expect(readSlideLayout(upgraded, "s").texts[0]!.effects).toEqual({ outline: { color: "#000000", width: 8 } });
+    // Read as is (before the upgrade runs) it looks the same.
+    expect(readSlideLayout(layout, "s").texts[0]!.effects).toEqual({ outline: { color: "#000000", width: 8 } });
+    // Nothing to upgrade a second time.
+    expect(upgradeTextEffects(upgraded)).toBeNull();
+    expect(upgradeTextEffects({ s: { texts: [{ id: "t", text: "Plain" }] } })).toBeNull();
   });
 });
 

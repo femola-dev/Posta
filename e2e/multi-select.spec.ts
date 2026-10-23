@@ -13,18 +13,17 @@ import {
   textBoxes,
   typeIntoEditingBox,
   selectedLayers,
+  readSavedWorkspace,
 } from "./posta-test-helpers";
 
 type SavedVector = { color: string; id: string; x: number; y: number };
 
 /** The saved layout of slide 1's shapes, once the workspace has been written. */
 async function savedVectors(page: Page): Promise<SavedVector[]> {
-  return page.evaluate(() => {
-    const saved = JSON.parse(localStorage.getItem("toolcraft:posta:state:v2") ?? "{}");
-    const layout = saved.state?.values?.["slides.layout"] ?? {};
-    const slide = Object.values(layout)[0] as { vectors?: SavedVector[] } | undefined;
-    return slide?.vectors ?? [];
-  });
+  const saved = JSON.parse((await readSavedWorkspace(page)) || "{}");
+  const layout = saved.state?.values?.["slides.layout"] ?? {};
+  const slide = Object.values(layout)[0] as { vectors?: SavedVector[] } | undefined;
+  return slide?.vectors ?? [];
 }
 
 const shapes = (page: Page) => page.locator("[data-posta-slide='1'] [data-posta-vector]");

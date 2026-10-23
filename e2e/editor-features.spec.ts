@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
-import { openPosta, setSlideCount, insertVector, selectionPanel, commitField, uploadSlide, fixtures, gifFrameCount, selectSlide, setGuides, exportFromFooter } from "./posta-test-helpers";
+import { openPosta, setSlideCount, insertVector, selectionPanel, commitField, uploadSlide, fixtures, gifFrameCount, selectSlide, setGuides, exportFromFooter, reloadPosta } from "./posta-test-helpers";
 
 
 test("custom format and whole-slide selection/deletion", async ({ page }) => {
@@ -46,7 +46,7 @@ test("layer arrangement, opacity and temporary spacing rulers", async ({page}) =
   const opacity = selectionPanel(page).getByRole('textbox', {name:'Color Picker opacity', exact:true});
   await opacity.fill('0'); await opacity.press('Enter');
   await expect(opacity).toHaveValue('0');
-  await page.reload();
+  await reloadPosta(page);
   await expect(page.locator('[data-posta-vector]').first()).toHaveCSS('z-index','2');
 });
 
@@ -65,16 +65,11 @@ test("Shift resize preserves media proportions", async ({page}) => {
   expect(after.width / after.height).toBeCloseTo(before.width / before.height, 2);
 });
 
-test("icon families browse and preview real SVG data", async ({page}) => {
-  await page.route(/^https:\/\/api\.(iconify\.design|simplesvg\.com|unisvg\.com)\//, route => {
-    const url = new URL(route.request().url());
-    if(url.pathname === '/collection') return route.fulfill({json:{uncategorized:['heart'], info:{name:'Lucide',license:{title:'ISC'}}}});
-    return route.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path fill="currentColor" d="M2 2h20v20H2z"/></svg>'});
-  });
+test("Phosphor icons preview real SVG data and insert", async ({page}) => {
+  await page.route(/^https:\/\/api\.(iconify\.design|simplesvg\.com|unisvg\.com)\//, route => route.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path fill="currentColor" d="M2 2h20v20H2z"/></svg>'}));
   await openPosta(page);
   await page.getByRole('button',{name:'Icons',exact:true}).click();
-  await expect(page.getByRole('combobox',{name:'Icon family'})).toBeVisible();
-  const tile = page.getByRole('button',{name:'Insert lucide:heart',exact:true});
+  const tile = page.getByRole('button',{name:'Insert ph:heart',exact:true});
   await expect(tile.locator('[data-mask]')).toHaveAttribute('style', /data:image\/svg/);
   await tile.click();
   await expect(page.locator('[data-posta-vector]')).toHaveCount(1);

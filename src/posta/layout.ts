@@ -24,15 +24,26 @@ export type LineHeight =
   | Readonly<{ unit: "percent"; value: number }>
   | Readonly<{ unit: "px"; value: number }>;
 
-// A text effect drawn behind the letters (shadow), around them (outline) or
-// behind each line (highlight), in `effectColor`.
+// Text effects, any of them together: a shadow behind the letters, an outline
+// around them (`width` slide pixels outside each letter) and a highlight bar
+// behind each line, each in its own color. Saved work before data version 2
+// had one `effect` with an optional `effectColor`; readTextBox reads it.
 export type TextEffect = "shadow" | "outline" | "highlight";
+export const textEffectOrder: readonly TextEffect[] = ["shadow", "outline", "highlight"];
 export const textEffectDefaults: Readonly<Record<TextEffect, string>> = { highlight: "#FF5A36", outline: "#000000", shadow: "#00000099" };
+export type TextEffects = Readonly<{
+  highlight?: Readonly<{ color: string }>;
+  outline?: Readonly<{ color: string; width: number }>;
+  shadow?: Readonly<{ color: string }>;
+}>;
+export const outlineWidthRange = { max: 200, min: 1 } as const;
+/** The outline a font size had before its width could be set (the stroke was 16% of the size, half of it outside). */
+export const defaultOutlineWidth = (fontSize: number): number =>
+  clamp(Math.round(fontSize * 0.08), outlineWidthRange.min, outlineWidthRange.max);
 
 export type TextBox = Readonly<{
   align: TextAlignH;
-  effect?: TextEffect;
-  effectColor?: string;
+  effects?: TextEffects;
   color: TextColorRole | `#${string}`;
   // Uploaded font family name; null uses the system font.
   family: string | null;
@@ -126,13 +137,53 @@ function readLineHeight(value: unknown): LineHeight {
   return { unit: "auto" };
 }
 
+const isEffectColor = (value: unknown): value is string => typeof value === "string" && /^#[0-9a-f]{6}(?:[0-9a-f]{2})?$/iu.test(value);
+
+/** A box's effects: `effects`, or the one `effect` saved before data version 2. */
+export function readTextEffects(item: Record<string, unknown>): { effects?: TextEffects } {
+  const fontSize = clamp(finiteNumber(item.fontSize, 64), 4, 1000);
+  const saved = record(item.effects);
+  const effects: { highlight?: { color: string }; outline?: { color: string; width: number }; shadow?: { color: string } } = {};
+  if (Object.keys(saved).length > 0 || !("effect" in item)) {
+    for (const effect of textEffectOrder) {
+      const entry = record(saved[effect]);
+      if (!(effect in saved)) continue;
+      const color = isEffectColor(entry.color) ? entry.color : textEffectDefaults[effect];
+      if (effect === "outline") {
+        effects.outline = { color, width: clamp(Math.round(finiteNumber(entry.width, defaultOutlineWidth(fontSize))), outlineWidthRange.min, outlineWidthRange.max) };
+      } else {
+        effects[effect] = { color };
+      }
+    }
+  } else if (item.effect === "shadow" || item.effect === "outline" || item.effect === "highlight") {
+    const color = isEffectColor(item.effectColor) ? item.effectColor : textEffectDefaults[item.effect];
+    if (item.effect === "outline") effects.outline = { color, width: defaultOutlineWidth(fontSize) };
+    else effects[item.effect] = { color };
+  }
+  return Object.keys(effects).length > 0 ? { effects } : {};
+}
+
+/** `box` with `effect` added (in its default look) or replaced; `null` removes it. */
+export function withTextEffect(box: TextBox, effect: TextEffect, value: TextEffects[TextEffect] | null): TextBox {
+  const { effects = {}, ...rest } = box;
+  const { [effect]: _removed, ...others } = effects;
+  const next: TextEffects = value ? { ...others, [effect]: value } : others;
+  return Object.keys(next).length > 0 ? { ...rest, effects: next } : rest;
+}
+
+/** The look a newly added effect starts with. */
+export function defaultTextEffect(effect: TextEffect, fontSize: number): NonNullable<TextEffects[TextEffect]> {
+  return effect === "outline"
+    ? { color: textEffectDefaults.outline, width: defaultOutlineWidth(fontSize) }
+    : { color: textEffectDefaults[effect] };
+}
+
 export function readTextBox(value: unknown): TextBox | null {
   const item = record(value);
   if (typeof item.id !== "string" || item.id === "") return null;
   return {
     align: oneOf(item.align, ["left", "center", "right"], "left"),
-    ...(item.effect === "shadow" || item.effect === "outline" || item.effect === "highlight" ? { effect: item.effect } : {}),
-    ...(typeof item.effectColor === "string" && /^#[0-9a-f]{6}(?:[0-9a-f]{2})?$/iu.test(item.effectColor) ? { effectColor: item.effectColor } : {}),
+    ...readTextEffects(item),
     color: typeof item.color === "string" && /^#[0-9a-f]{6}$/iu.test(item.color)
       ? item.color as `#${string}`
       : oneOf(item.color, ["light", "dark", "accent"], "light"),

@@ -22,17 +22,16 @@ import {
   slidesPanel,
   typeIntoEditingBox,
   selectedLayers,
+  readSavedWorkspace,
 } from "./posta-test-helpers";
 
 type Saved = { deck: { slides: { id: string }[] }; layout: Record<string, { texts?: { text: string }[]; vectors?: { id: string; x: number; y: number }[] }>; values: Record<string, unknown> };
 
 /** The saved workspace, once it has been written. */
 async function saved(page: Page): Promise<Saved> {
-  return page.evaluate(() => {
-    const state = JSON.parse(localStorage.getItem("toolcraft:posta:state:v2") ?? "{}").state ?? {};
-    const values = state.values ?? {};
-    return { deck: values["slides.deck"] ?? { slides: [] }, layout: values["slides.layout"] ?? {}, values };
-  });
+  const state = JSON.parse((await readSavedWorkspace(page)) || "{}").state ?? {};
+  const values = state.values ?? {};
+  return { deck: values["slides.deck"] ?? { slides: [] }, layout: values["slides.layout"] ?? {}, values };
 }
 
 /** Each slide's text, in slide order. */

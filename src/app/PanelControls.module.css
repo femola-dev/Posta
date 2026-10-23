@@ -148,8 +148,8 @@
 .insertTile:focus-visible { outline: 2px solid var(--ring); outline-offset: 1px; }
 
 .insertTile span {
-  font-size: 10px;
-  line-height: 10px;
+  font-size: 12px;
+  line-height: 12px;
   max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -283,9 +283,12 @@
 
 .slidesRow > .field > .label {
   color: var(--posta-text-label);
-  font-size: 10px;
+  font-size: 12px;
   line-height: 16px;
 }
+
+/* The background's label reads like the count's beside it (no extra 60%). */
+.slidesRow [data-slot="template-field-label-text"] { opacity: 1; }
 
 /* The slide-count stepper: raised − and + keys around the count, in one track. */
 .slidesRow .stepper {
@@ -651,3 +654,6 @@
   opacity: 0.45;
   padding: 0;
 }
+
+/* Outline width beside the outline's color, level with its 28 px track. */
+.outlineWidth { flex: none; height: 28px; width: 64px; }

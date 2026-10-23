@@ -1,5 +1,5 @@
 // Slides: pick the Instagram format (sizes every slide), how many slides, and
-// the selected slide's background, with an option to apply it to all slides.
+// the selected slide's background.
 // All slides show side by side on the canvas. Lowering the
 // count asks first when the slides it would remove hold anything; each
 // slide's own ⋯ menu (SlideLabel.tsx) duplicates, inserts, moves or deletes it.
@@ -170,21 +170,6 @@ export function SlidesControl({ dispatch, state }: ToolcraftCustomControlRendere
           />
         ) : null}
       </div>
-      {slide && slides.some((item) => item.background !== slide.background) ? (
-        <Button
-          className={styles.alignEnd}
-          onClick={() => writeDeck(dispatch, {
-            ...deck,
-            background: slide.background,
-            slides: deck.slides.map((item) => (item.background ? { ...item, background: null } : item)),
-          }, { label: "Apply background to all slides" })}
-          size="sm"
-          type="button"
-          variant="ghost"
-        >
-          Apply to all slides
-        </Button>
-      ) : null}
     </div>
   );
 }

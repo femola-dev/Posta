@@ -1,8 +1,9 @@
 // Editor behavior that must not depend on a panel section being expanded
 // (collapsed sections unmount): the media file input and library popup, the
-// logo and font file inputs, upgrading work saved by older versions, opening
-// Selection for whatever was just added or picked, and asking the browser to
-// keep storage once something is uploaded. Mounted in the top-left chrome slot.
+// logo and font file inputs, upgrading work saved by older versions, starting
+// with every section but Insert collapsed, opening Selection for whatever was
+// just added or picked, and asking the browser to keep storage once something
+// is uploaded. Mounted in the top-left chrome slot.
 
 import { useEffect } from "react";
 
@@ -16,7 +17,7 @@ import { requestPersistentStorage } from "../posta/storage-persistence";
 import { BrandUploadsHost } from "./BrandKit";
 import { LogoMigrationHost } from "./LogoControl";
 import { MediaLibraryHost } from "./MediaLibrary";
-import { selectionSection } from "./posta-controls";
+import { gifActionSection, insertSection, selectionSection } from "./posta-controls";
 import { SlideDeleteDialogHost } from "./slide-delete";
 import { hasRecentSelectionIntent, markSelectionIntent } from "./selection-intent";
 
@@ -25,6 +26,28 @@ function selectionKey(value: unknown): string | null {
   const { element, id, slideId } = value as { element?: unknown; id?: unknown; slideId?: unknown };
   if (typeof element !== "string" || element === "slide") return null;
   return `${String(slideId)}:${element}:${typeof id === "string" ? id : ""}`;
+}
+
+// Once per page load, not again when the editor remounts.
+let sectionsCollapsedOnOpen = false;
+
+/**
+ * Posta opens with every panel section collapsed except Insert, whatever was
+ * open when it was last used. The Export GIF action lives in the Export menu,
+ * so its section is left alone.
+ */
+function CollapseSectionsOnOpenHost() {
+  const store = useToolcraftStore();
+  const dispatch = useToolcraftDispatch();
+  useEffect(() => {
+    if (sectionsCollapsedOnOpen) return;
+    sectionsCollapsedOnOpen = true;
+    for (const section of store.getState().schema.panels.controls?.sections ?? []) {
+      if (section.id === insertSection.id || section.id === gifActionSection.id) continue;
+      dispatch({ collapsed: true, sectionId: section.id, type: "panels.setSectionCollapsed" });
+    }
+  }, [dispatch, store]);
+  return null;
 }
 
 /**
@@ -79,6 +102,7 @@ function DataMigrationHost() {
       dispatch({ type: "canvas.center", wholeDeck: true });
     }
     dispatch({ history: "skip", target: postaTargets.deck, type: "controls.setValue", value: upgrade.deck });
+    if (upgrade.layoutValue !== null) dispatch({ history: "skip", target: postaTargets.layout, type: "controls.setValue", value: upgrade.layoutValue });
   }, [dispatch, store]);
   return null;
 }
@@ -112,6 +136,7 @@ export function EditorHosts() {
       <BrandUploadsHost />
       <LogoMigrationHost />
       <DataMigrationHost />
+      <CollapseSectionsOnOpenHost />
       <SelectionRevealHost />
     </>
   );

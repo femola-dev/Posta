@@ -3,7 +3,7 @@
 // Phosphor icon comes in line, fill and duotone under one name ("heart",
 // "heart-fill", "heart-duotone"), so the style switch is exact.
 
-import type { IconStyle } from "./iconify";
+import { phosphorIcon, type IconStyle } from "./iconify";
 
 export type IconCategory = Readonly<{ id: string; label: string; names: readonly string[] }>;
 
@@ -25,5 +25,5 @@ export const overviewPerCategory = 5;
 
 /** A catalog name in a style, as an Iconify name: "heart" → "ph:heart-fill". */
 export function catalogIcon(name: string, style: IconStyle): string {
-  return `ph:${name}${style === "line" ? "" : `-${style}`}`;
+  return phosphorIcon(name, style);
 }

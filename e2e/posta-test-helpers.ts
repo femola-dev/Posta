@@ -23,15 +23,106 @@ export const fixtures = {
 export const field = (page: Page, target: string): Locator =>
   page.locator(`[data-toolcraft-control-target="${target}"]`);
 
+export const workspaceKey = "toolcraft:posta:state:v2";
+
+/** The saved workspace's JSON, from IndexedDB (src/posta/workspace-storage.ts); "" when none. */
+export function readSavedWorkspace(page: Page): Promise<string> {
+  return page.evaluate(async (key) => {
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open("posta-workspace", 1);
+      request.onupgradeneeded = () => request.result.createObjectStore("workspace");
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    try {
+      return await new Promise<string>((resolve, reject) => {
+        const request = db.transaction("workspace").objectStore("workspace").get(key);
+        request.onsuccess = () => resolve(typeof request.result === "string" ? request.result : "");
+        request.onerror = () => reject(request.error);
+      });
+    } finally {
+      db.close();
+    }
+  }, workspaceKey);
+}
+
+/**
+ * Replaces the saved workspace (`null` removes it), as another tab would: the
+ * open page hears of it and stops saving over it. Reload to open it.
+ */
+export async function writeSavedWorkspace(page: Page, json: string | null): Promise<void> {
+  // A save the page has started could otherwise land after this write.
+  await expect(page.locator('[data-slot="toolcraft-runtime-app"]')).toHaveAttribute("data-toolcraft-persistence-status", "success");
+  await page.evaluate(async ({ json, key }) => {
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open("posta-workspace", 1);
+      request.onupgradeneeded = () => request.result.createObjectStore("workspace");
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    try {
+      await new Promise<void>((resolve, reject) => {
+        const transaction = db.transaction("workspace", "readwrite");
+        const store = transaction.objectStore("workspace");
+        if (json === null) store.delete(key);
+        else store.put(json, key);
+        transaction.oncomplete = () => resolve();
+        transaction.onabort = () => reject(transaction.error);
+      });
+    } finally {
+      db.close();
+    }
+    const channel = new BroadcastChannel("posta-workspace");
+    channel.postMessage({ key, value: json });
+    channel.close();
+  }, { json, key: workspaceKey });
+}
+
+/** Rewrites the saved workspace with `edit`, as an older version might have saved it. Reload to open it. */
+export async function editSavedWorkspace(page: Page, edit: (workspace: { state: { canvas: Record<string, unknown>; timeline: Record<string, unknown>; values: Record<string, unknown> } }) => void): Promise<void> {
+  const workspace = JSON.parse(await readSavedWorkspace(page));
+  edit(workspace);
+  await writeSavedWorkspace(page, JSON.stringify(workspace));
+}
+
+const leavingAllowed = new WeakSet<Page>();
+/**
+ * Posta asks before a tab closes or reloads with an edit not yet saved; tests
+ * that reload right after an edit leave anyway. Other dialogs are dismissed,
+ * as Playwright does by default.
+ */
+export function allowLeavingPage(page: Page): void {
+  if (leavingAllowed.has(page)) return;
+  leavingAllowed.add(page);
+  page.on("dialog", (dialog) => void (dialog.type() === "beforeunload" ? dialog.accept() : dialog.dismiss()));
+}
+
+/**
+ * Posta opens with every section but Insert collapsed; tests open them all.
+ * Waits for that collapse first, so it can't land after the expanding.
+ */
+export async function expandSections(page: Page): Promise<void> {
+  const panel = page.locator("[data-toolcraft-controls-panel-shell]");
+  await expect(panel.getByRole("button", { exact: true, name: "Expand Slides section" })).toBeVisible();
+  const collapsed = panel.getByRole("button", { name: /^Expand .+ section$/u });
+  while (await collapsed.count()) await collapsed.first().click();
+}
+
+/** Reloads Posta and opens every section again, like openPosta. */
+export async function reloadPosta(page: Page): Promise<void> {
+  await page.reload();
+  await page.locator(postaCanvas).waitFor({ state: "attached" });
+  await expandSections(page);
+}
+
 export async function openPosta(page: Page): Promise<void> {
+  allowLeavingPage(page);
   await installPostaProbes(page);
   await page.goto("/");
   await page.locator(postaCanvas).waitFor({ state: "attached" });
   const pause = page.getByRole("button", { name: "Pause playback", exact: true });
   if (await pause.isVisible()) await pause.click();
-  // Saved defaults ("Save State as Default") may start sections collapsed.
-  const collapsed = page.locator("[data-toolcraft-controls-panel-shell]").getByRole("button", { name: /^Expand .+ section$/u });
-  while (await collapsed.count()) await collapsed.first().click();
+  await expandSections(page);
   // Fit the whole 1080x1920 slide inside the viewport.
   for (let i = 0; i < 6; i += 1) {
     await page.getByRole("button", { name: "Zoom out", exact: true }).click();
@@ -131,24 +222,21 @@ export async function addLogo(page: Page, fileName = "posta-logo.svg"): Promise<
 
 /**
  * Stands in for the Iconify API (no network in tests): searches return
- * Material Design hearts, and every icon is a currentColor square.
+ * Phosphor hearts, and every icon is a currentColor square.
  */
 export async function mockIconify(page: Page): Promise<string[]> {
   const requests: string[] = [];
   await page.route(/^https:\/\/api\.(iconify\.design|simplesvg\.com|unisvg\.com)\//u, async (route) => {
     const url = new URL(route.request().url());
     requests.push(url.pathname + url.search);
-    if (url.pathname === "/collection") {
-      await route.fulfill({ json: { uncategorized: ["heart", "arrow-right"], info: {name: "Lucide", license: {title: "ISC"}} } });
-      return;
-    }
     if (url.pathname === "/search") {
       await route.fulfill({
         contentType: "application/json",
         headers: { "access-control-allow-origin": "*" },
         json: {
-          collections: { mdi: { license: { title: "Apache 2.0" }, name: "Material Design Icons", palette: false } },
-          icons: ["mdi:heart", "mdi:heart-outline", "mdi:heart-pulse"],
+          // Phosphor answers with every style of each icon.
+          collections: { ph: { license: { title: "MIT" }, name: "Phosphor", palette: false } },
+          icons: ["ph:heart", "ph:heart-bold", "ph:heart-fill", "ph:heartbeat", "ph:heartbeat-duotone"],
           limit: 64,
           total: 3,
         },

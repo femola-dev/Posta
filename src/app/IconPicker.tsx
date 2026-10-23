@@ -1,55 +1,40 @@
-// Insert > Icons: pick a style (fill, line or duotone), then browse 50 icons
-// in categories, open one category, or search Iconify's 200,000+ open-source
-// icons (optionally within one icon set). Results come in clusters: by
-// category before a search, by icon set after. Previews load straight from
-// the Iconify API; inserting fetches the icon's SVG once and saves it in the
+// Insert > Icons: Phosphor icons only (MIT), in the style chosen (Regular,
+// Thin, Light, Bold, Fill or Duotone). Before a search, 50 icons in
+// categories (or one whole category); a search finds Phosphor icons by name
+// and shows each once, in the chosen style. Previews load straight from the
+// Iconify API; inserting fetches the icon's SVG once and saves it in the
 // slide (see posta/iconify.ts).
 
 import { Loader2, Search } from "lucide-react";
 import { type CSSProperties, useEffect, useState } from "react";
 
-import { Button, InputGroup, InputGroupAddon, InputGroupInput, Segmented, StaticSelect } from "@/toolcraft/ui";
+import { Button, InputGroup, InputGroupAddon, InputGroupInput, StaticSelect } from "@/toolcraft/ui";
 
 import { catalogIcon, iconCategories, overviewPerCategory } from "../posta/icon-catalog";
 import {
   cachedIconSvg,
-  browseIconSet,
-  matchesIconStyle,
+  iconStyles,
   parseIconName,
+  phosphorIcon,
+  phosphorNames,
+  phosphorPrefix,
   searchIcons,
-  styleQuery,
   type IconSearch,
   type IconSet,
   type IconStyle,
 } from "../posta/iconify";
 import styles from "./PanelControls.module.css";
 
-// A few popular sets to narrow a search; "" searches all of them.
-const iconSets = [
-  { label: "All icon sets", value: "" },
-  { label: "Phosphor", value: "ph" },
-  { label: "Material Design Icons", value: "mdi" },
-  { label: "Material Symbols", value: "material-symbols" },
-  { label: "Lucide", value: "lucide" },
-  { label: "Tabler", value: "tabler" },
-  { label: "Solar", value: "solar" },
-  { label: "Font Awesome 6", value: "fa6-solid" },
-  { label: "Simple Icons (brands)", value: "simple-icons" },
-  { label: "Twemoji", value: "twemoji" },
-] as const;
-
-const styleOptions: readonly Readonly<{ label: string; value: IconStyle }>[] = [
-  { label: "Fill", value: "fill" },
-  { label: "Line", value: "line" },
-  { label: "Duotone", value: "duotone" },
-];
+const styleOptions = iconStyles.map((value) => ({ label: value.charAt(0).toUpperCase() + value.slice(1), value }));
 
 const categoryOptions = [{ label: "All categories", value: "" }, ...iconCategories.map((category) => ({ label: category.label, value: category.id }))];
 
 const pageSize = 64;
+// A search returns each icon in all six styles.
+const resultsPerIcon = iconStyles.length;
 
 // The picker's choices outlive the popover closing.
-let remembered: Readonly<{ category: string; style: IconStyle; prefix: string }> = { category: "", style: "line", prefix: "lucide" };
+let remembered: Readonly<{ category: string; style: IconStyle }> = { category: "", style: "regular" };
 
 type Status =
   | Readonly<{ kind: "idle" }>
@@ -101,19 +86,17 @@ export function IconPicker({ onPick }: Readonly<{ onPick: (full: string, svg: st
   const [query, setQuery] = useState("");
   const [style, setStyleState] = useState<IconStyle>(remembered.style);
   const [category, setCategoryState] = useState(remembered.category);
-  const [prefix, setPrefixState] = useState(remembered.prefix);
-  const setPrefix = (prefix: string) => { remembered = { ...remembered, prefix }; setPrefixState(prefix); };
   const [limit, setLimit] = useState(pageSize);
   const [status, setStatus] = useState<Status>({ kind: "idle" });
   const [pending, setPending] = useState<string | null>(null);
   const [insertError, setInsertError] = useState<string | null>(null);
   const term = useDebounced(query.trim(), 300);
-  const searching = term.length >= 2 || prefix !== "";
+  const searching = term.length >= 2;
   const setStyle = (next: IconStyle) => { remembered = { ...remembered, style: next }; setStyleState(next); };
   const setCategory = (next: string) => { remembered = { ...remembered, category: next }; setCategoryState(next); };
 
   // A new search starts from the first page.
-  useEffect(() => setLimit(pageSize), [term, prefix, style]);
+  useEffect(() => setLimit(pageSize), [term]);
 
   useEffect(() => {
     if (!searching) {
@@ -122,14 +105,14 @@ export function IconPicker({ onPick }: Readonly<{ onPick: (full: string, svg: st
     }
     const controller = new AbortController();
     setStatus({ kind: "loading" });
-    (prefix && term.length < 2 ? browseIconSet(prefix, limit, controller.signal) : searchIcons(prefix ? term : styleQuery(term, style), { limit, prefix: prefix || undefined, signal: controller.signal })).then(
+    searchIcons(term, { limit: Math.min(999, limit * resultsPerIcon), prefix: phosphorPrefix, signal: controller.signal }).then(
       (result) => { if (!controller.signal.aborted) setStatus({ kind: "done", result }); },
       (error: unknown) => {
         if (!controller.signal.aborted) setStatus({ kind: "error", message: error instanceof Error ? error.message : String(error) });
       },
     );
     return () => controller.abort();
-  }, [term, prefix, limit, style, searching]);
+  }, [term, limit, searching]);
 
   const pick = (full: string) => {
     setPending(full);
@@ -147,21 +130,12 @@ export function IconPicker({ onPick }: Readonly<{ onPick: (full: string, svg: st
   };
 
   const result = status.kind === "done" ? status.result : null;
-  // Clusters: categories before a search (five each, or one whole category),
-  // icon sets after one.
+  const found = result ? phosphorNames(result.icons) : [];
+  const more = Boolean(result?.more) || found.length > limit;
+  // Categories before a search (five each, or one whole category); one
+  // cluster of results after.
   const clusters: Cluster[] = searching
-    ? (() => {
-        const bySet = new Map<string, string[]>();
-        for (const icon of result?.icons ?? []) {
-          if ((!prefix || prefix === "ph" || prefix === "solar") && !matchesIconStyle(icon, style)) continue;
-          const set = icon.split(":")[0]!;
-          bySet.set(set, [...(bySet.get(set) ?? []), icon]);
-        }
-        return [...bySet].map(([set, icons]) => {
-          const info = result?.sets[set];
-          return { icons, id: set, title: info ? `${info.name}${info.license ? ` · ${info.license}` : ""}` : set };
-        });
-      })()
+    ? (found.length > 0 ? [{ icons: found.slice(0, limit).map((name) => phosphorIcon(name, style)), id: "results", title: "Results" }] : [])
     : iconCategories
       .filter((item) => category === "" || item.id === category)
       .map((item) => ({
@@ -169,22 +143,20 @@ export function IconPicker({ onPick }: Readonly<{ onPick: (full: string, svg: st
         id: item.id,
         title: item.label,
       }));
-  const shown = clusters.reduce((sum, cluster) => sum + cluster.icons.length, 0);
 
   return (
     <div className={styles.stack} data-posta-icons="">
       <InputGroup>
         <InputGroupAddon><Search /></InputGroupAddon>
-        <InputGroupInput aria-label="Search icons" autoFocus onChange={(event) => setQuery(event.target.value)} placeholder="Search 200,000+ icons" value={query} />
+        <InputGroupInput aria-label="Search icons" autoFocus onChange={(event) => setQuery(event.target.value)} placeholder="Search Phosphor icons" value={query} />
         {status.kind === "loading" ? <InputGroupAddon align="inline-end"><Loader2 className={styles.spin} /></InputGroupAddon> : null}
       </InputGroup>
-      {(!prefix || prefix === "ph" || prefix === "solar") ? <Segmented name="Icon style" onValueChange={(value) => setStyle(value as IconStyle)} options={styleOptions} value={style} /> : null}
-      <StaticSelect ariaLabel="Icon family" onValueChange={setPrefix} options={iconSets} size="sm" value={prefix} />
+      <StaticSelect ariaLabel="Icon style" onValueChange={(value) => setStyle(value as IconStyle)} options={styleOptions} size="sm" value={style} />
       {!searching ? <StaticSelect ariaLabel="Icon category" onValueChange={setCategory} options={categoryOptions} size="sm" value={category} /> : null}
       {status.kind === "error" ? (
-        <p className={styles.error} role="alert">Couldn't reach Iconify. Check your connection and try again.</p>
-      ) : searching && status.kind === "done" && shown === 0 ? (
-        <p className={styles.hint}>No {style} icons match "{term}". Try another style or word.</p>
+        <p className={styles.error} role="alert">Couldn't load icons. Check your connection.</p>
+      ) : searching && status.kind === "done" && found.length === 0 ? (
+        <p className={styles.hint}>No icons match "{term}".</p>
       ) : (
         <div aria-label="Icons" className={styles.iconResults} role="group">
           {clusters.map((cluster) => (
@@ -192,22 +164,20 @@ export function IconPicker({ onPick }: Readonly<{ onPick: (full: string, svg: st
               <span className={styles.groupTitle}>{cluster.title}</span>
               <div className={styles.iconGrid}>
                 {cluster.icons.map((full) => (
-                  <IconTile full={full} key={full} onPick={pick} pending={pending === full} set={result?.sets[full.split(":")[0]!]} />
+                  <IconTile full={full} key={full} onPick={pick} pending={pending === full} set={result?.sets[phosphorPrefix]} />
                 ))}
               </div>
             </section>
           ))}
         </div>
       )}
-      {searching && result?.more ? (
+      {searching && more ? (
         <Button onClick={() => setLimit((value) => Math.min(999, value * 3))} size="sm" type="button" variant="ghost">
-          Show more icons
+          Show more
         </Button>
       ) : null}
       {insertError ? <p className={styles.error} role="alert">{insertError}</p> : null}
-      <p className={styles.hint}>
-        {searching ? "Icons from Iconify, grouped by icon set; each set has its own open-source license." : "Popular icons from Iconify. Choose a family or search to find more."}
-      </p>
+      <p className={styles.hint}>Phosphor icons, MIT license.</p>
     </div>
   );
 }

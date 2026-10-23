@@ -42,6 +42,20 @@ Every release was moved under one first number: the old whole number became the 
 4. Run `npm run version:archive` to freeze the build.
 5. Commit and push to `main`. GitHub keeps every frozen copy; Cloudflare deploys only the latest app (`npm run build:deploy` + `npx wrangler deploy`, see "Deploying" in `AGENTS.md`).
 
+## v0.4.5.0 — 2026-10-23
+
+- **Saving has room to grow.** Slides, text and layout are now saved in the browser's IndexedDB, like media already was, instead of localStorage, which browsers cap at about 5 MB. Big decks no longer hit "Can't save: storage is full" while the disk has space. Work saved by earlier versions moves over the first time Posta opens.
+- **Closing with unsaved changes asks first.** Closing or reloading the tab while an edit is still being saved, or couldn't be saved, shows the browser's "Leave site?" question.
+- **Blocked storage is reported at once.** When the browser won't let Posta store anything (site data blocked), the notice appears as Posta opens instead of after the first edit, and says how to fix it.
+- **A readable notice.** The "can't save" notice has a solid background instead of a see-through one.
+- **Effects together.** A text box can have a shadow, an outline and a highlight at once, each with its own color and a delete key; None removes them all. The outline has a width in pixels. Saved effects carry over unchanged.
+- **Exports in one folder.** In Chrome, Edge, Brave, Arc and Dia the first export asks for a folder (the picker opens in Downloads; make a Posta folder there) and every export goes into it after that, never overwriting a file. Change it from the Export menu. Safari and Firefox keep normal downloads.
+- **Media on any slide.** The media popover offers "Import into slide N" for files not yet on the selected slide, so one file can be used on several slides. Each file's delete icon sits in its card's top-right corner, and the list no longer scrolls sideways.
+- **Opens tidy.** Every time Posta opens, Slides, Selection and Settings start collapsed and only Insert is open. Selection still opens by itself for whatever you add or pick.
+- **Phosphor icons.** Insert > Icons shows only Phosphor, in six styles (Regular, Thin, Light, Bold, Fill, Duotone); search looks in Phosphor only.
+- **Quieter panel.** Input fields show a border only while typing. Labels and every 10 px text are now 12 px, and the slide background label matches the slide count's. "Apply to all slides" is gone.
+- **Shorter help.** Brand lists only the file formats under Logos and Fonts, and every helper and help text is shorter.
+
 ## v0.4.4.0 — 2026-10-22
 
 - **Playback waits for Play.** New and restored workspaces start paused, including older projects that saved a playing timeline. Importing media does not start playback.

@@ -145,6 +145,11 @@ export const postaVersions: readonly PostaVersion[] = [
     summary: "Playback starts paused, canvas zoom defaults to 25% and stays put across format changes, a plain version pill replaces the project and release menu, project files and backups are removed until a redesign, and Brand contains only logos and fonts.",
     version: "0.4.4.0",
   },
+  {
+    date: "2026-10-23",
+    summary: "Slides save in IndexedDB (older saves move over), a Leave site? question before closing with unsaved changes, shadow, outline and highlight together with an outline width, exports into one picked folder, media imported into any slide, Phosphor-only icons in six styles, borderless inputs, 12 px labels and shorter help.",
+    version: "0.4.5.0",
+  },
 ];
 
 export const latestPostaVersion = postaVersions[postaVersions.length - 1]!.version;

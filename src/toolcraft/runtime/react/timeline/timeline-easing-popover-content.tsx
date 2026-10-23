@@ -214,8 +214,9 @@ export function TimelineEasingPopoverContent({
               type="text"
               value={inputValue}
             />
+            {/* Posta: no text smaller than 12 px (was 10 px). */}
             {inputError ? (
-              <p className="font-mono text-[10px] leading-3 text-[color:var(--destructive)]">
+              <p className="font-mono text-xs leading-3 text-[color:var(--destructive)]">
                 {inputError}
               </p>
             ) : null}

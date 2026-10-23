@@ -19,6 +19,7 @@ import {
   uploadFont,
   uploadSlide,
   waitForCanvasContent,
+  reloadPosta,
 } from "./posta-test-helpers";
 
 const ttfFont = existsSync(fixtures.fontTtf) ? fixtures.fontTtf : null;
@@ -125,7 +126,7 @@ test("text and color edits restyle the selected text box", async ({ page }) => {
   await nextSettledCanvasHash(page, hash);
 
   // Edits survive a reload.
-  await page.reload();
+  await reloadPosta(page);
   await textBoxes(page).first().click();
   await expect(typography(page).getByRole("textbox", { name: "Font size" })).toHaveValue("48");
   await expect(typography(page).getByRole("button", { exact: true, name: "Align right" })).toHaveAttribute("aria-pressed", "true");

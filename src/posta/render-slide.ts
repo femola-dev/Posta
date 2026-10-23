@@ -10,7 +10,7 @@ import { cssFontFamily } from "./font-library";
 import {
   resolveLetterSpacing,
   resolveLineHeight,
-  textEffectDefaults,
+  type TextEffects,
   isTextColorRole,
   type MediaPosition,
   type SlideLayout,
@@ -313,8 +313,8 @@ function drawTextBoxes(
     // so the live editor and the canvas line up.
     ctx.textBaseline = "middle";
     ctx.fillStyle = isTextColorRole(box.color) ? brand.colors[box.color] : box.color;
-    if (box.effect) {
-      drawTextEffect(ctx, box, placed);
+    if (box.effects) {
+      drawTextEffects(ctx, box, box.effects, placed);
       continue;
     }
     placed.lines.forEach((line, index) => {
@@ -324,36 +324,47 @@ function drawTextBoxes(
 }
 
 /**
- * Text with an effect: a soft drop shadow, an outline around the letters, or a
- * highlight bar behind each line. Sizes follow the font size, so a box keeps
- * its look at any size. The fill style is already the text color.
+ * Text with effects, any of them together: highlight bars behind the lines,
+ * then the outline around the letters, then the letters. A shadow falls from
+ * the outlined letters (or the letters alone). Shadow sizes follow the font
+ * size; the outline is `width` slide pixels outside each letter. The fill
+ * style is already the text color.
  */
-function drawTextEffect(ctx: CanvasRenderingContext2D, box: TextBox, placed: TextBoxLayout): void {
-  const color = box.effectColor ?? textEffectDefaults[box.effect!];
+function drawTextEffects(ctx: CanvasRenderingContext2D, box: TextBox, effects: TextEffects, placed: TextBoxLayout): void {
   const textColor = ctx.fillStyle;
   const lineY = (index: number) => placed.top + placed.lineAdvance * (index + 0.5);
+  const drawLines = (draw: (line: string, y: number) => void) => placed.lines.forEach((line, index) => draw(line, lineY(index)));
+  const castShadow = () => {
+    if (!effects.shadow) return;
+    ctx.shadowColor = effects.shadow.color;
+    ctx.shadowBlur = box.fontSize * 0.15;
+    ctx.shadowOffsetY = box.fontSize * 0.06;
+  };
   ctx.save();
-  if (box.effect === "highlight") {
+  if (effects.highlight) {
     const padX = box.fontSize * 0.2;
-    ctx.fillStyle = color;
+    ctx.fillStyle = effects.highlight.color;
     placed.lines.forEach((line, index) => {
       const width = ctx.measureText(line).width;
       const left = box.align === "left" ? placed.x : box.align === "center" ? placed.x - width / 2 : placed.x - width;
       ctx.fillRect(left - padX, placed.top + placed.lineAdvance * index, width + padX * 2, placed.lineAdvance);
     });
     ctx.fillStyle = textColor;
-  } else if (box.effect === "outline") {
-    ctx.strokeStyle = color;
-    ctx.lineWidth = box.fontSize * 0.16;
+  }
+  if (effects.outline) {
+    // Stroked twice as wide: the letters cover the inner half.
+    ctx.save();
+    castShadow();
+    ctx.strokeStyle = effects.outline.color;
+    ctx.lineWidth = effects.outline.width * 2;
     ctx.lineJoin = "round";
     ctx.miterLimit = 2;
-    placed.lines.forEach((line, index) => ctx.strokeText(line, placed.x, lineY(index)));
+    drawLines((line, y) => ctx.strokeText(line, placed.x, y));
+    ctx.restore();
   } else {
-    ctx.shadowColor = color;
-    ctx.shadowBlur = box.fontSize * 0.15;
-    ctx.shadowOffsetY = box.fontSize * 0.06;
+    castShadow();
   }
-  placed.lines.forEach((line, index) => ctx.fillText(line, placed.x, lineY(index)));
+  drawLines((line, y) => ctx.fillText(line, placed.x, y));
   ctx.restore();
 }
 

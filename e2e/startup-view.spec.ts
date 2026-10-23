@@ -1,12 +1,23 @@
 import { expect, test } from '@playwright/test';
-import { chooseFormat, fixtures, slidesPanel } from './posta-test-helpers';
+import { allowLeavingPage, chooseFormat, editSavedWorkspace, expandSections, fixtures, insertPanel, readSavedWorkspace, slidesPanel } from './posta-test-helpers';
 
 test('starts paused at 25%, preserves zoom across formats, and reloads paused', async ({ page }) => {
-  // Do not use openPosta: that helper pauses playback and adjusts zoom itself.
+  // Do not use openPosta: that helper pauses playback, adjusts zoom and opens sections itself.
+  allowLeavingPage(page);
+  const panel = page.locator('[data-toolcraft-controls-panel-shell]');
+  // Every load starts with only Insert open, whatever was open before.
+  const expectOnlyInsertOpen = async () => {
+    for (const section of ['Slides', 'Selection', 'Settings']) {
+      await expect(panel.getByRole('button', { exact: true, name: `Expand ${section} section` })).toBeVisible();
+    }
+    await expect(insertPanel(page).getByRole('button', { exact: true, name: 'Shapes' })).toBeVisible();
+  };
   await page.goto('/');
   const play = page.getByRole('button', { name: 'Play playback', exact: true });
   await expect(page.getByText('25%', { exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Pause playback', exact: true })).toHaveCount(0);
+  await expectOnlyInsertOpen();
+  await expandSections(page);
   await chooseFormat(page, 'Carousel');
   await expect(page.getByText('25%', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Zoom in', exact: true }).click();
@@ -24,19 +35,17 @@ test('starts paused at 25%, preserves zoom across formats, and reloads paused', 
   await expect(page.getByRole('button', { name: 'Pause playback', exact: true })).toHaveCount(0);
   await play.click();
   await expect(page.getByRole('button', { name: 'Pause playback', exact: true })).toBeVisible();
-  await expect.poll(() => page.evaluate(() => localStorage.getItem('toolcraft:posta:state:v2') ?? '')).toContain('"zoom":35');
+  await expect.poll(() => readSavedWorkspace(page)).toContain('"zoom":35');
   await page.reload();
   await expect(page.getByText('35%', { exact: true })).toBeVisible();
+  await expectOnlyInsertOpen();
   await expect(play).toBeVisible();
   await expect(page.getByRole('button', { name: 'Pause playback', exact: true })).toHaveCount(0);
   // Older projects may save a playing timeline and a centered 100% view.
-  await page.evaluate(() => {
-    const key = 'toolcraft:posta:state:v2';
-    const saved = JSON.parse(localStorage.getItem(key)!);
+  await editSavedWorkspace(page, (saved) => {
     saved.state.timeline.isPlaying = true;
     saved.state.canvas.zoom = 100;
     saved.state.canvas.offset = { x: 0, y: 0 };
-    localStorage.setItem(key, JSON.stringify(saved));
   });
   await page.reload();
   await expect(page.locator('span[data-panel-drag-ignore]').filter({ hasText: /^100%$/ })).toBeVisible();

@@ -14,6 +14,7 @@ import {
   typeIntoEditingBox,
   typography,
   settled,
+  reloadPosta,
 } from "./posta-test-helpers";
 
 type FakeFont = { family: string; fullName: string; postscriptName: string; style: string };
@@ -101,7 +102,7 @@ test("installed fonts appear after one click and style text boxes", async ({ pag
 
   // After a reload the permission is remembered and the list loads by itself.
   const boldHash = await readSlideHash(page, 1);
-  await page.reload();
+  await reloadPosta(page);
   await textBoxes(page).first().click();
   await expect(fontPicker(page)).toContainText("Georgia");
   await expect(typography(page)).not.toContainText("isn't installed");

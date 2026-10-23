@@ -88,7 +88,6 @@ export function ColorControl({ dispatch, state }: ToolcraftCustomControlRenderer
     }
     write(next, "Remove tint");
   };
-  const logoOnly = isTint && frames.length === 0 && !backgroundMedia;
   const opacityKeys = refs.length ? refs.map(opacityKey) : ["media:background"];
   const opacity = Math.round((layout.opacity?.[opacityKeys[0]!] ?? 1) * 100);
   const hex = (selectedColor ?? "#FFFFFF").slice(0, 7);
@@ -133,7 +132,7 @@ export function ColorControl({ dispatch, state }: ToolcraftCustomControlRenderer
       </span>
       {isTint && tint ? <Button className={styles.alignEnd} onClick={removeTint} size="sm" type="button" variant="ghost">Remove tint</Button> : null}
     </div>
-    {isTint && !tint ? <p className={styles.hint}>Pick a color to tint the {logoOnly ? (logos.length > 1 ? "logos" : "logo") : "media"}.</p> : null}
+    {isTint && !tint ? <p className={styles.hint}>Pick a tint color.</p> : null}
     {texts.length > 0 ? <TextEffectControl dispatch={dispatch} state={state} /> : null}
   </div>;
 }

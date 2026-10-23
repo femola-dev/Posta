@@ -223,7 +223,8 @@ function ContextMenuShortcut({ className, ...props }: SafeComposedHostElementPro
     <span
       data-slot="context-menu-shortcut"
       className={cn(
-        "ml-auto text-[0.625rem] tracking-widest text-[color:color-mix(in_oklab,var(--foreground)_60%,transparent)] group-focus/context-menu-item:text-[color:var(--accent-foreground)]",
+        // Posta: no text smaller than 12 px (was 10 px).
+        "ml-auto text-xs tracking-widest text-[color:color-mix(in_oklab,var(--foreground)_60%,transparent)] group-focus/context-menu-item:text-[color:var(--accent-foreground)]",
         className,
       )}
       {...sanitizeComposedHostProps(props)}

@@ -88,7 +88,7 @@ test("Selection follows what is selected: one Position & size, one Color, a Dele
   // A logo: Insert > Brand uploads it, a click adds it to the slide; W keeps
   // its proportions; tint can be removed.
   const chooser = page.waitForEvent("filechooser");
-  await (await openBrand(page)).getByRole("button", { exact: true, name: "Upload logos" }).click();
+  await (await openBrand(page)).getByRole("button", { exact: true, name: "Upload Logo" }).click();
   await (await chooser).setFiles(fixtures.logo);
   await page.keyboard.press("Escape");
   await addLogo(page);
@@ -120,7 +120,7 @@ test("Shapes and Icons are separate popovers, and inserting opens a collapsed Se
   await expect(page.locator("[data-posta-movement], [data-posta-selected-slide]")).toHaveCount(0);
 
   await insertPanel(page).getByRole("button", { exact: true, name: "Shapes" }).click();
-  // Four shapes and Custom SVG; no icons here.
+  // Four shapes and Upload SVG; no icons here.
   await expect(page.getByRole("group", { exact: true, name: "Shapes" }).getByRole("button")).toHaveCount(5);
   await expect(page.getByRole("button", { exact: true, name: "Insert ph:heart" })).toHaveCount(0);
   await page.keyboard.press("Escape");
@@ -141,12 +141,12 @@ test("Shapes and Icons are separate popovers, and inserting opens a collapsed Se
   await expect(selectionPanel(page).getByRole("textbox", { exact: true, name: "Color Picker hex" })).toBeVisible();
 });
 
-test("Shapes > Custom SVG inserts an uploaded SVG, cleaned and in its own proportions", async ({ page }) => {
+test("Shapes > Upload SVG inserts an uploaded SVG, cleaned and in its own proportions", async ({ page }) => {
   await openPosta(page);
   await setGuides(page, false);
   await insertPanel(page).getByRole("button", { exact: true, name: "Shapes" }).click();
   const chooser = page.waitForEvent("filechooser");
-  await page.getByRole("button", { exact: true, name: "Custom SVG" }).click();
+  await page.getByRole("button", { exact: true, name: "Upload SVG" }).click();
   await (await chooser).setFiles(fixtures.customSvg);
   await expect(selectedLayers(page)).toHaveText(["SVG · custom shape"]);
   await expect(selectionPanel(page).getByRole("textbox", { exact: true, name: "Width" })).toHaveValue("240");
@@ -160,8 +160,8 @@ test("Shapes > Custom SVG inserts an uploaded SVG, cleaned and in its own propor
 test("Brand holds the logos and fonts", async ({ page }) => {
   await openPosta(page);
   const brand = await openBrand(page);
-  await expect(brand.getByRole("button", { exact: true, name: "Upload logos" })).toBeVisible();
-  await expect(brand.getByRole("button", { exact: true, name: "Upload font" })).toBeVisible();
+  await expect(brand.getByRole("button", { exact: true, name: "Upload Logo" })).toBeVisible();
+  await expect(brand.getByRole("button", { exact: true, name: "Upload Font file" })).toBeVisible();
 });
 
 test("Icons: Phosphor only, 50 to start in categories, six styles, one category at a time, and search", async ({ page }) => {

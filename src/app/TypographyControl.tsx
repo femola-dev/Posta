@@ -56,17 +56,17 @@ import { readEditorContext } from "./editor-context";
 import { gestureGroup, writeSelection, writeSlideLayout } from "./layout-commands";
 import { hugsText, refitTextBox, whenTextFontReady } from "./text-fit";
 import styles from "./PanelControls.module.css";
-import letterSpacingIcon from "./panel-icons/letter-spacing.svg";
-import lineHeightIcon from "./panel-icons/line-height.svg";
-import sizePresetsChevron from "./panel-icons/size-presets-chevron.svg";
-import alignBottomIcon from "./panel-icons/text-align-bottom.svg";
-import alignCenterIcon from "./panel-icons/text-align-center.svg";
-import alignLeftIcon from "./panel-icons/text-align-left.svg";
-import alignMiddleIcon from "./panel-icons/text-align-middle.svg";
-import alignRightIcon from "./panel-icons/text-align-right.svg";
-import alignTopIcon from "./panel-icons/text-align-top.svg";
-import trashIcon from "./panel-icons/trash-can.svg";
-import weightChevron from "./panel-icons/weight-chevron.svg";
+import letterSpacingIcon from "./panel-icons/letter-spacing.svg?raw";
+import lineHeightIcon from "./panel-icons/line-height.svg?raw";
+import sizePresetsChevron from "./panel-icons/size-presets-chevron.svg?raw";
+import alignBottomIcon from "./panel-icons/text-align-bottom.svg?raw";
+import alignCenterIcon from "./panel-icons/text-align-center.svg?raw";
+import alignLeftIcon from "./panel-icons/text-align-left.svg?raw";
+import alignMiddleIcon from "./panel-icons/text-align-middle.svg?raw";
+import alignRightIcon from "./panel-icons/text-align-right.svg?raw";
+import alignTopIcon from "./panel-icons/text-align-top.svg?raw";
+import trashIcon from "./panel-icons/trash-can.svg?raw";
+import weightChevron from "./panel-icons/weight-chevron.svg?raw";
 
 const sizePresets = [12, 16, 20, 24, 32, 40, 48, 56, 64, 72, 88, 96, 120, 160, 200];
 const systemFaces: FontFamilyEntry["faces"] = [

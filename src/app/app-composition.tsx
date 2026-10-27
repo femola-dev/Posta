@@ -53,6 +53,7 @@ import { exportAllSlides } from "./export-all";
 import { exportDeckGif } from "./gif-export";
 import { postaPipeline } from "./posta-pipeline";
 import "./panel-skin.css";
+import "./chrome-skin.css";
 
 returnToArchivedBuild();
 

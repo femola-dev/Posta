@@ -150,6 +150,11 @@ export const postaVersions: readonly PostaVersion[] = [
     summary: "Slides save in IndexedDB (older saves move over), a Leave site? question before closing with unsaved changes, shadow, outline and highlight together with an outline width, exports into one picked folder, media imported into any slide, Phosphor-only icons in six styles, borderless inputs, 12 px labels and shorter help.",
     version: "0.4.5.0",
   },
+  {
+    date: "2026-10-27",
+    summary: "The Figma redesign: chips whose keys rise on hover, 6 px smoothed corners, trimmed Standard text everywhere, inline SVG icons, quieter rulers, the version chip's release menu back, the new font tray as every tray, restyled popovers and menus, a compact Position grid and a new delete dialog.",
+    version: "0.4.6.0",
+  },
 ];
 
 export const latestPostaVersion = postaVersions[postaVersions.length - 1]!.version;

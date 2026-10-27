@@ -1,16 +1,105 @@
-.pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 6px 12px;
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  background: var(--background);
-  color: var(--foreground);
-  font-size: 13px;
-  line-height: 20px;
-  user-select: none;
+/* The version chip (Figma 113:8220): a 28 px chip, its 24 px key holding
+   "Posta", the version and a chevron (chrome-skin.css draws the chip and
+   raises the key on hover or while the menu is open). */
+.chip {
+  border: 0;
+  cursor: pointer;
+  display: flex;
+  height: 28px;
 }
 
-.name { font-weight: 600; }
-.version { color: var(--muted-foreground); font-variant-numeric: tabular-nums; }
+.chip:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+.chip:hover > .key,
+.chip[aria-expanded="true"] > .key,
+.chip[data-popup-open] > .key {
+  background: var(--posta-sheen), var(--posta-raised);
+  box-shadow: var(--posta-elevation), var(--posta-glow);
+}
+
+.key {
+  align-items: center;
+  display: inline-flex;
+  font-size: 13px;
+  gap: 6px;
+  height: 24px;
+  line-height: 18px;
+  padding: 0 7px;
+  white-space: nowrap;
+}
+
+.name { color: var(--posta-text); }
+.version { color: var(--posta-text-muted); font-variant-numeric: tabular-nums; }
+
+/* 8 px after the version, as drawn; points down, and up while open. */
+.chevron {
+  margin-left: 2px;
+  transform: rotate(180deg);
+  transition: transform 120ms ease-out;
+}
+
+.chip[aria-expanded="true"] .chevron { transform: none; }
+
+.badge {
+  background: color-mix(in oklab, #f5a524 20%, transparent);
+  border-radius: var(--posta-radius-inner);
+  color: #f5a524;
+  font-size: 11px;
+  line-height: 16px;
+  padding: 0 4px;
+}
+
+.menu {
+  max-height: min(70vh, 520px);
+  max-width: 300px;
+  min-width: 260px;
+}
+
+.check {
+  align-self: flex-start;
+  display: inline-flex;
+  flex: none;
+  justify-content: center;
+  width: 14px;
+}
+
+.check svg { height: 12px; width: 12px; }
+
+.itemText {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.itemTitle { color: var(--posta-text); }
+
+.date {
+  color: var(--posta-text-muted);
+  margin-left: auto;
+  padding-left: 8px;
+}
+
+/* A release: number and date on one line, the summary cut to one line. */
+.versionItem {
+  align-items: flex-start;
+  padding-bottom: 8px;
+  padding-top: 8px;
+}
+
+.versionLine {
+  align-items: baseline;
+  display: flex;
+  font-variant-numeric: tabular-nums;
+}
+
+.versionSummary {
+  color: var(--posta-text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

@@ -69,7 +69,7 @@ test("installed fonts appear after one click and style text boxes", async ({ pag
   // The font list is read only after the click.
   await fontPicker(page).click();
   await expect(page.getByRole("option", { exact: true, name: "Georgia" })).toHaveCount(0);
-  await page.getByRole("button", { name: "Use fonts installed on this computer" }).click();
+  await page.getByRole("button", { name: "Click here to use fonts installed on your machine" }).click();
   await expect(page.getByRole("option", { exact: true, name: "Georgia" })).toBeVisible();
   await page.getByRole("textbox", { name: "Search fonts" }).fill("geor");
   await expect(page.getByRole("option", { exact: true, name: "Helvetica Neue" })).toHaveCount(0);
@@ -119,7 +119,7 @@ test("a blocked permission explains itself", async ({ page }) => {
   await addText(page);
   await typeIntoEditingBox(page, "Blocked");
   await fontPicker(page).click();
-  await page.getByRole("button", { name: "Use fonts installed on this computer" }).click();
+  await page.getByRole("button", { name: "Click here to use fonts installed on your machine" }).click();
   await expect(page.getByText("Fonts are blocked for this site.")).toBeVisible();
   await expect(page.getByText("bar › Site settings › Fonts › Allow.")).toBeVisible();
 });
@@ -148,7 +148,7 @@ test("while Chrome's permission prompt is open the picker says so, then lists th
   await addText(page);
   await typeIntoEditingBox(page, "Waiting");
   await fontPicker(page).click();
-  await page.getByRole("button", { name: "Use fonts installed on this computer" }).click();
+  await page.getByRole("button", { name: "Click here to use fonts installed on your machine" }).click();
   await expect(page.getByText("Your browser is asking to share your fonts:")).toBeVisible();
   await expect(page.getByText("click Allow by the address bar.")).toBeVisible();
   await page.evaluate(() => (window as unknown as { postaTestAllowFonts: () => void }).postaTestAllowFonts());
@@ -170,7 +170,7 @@ test("the picker stays fast with 1,500 installed families", async ({ page }) => 
 
   await fontPicker(page).click();
   const listStart = Date.now();
-  await page.getByRole("button", { name: "Use fonts installed on this computer" }).click();
+  await page.getByRole("button", { name: "Click here to use fonts installed on your machine" }).click();
   await expect(page.getByRole("option", { exact: true, name: "Georgia" })).toBeVisible();
   const listMs = Date.now() - listStart;
   await page.keyboard.press("Escape");
@@ -224,7 +224,7 @@ test("every installed face is listed with the weight its file declares", async (
   await addText(page);
   await typeIntoEditingBox(page, "Avenir weights");
   await fontPicker(page).click();
-  await page.getByRole("button", { name: "Use fonts installed on this computer" }).click();
+  await page.getByRole("button", { name: "Click here to use fonts installed on your machine" }).click();
   await page.getByRole("option", { exact: true, name: "Avenir" }).click();
   await textBoxes(page).first().click();
 
@@ -258,8 +258,8 @@ test("a browser that can't list installed fonts (Safari, Firefox) offers to uplo
   await addText(page);
   await typeIntoEditingBox(page, "Uploaded instead");
   await fontPicker(page).click();
-  await expect(page.getByText("This browser can't list your fonts.")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Use fonts installed on this computer" })).toHaveCount(0);
+  // On your machine offers the upload in place of reading installed fonts.
+  await expect(page.getByRole("button", { name: "Click here to use fonts installed on your machine" })).toHaveCount(0);
   const chooser = page.waitForEvent("filechooser");
   await page.getByRole("button", { name: "Upload font files…" }).click();
   await (await chooser).setFiles(fixtures.fontVariable);

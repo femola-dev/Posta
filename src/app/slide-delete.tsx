@@ -7,7 +7,7 @@ import { useEffect, useRef, useSyncExternalStore, type Dispatch } from "react";
 import { createPortal } from "react-dom";
 
 import type { ToolcraftCommand, ToolcraftState } from "@/toolcraft/runtime/state/types";
-import { Button } from "@/toolcraft/ui";
+import { usePortalLayerContainer } from "@/toolcraft/ui";
 
 import { deleteSlides, slideHasContent } from "../posta/deck-ops";
 import { postaTargets, readDeck, type MediaAsset } from "../posta/slide-model";
@@ -50,6 +50,9 @@ export function requestSlideDelete(dispatch: Dispatch<ToolcraftCommand>, state: 
   setPending({ dispatch, numbers: ids.map(numberOf), slideIds: ids, withContent });
 }
 
+// The redesign's "CTRL + Z", as the keys read on this computer.
+const undoShortcut = typeof navigator !== "undefined" && /Mac|iPhone|iPad/u.test(navigator.platform || navigator.userAgent) ? "⌘Z" : "Ctrl+Z";
+
 const list = (numbers: readonly number[]) =>
   numbers.length < 3 ? numbers.join(" and ") : `${numbers.slice(0, -1).join(", ")} and ${numbers.at(-1)}`;
 
@@ -61,6 +64,8 @@ export function SlideDeleteDialogHost({ getState }: Readonly<{ getState: () => T
     () => null,
   );
   const cancelRef = useRef<HTMLButtonElement>(null);
+  // Inside the theme scope's portal root, so the dialog gets the theme's tokens.
+  const layer = usePortalLayerContainer();
   useEffect(() => {
     if (!current) return;
     cancelRef.current?.focus();
@@ -79,8 +84,8 @@ export function SlideDeleteDialogHost({ getState }: Readonly<{ getState: () => T
   const several = current.numbers.length > 1;
   const title = several ? `Delete ${current.numbers.length} slides?` : `Delete slide ${current.numbers[0]}?`;
   const detail = current.withContent.length > 1
-    ? `Slides ${list(current.withContent)} have text, media or shapes on them.`
-    : `Slide ${current.withContent[0]} has text, media or shapes on it.`;
+    ? `Slides ${list(current.withContent)} contain text, images, or shapes.`
+    : `Slide ${current.withContent[0]} contains text, images, or shapes.`;
   const confirm = () => {
     setPending(null);
     remove(current.dispatch, getState(), current.slideIds);
@@ -88,15 +93,18 @@ export function SlideDeleteDialogHost({ getState }: Readonly<{ getState: () => T
 
   return createPortal(
     <div className={styles.backdrop} data-posta-slide-delete="" onPointerDown={(event) => { if (event.target === event.currentTarget) setPending(null); }}>
-      <div aria-describedby="posta-slide-delete-text" aria-labelledby="posta-slide-delete-title" aria-modal="true" className={`toolcraft-panel-surface ${styles.dialog}`} role="alertdialog">
+      <div aria-describedby="posta-slide-delete-text" aria-labelledby="posta-slide-delete-title" aria-modal="true" className={styles.dialog} role="alertdialog">
         <p className={styles.title} id="posta-slide-delete-title">{title}</p>
-        <p className={styles.text} id="posta-slide-delete-text">{detail} Undo brings {several ? "them" : "it"} back.</p>
+        <div className={styles.body} id="posta-slide-delete-text">
+          <p className={styles.text}>{detail}</p>
+          <p className={styles.text}>To undo changes, just hit the Undo button below or {undoShortcut}.</p>
+        </div>
         <div className={styles.actions}>
-          <Button onClick={() => setPending(null)} ref={cancelRef} size="sm" type="button" variant="ghost">Cancel</Button>
-          <Button onClick={confirm} size="sm" type="button" variant="destructive">{several ? "Delete slides" : "Delete slide"}</Button>
+          <button className={styles.cancel} onClick={() => setPending(null)} ref={cancelRef} type="button">Cancel</button>
+          <button className={styles.confirm} onClick={confirm} type="button">Confirm Delete</button>
         </div>
       </div>
     </div>,
-    document.body,
+    (layer && "current" in layer ? layer.current : layer) ?? document.body,
   );
 }

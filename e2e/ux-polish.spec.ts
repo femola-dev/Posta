@@ -15,7 +15,7 @@ test('empty slide surface selects the whole slide; elements still select indepen
   await editor.click({position:{x:5,y:5}});
   await page.keyboard.press('Delete');
   // Slide 1 holds the rectangle, so Delete asks first.
-  await page.getByRole('alertdialog').getByRole('button', {name: 'Delete slide'}).click();
+  await page.getByRole('alertdialog').getByRole('button', {name: 'Confirm Delete'}).click();
   await expect(page.locator('[data-posta-slide]')).toHaveCount(1);
 });
 
@@ -76,7 +76,7 @@ test('deleting a slide with content asks first; an empty slide goes at once', as
   // Confirming deletes it.
   await page.getByRole('button', {exact: true, name: 'Select slide 2'}).click();
   await page.keyboard.press('Delete');
-  await dialog.getByRole('button', {name: 'Delete slide'}).click();
+  await dialog.getByRole('button', {name: 'Confirm Delete'}).click();
   await expect(page.locator('[data-posta-slide]')).toHaveCount(2);
   // An empty slide is deleted without asking.
   await page.getByRole('button', {exact: true, name: 'Slide 2 options'}).click();

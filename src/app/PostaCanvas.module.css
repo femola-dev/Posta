@@ -32,7 +32,7 @@
 .labelRow[data-dragging] .slideLabel { cursor: grabbing; }
 
 .slideLabel {
-  color: var(--muted-foreground, #999);
+  color: var(--posta-text-label, #999);
   font-size: calc(12px * var(--posta-ui, 1));
   line-height: 1;
   pointer-events: auto;
@@ -44,15 +44,19 @@
   white-space: nowrap;
 }
 
+.slideLabel:hover { color: var(--posta-text, #fff); }
+
 .slideLabel:focus-visible,
 .slideMenuButton:focus-visible { outline: calc(2px * var(--posta-ui, 1)) solid var(--ring, #4c9dff); outline-offset: 2px; }
 
+/* The ⋯ key: bare at rest, raised on hover or while its menu is open
+   (the redesign's chip behaviour). */
 .slideMenuButton {
   align-items: center;
   background: transparent;
   border: 0;
   border-radius: calc(4px * var(--posta-ui, 1));
-  color: var(--muted-foreground, #999);
+  color: var(--posta-text, #fff);
   cursor: pointer;
   display: inline-flex;
   height: calc(16px * var(--posta-ui, 1));
@@ -65,12 +69,18 @@
 .slideMenuButton:hover,
 .slideMenuButton[aria-expanded="true"],
 .slide[data-selected] .slideMenuButton { opacity: 1; }
+
+.slideMenuButton:hover,
+.slideMenuButton[aria-expanded="true"] {
+  background: var(--posta-sheen), var(--posta-raised);
+  box-shadow: var(--posta-elevation), var(--posta-glow);
+}
 .slideMenuButton svg { height: calc(14px * var(--posta-ui, 1)); width: calc(14px * var(--posta-ui, 1)); }
 
 .fontWarning { color: #f59e0b; }
 
 .slide[data-selected] .slideLabel {
-  color: var(--foreground, #fff);
+  color: var(--posta-text, #fff);
 }
 
 .slideLabel[aria-pressed="true"] { color: #4c9dff; }

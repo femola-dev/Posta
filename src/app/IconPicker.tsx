@@ -151,8 +151,10 @@ export function IconPicker({ onPick }: Readonly<{ onPick: (full: string, svg: st
         <InputGroupInput aria-label="Search icons" autoFocus onChange={(event) => setQuery(event.target.value)} placeholder="Search Phosphor icons" value={query} />
         {status.kind === "loading" ? <InputGroupAddon align="inline-end"><Loader2 className={styles.spin} /></InputGroupAddon> : null}
       </InputGroup>
-      <StaticSelect ariaLabel="Icon style" onValueChange={(value) => setStyle(value as IconStyle)} options={styleOptions} size="sm" value={style} />
-      {!searching ? <StaticSelect ariaLabel="Icon category" onValueChange={setCategory} options={categoryOptions} size="sm" value={category} /> : null}
+      <div className={styles.iconFilters}>
+        <StaticSelect ariaLabel="Icon style" onValueChange={(value) => setStyle(value as IconStyle)} options={styleOptions} size="sm" value={style} />
+        {!searching ? <StaticSelect ariaLabel="Icon category" onValueChange={setCategory} options={categoryOptions} size="sm" value={category} /> : null}
+      </div>
       {status.kind === "error" ? (
         <p className={styles.error} role="alert">Couldn't load icons. Check your connection.</p>
       ) : searching && status.kind === "done" && found.length === 0 ? (
@@ -177,7 +179,7 @@ export function IconPicker({ onPick }: Readonly<{ onPick: (full: string, svg: st
         </Button>
       ) : null}
       {insertError ? <p className={styles.error} role="alert">{insertError}</p> : null}
-      <p className={styles.hint}>Phosphor icons, MIT license.</p>
+      <p className={styles.iconCredit}>Phosphor icons, MIT license.</p>
     </div>
   );
 }

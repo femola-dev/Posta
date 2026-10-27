@@ -2,7 +2,7 @@
 
 import * as React from 'react';
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
-import { PrimitiveArrowIcon } from '@/toolcraft/ui';
+import { PanelAssetIcon, panelIcons, PrimitiveArrowIcon } from '@/toolcraft/ui';
 import { Pause, Play, Repeat, Repeat1 } from 'lucide-react';
 
 import { clampToolcraftTimelineTime } from '../../state/timeline-values';
@@ -330,7 +330,8 @@ export function TimelinePanelHeader({
             label={isPlaying ? 'Pause playback' : 'Play playback'}
             onClick={onTogglePlayback}
           >
-            {isPlaying ? <Pause /> : <Play />}
+            {/* Posta: the redesign's playback chip (Figma 110:6234) draws its own 20 px icons. */}
+            <PanelAssetIcon size={20} src={isPlaying ? panelIcons.pause : panelIcons.play} />
           </TimelineIconButton>
         </div>
       </div>

@@ -202,7 +202,7 @@ test("Brand contains logos and fonts without a separate color section", async ({
   const brand = await openBrand(page);
   await expect(brand.locator('[data-posta-brand-colors]')).toHaveCount(0);
   await expect(brand.getByText('Colors', { exact: true })).toHaveCount(0);
-  await expect(brand.getByRole('button', { name: 'Upload logos', exact: true })).toBeVisible();
+  await expect(brand.getByRole('button', { name: 'Upload Logo', exact: true })).toBeVisible();
   await expect(brand.getByText('Fonts', { exact: true })).toBeVisible();
 });
 
@@ -341,7 +341,7 @@ test("Layers shows only while one slide is selected", async ({ page }) => {
   // Deleting them leaves nothing selected: still hidden. Slide 2 has a
   // rectangle, so Delete asks first.
   await page.keyboard.press("Delete");
-  await page.getByRole("alertdialog").getByRole("button", { name: "Delete slides" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Confirm Delete" }).click();
   await expect(page.locator("[data-posta-slide]")).toHaveCount(1);
   await expect(layers).toHaveCount(0);
   await selectSlide(page, 1);

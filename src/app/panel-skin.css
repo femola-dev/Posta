@@ -29,9 +29,20 @@
   --posta-text-title: rgb(250 250 250 / 0.75);
   --posta-text-label: rgb(250 250 250 / 0.6);
   --posta-text-muted: #a1a1a1;
+  /* The redesign (Figma Personal Brand 110:5095): 6 px corners on every
+     control and surface, 4 px on the keys raised inside them, both with 60%
+     smoothing (chrome-skin.css), and an extra drop shadow under popovers. */
+  --posta-radius: 6px;
+  --posta-radius-inner: 4px;
+  --posta-surface: var(--posta-sheen), var(--posta-panel-bg);
+  --posta-popover-shadow: 0 12px 32px rgb(0 0 0 / 0.28);
+  --posta-row-hover: rgb(250 250 250 / 0.05);
+  --posta-danger: #ef4343;
 }
 
 [data-toolcraft-theme]:not([data-toolcraft-theme='dark']) {
+  --posta-popover-shadow: 0 12px 32px rgb(0 0 0 / 0.12);
+  --posta-row-hover: rgb(10 10 14 / 0.05);
   --posta-panel-bg: #ffffff;
   --posta-sheen: linear-gradient(180deg, rgb(10 10 14 / 0.02) 13.11%, rgb(10 10 14 / 0) 100%);
   --posta-track: rgb(10 10 14 / 0.05);
@@ -54,9 +65,11 @@
   --posta-text-muted: #6b6b70;
 }
 
-/* The design's icons are light-on-dark SVGs; flip them on the light theme. */
-[data-toolcraft-theme]:not([data-toolcraft-theme='dark']) .posta-panel-icon {
-  filter: invert(1);
+/* The design's icons are drawn inline in currentColor (icons/index.tsx) at
+   the panel's text color, keeping their own opacities; the light theme's
+   text color recolors them. */
+.posta-panel-icon {
+  color: var(--posta-text);
 }
 
 /* Surface */
@@ -118,11 +131,12 @@
   gap: 5px;
 }
 
-/* Segmented control (Format): a track with the chosen option raised. */
+/* Segmented control (Format): a track with the chosen option raised; the
+   others rise on hover (the chip behaviour). */
 [data-panel-id="properties"] [data-slot="toggle-group"] {
   background: var(--posta-track);
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--posta-radius);
   gap: 0;
   height: 28px;
   padding: 2px;
@@ -141,6 +155,8 @@
 }
 
 [data-panel-id="properties"] [data-slot="toggle-group-item"]:hover {
+  background: var(--posta-sheen), var(--posta-raised);
+  box-shadow: var(--posta-elevation), var(--posta-glow);
   color: var(--posta-text);
 }
 
@@ -161,13 +177,23 @@
   padding: 2px;
 }
 
+/* The swatch's key rises only on hover or while its picker is open (the
+   chip behaviour, Figma 112:8219). */
 [data-panel-id="properties"] [data-slot="button-group"] > [aria-label^="Pick "] {
-  background: var(--posta-sheen), var(--posta-raised);
+  background: transparent;
   border: 0;
-  border-radius: 4px;
-  box-shadow: var(--posta-elevation), var(--posta-glow);
+  border-radius: var(--posta-radius-inner);
+  box-shadow: none;
   height: 24px;
+  transition: background-color 120ms ease-out, box-shadow 120ms ease-out;
   width: 24px;
+}
+
+[data-panel-id="properties"] [data-slot="button-group"] > [aria-label^="Pick "]:hover,
+[data-panel-id="properties"] [data-slot="button-group"] > [aria-label^="Pick "][aria-expanded="true"],
+[data-panel-id="properties"] [data-slot="button-group"] > [aria-label^="Pick "][data-popup-open] {
+  background: var(--posta-sheen), var(--posta-raised);
+  box-shadow: var(--posta-elevation), var(--posta-glow);
 }
 
 [data-panel-id="properties"] [data-slot="button-group"] > [aria-label^="Pick "] > span {
@@ -219,11 +245,11 @@
   outline-offset: -1px;
 }
 
-/* Selects: a soft track, no border, medium 12 px value. */
+/* Selects: a soft 6 px track, no border, a 12 px Book value. */
 [data-panel-id="properties"] [data-slot="select-trigger"] {
   background: var(--posta-track);
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--posta-radius);
   height: 28px;
   padding: 2px 8px;
 }
@@ -231,8 +257,8 @@
 [data-panel-id="properties"] [data-slot="select-trigger"] [data-slot="select-value"] {
   color: var(--posta-text);
   font-size: 12px;
-  font-weight: 500;
-  line-height: 19.5px;
+  font-weight: 400;
+  line-height: 16px;
 }
 
 /* Footer: "Export as ..." on a light key, its chevron raised at the end. */
@@ -259,6 +285,20 @@
 .posta-export-as:hover,
 .posta-export-as[data-popup-open] {
   background: color-mix(in srgb, var(--posta-button), var(--posta-text) 6%);
+}
+
+/* Its chevron's key rises with the button (the chip behaviour). */
+.posta-export-as .posta-raised-key {
+  background: transparent;
+  box-shadow: none;
+  transition: background-color 120ms ease-out, box-shadow 120ms ease-out;
+}
+
+.posta-export-as:hover .posta-raised-key,
+.posta-export-as[data-popup-open] .posta-raised-key,
+.posta-export-as[aria-expanded="true"] .posta-raised-key {
+  background: var(--posta-sheen), var(--posta-raised);
+  box-shadow: var(--posta-elevation), var(--posta-glow);
 }
 
 .posta-export-as:focus-visible {
@@ -365,4 +405,58 @@
 /* The format select is 62 px wide, as drawn (its inline width fits the text). */
 .posta-color-popup [data-slot="style-guide-color-footer-row"] > div:first-child {
   width: 62px !important;
+}
+
+/* The Position grid (Figma 115:8557): 3 × 3 soft 18 px cells 4 px apart in
+   a 64 px square, each with a 4 px dot; the chosen cell is tinted blue. */
+.posta-anchor-grid {
+  display: grid;
+  gap: 4px;
+  grid-template-columns: repeat(3, 18px);
+  grid-template-rows: repeat(3, 18px);
+  height: 64px;
+  padding: 1px;
+  width: 64px;
+}
+
+.posta-anchor-cell {
+  align-items: center;
+  background: var(--posta-track);
+  border: 1px solid var(--posta-hairline);
+  border-radius: var(--posta-radius-inner);
+  cursor: pointer;
+  display: flex;
+  justify-content: center;
+  padding: 0;
+  transition: background-color 120ms ease-out, border-color 120ms ease-out;
+}
+
+.posta-anchor-cell > span {
+  background: var(--posta-dot);
+  border-radius: 999px;
+  height: 4px;
+  pointer-events: none;
+  width: 4px;
+}
+
+.posta-anchor-cell:not(:disabled):hover {
+  border-color: var(--posta-focus-line);
+}
+
+.posta-anchor-cell[aria-pressed="true"] {
+  background: rgb(112 176 250 / 0.12);
+  border-color: #04b0ff;
+}
+
+.posta-anchor-cell[aria-pressed="true"] > span {
+  background: #04b0ff;
+}
+
+.posta-anchor-cell:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 1px;
+}
+
+.posta-anchor-cell:disabled {
+  cursor: default;
 }

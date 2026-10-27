@@ -73,17 +73,41 @@ export function AnchorGridControl({
     onValueChange?.(nextValue);
   }
 
+  // Posta fork: the compact grid is the redesign's (Figma, Personal Brand
+  // 115:8557): 18 px cells 4 px apart, each a soft square with a 4 px dot;
+  // the chosen one tinted blue. Its look lives in panel-skin.css.
+  if (compact) {
+    return (
+      <Field className="min-w-0 !gap-2">
+        <ControlFieldLabel>{name}</ControlFieldLabel>
+        <div className="posta-anchor-grid">
+          {anchorOptions.map((option) => (
+            <button
+              aria-label={anchorLabels[option]}
+              aria-pressed={currentValue === option}
+              className="posta-anchor-cell"
+              key={option}
+              onClick={() => updateValue(option)}
+              type="button"
+            >
+              <span aria-hidden="true" />
+            </button>
+          ))}
+        </div>
+      </Field>
+    );
+  }
+
   return (
     <Field className="min-w-0 !gap-2">
       <ControlFieldLabel>{name}</ControlFieldLabel>
-      <div className={cn("grid w-full grid-cols-3", compact ? "gap-1" : "gap-1.5")}>
+      <div className="grid w-full grid-cols-3 gap-1.5">
         {anchorOptions.map((option) => (
           <Button
             aria-label={anchorLabels[option]}
             aria-pressed={currentValue === option}
             className={cn(
-              "w-full rounded-lg !bg-[color:color-mix(in_oklab,var(--input)_5%,transparent)] px-0 transition-[background-color,border-color,box-shadow,transform] duration-150 ease-out hover:!bg-[color:color-mix(in_oklab,var(--input)_5%,transparent)] active:scale-[0.98] active:!bg-[color:color-mix(in_oklab,var(--input)_10%,transparent)]",
-              compact ? "h-[22px] rounded-md" : "h-9",
+              "h-9 w-full rounded-lg !bg-[color:color-mix(in_oklab,var(--input)_5%,transparent)] px-0 transition-[background-color,border-color,box-shadow,transform] duration-150 ease-out hover:!bg-[color:color-mix(in_oklab,var(--input)_5%,transparent)] active:scale-[0.98] active:!bg-[color:color-mix(in_oklab,var(--input)_10%,transparent)]",
               currentValue === option && [
                 importantSelectedItemBorderClassName,
                 importantSelectedItemSurfaceClassName,

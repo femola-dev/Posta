@@ -5,10 +5,10 @@
 // Selection section opens for it (EditorHosts.tsx).
 
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
-import { FileUp, Images } from "lucide-react";
+import { Images } from "lucide-react";
 
 import type { ToolcraftCustomControlRendererProps } from "@/toolcraft/runtime/react";
-import { Button, PanelAssetIcon, Popover, PopoverContent, PopoverTrigger } from "@/toolcraft/ui";
+import { Button, PanelAssetIcon, panelIcons, Popover, PopoverContent, PopoverTrigger } from "@/toolcraft/ui";
 
 import { cleanSvgFile, maxSvgBytes, svgAspect } from "../posta/iconify";
 import { newVectorId, type VectorElement } from "../posta/layout";
@@ -20,11 +20,11 @@ import { writeSelection, writeSlideLayout } from "./layout-commands";
 import { chooseMediaFile, setMediaLibraryOpen, slideMediaAssets, useMediaLibraryState } from "./MediaLibrary";
 import { addTextBox } from "./TypographyControl";
 import styles from "./PanelControls.module.css";
-import brandIcon from "./panel-icons/subscription-tick.svg";
-import iconsIcon from "./panel-icons/shapes-plus-x-square-circle.svg";
-import mediaIcon from "./panel-icons/multi-media.svg";
-import shapesIcon from "./panel-icons/playground.svg";
-import textIcon from "./panel-icons/text-highlight.svg";
+import brandIcon from "./panel-icons/subscription-tick.svg?raw";
+import iconsIcon from "./panel-icons/shapes-plus-x-square-circle.svg?raw";
+import mediaIcon from "./panel-icons/multi-media.svg?raw";
+import shapesIcon from "./panel-icons/playground.svg?raw";
+import textIcon from "./panel-icons/text-highlight.svg?raw";
 
 const shapeOptions = [
   { label: "Rectangle", preview: styles.rectPreview },
@@ -116,7 +116,7 @@ export function InsertControl({ dispatch, state }: ToolcraftCustomControlRendere
     <div aria-label="Insert" className={styles.insertBar} ref={bar} role="group">
       {tile({ icon: textIcon, label: "Text", title: "Add text" }, { onClick: () => addTextBox(dispatch, state) })}
       {tile({ icon: mediaIcon, label: busy ? "Uploading…" : "Media", title: "Add media" }, { onClick: () => chooseMediaFile() })}
-      <InsertPopover anchor={bar} onOpenChange={toggle("shapes")} open={open === "shapes"} trigger={{ icon: shapesIcon, label: "Shapes", title: "Shapes" }} width={232}>
+      <InsertPopover anchor={bar} onOpenChange={toggle("shapes")} open={open === "shapes"} trigger={{ icon: shapesIcon, label: "Shapes", title: "Shapes" }} width={230}>
         <div aria-label="Shapes" className={styles.shapeGrid} role="group">
           {shapeOptions.map(({ label, preview }) => (
             <Button aria-label={`Insert ${label}`} className={styles.pickTile} key={label} onClick={() => insertVector(label.toLowerCase(), "shape")} title={label} type="button" variant="ghost">
@@ -124,16 +124,13 @@ export function InsertControl({ dispatch, state }: ToolcraftCustomControlRendere
               <span>{label}</span>
             </Button>
           ))}
-          <Button aria-label="Custom SVG" className={`${styles.pickTile} ${styles.wideTile}`} onClick={() => svgInput.current?.click()} title="Upload an SVG file as a shape" type="button" variant="outline">
-            <FileUp />
-            <span>Custom SVG</span>
-          </Button>
+          <button aria-label="Upload SVG" className={`posta-upload ${styles.wideTile}`} onClick={() => svgInput.current?.click()} title="Upload an SVG file as a shape; it keeps its own colors" type="button">
+            <span><PanelAssetIcon size={14} src={panelIcons.cloudUpload} />Upload SVG</span>
+          </button>
         </div>
-        {svgError ? <p className={styles.error} role="alert">{svgError}</p> : (
-          <p className={styles.hint}>Custom SVGs keep their own colors.</p>
-        )}
+        {svgError ? <p className={styles.error} role="alert">{svgError}</p> : null}
       </InsertPopover>
-      <InsertPopover anchor={bar} onOpenChange={toggle("icons")} open={open === "icons"} trigger={{ icon: iconsIcon, label: "Icons", title: "Icons" }} width={300}>
+      <InsertPopover anchor={bar} onOpenChange={toggle("icons")} open={open === "icons"} trigger={{ icon: iconsIcon, label: "Icons", title: "Icons" }} width={298}>
         <IconPicker onPick={(full, svg) => insertVector(full, "icon", svg)} />
       </InsertPopover>
       <InsertPopover anchor={bar} onOpenChange={toggle("brand")} open={open === "brand"} trigger={{ icon: brandIcon, label: "Brand", title: "Brand: logo and fonts" }} width={272}>
@@ -142,7 +139,7 @@ export function InsertControl({ dispatch, state }: ToolcraftCustomControlRendere
     </div>
     <input
       accept=".svg,image/svg+xml"
-      aria-label="Upload SVG"
+      aria-label="SVG file"
       className={styles.hiddenInput}
       data-posta-svg-input=""
       onChange={(event) => {

@@ -120,7 +120,7 @@ export function SlideLabel({
         >
           <MoreHorizontal />
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="start">
+        <DropdownMenuContent align="start" className="posta-compact-menu">
           {items.map((action, at) => action === null
             ? <DropdownMenuSeparator key={`separator-${at}`} />
             : <DropdownMenuItem disabled={disabled(action)} key={action} onClick={() => run(action)}>{slideActionLabels[action]}</DropdownMenuItem>)}

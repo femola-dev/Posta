@@ -1,0 +1,346 @@
+/* Posta's app-wide chrome from the redesign (Figma Personal Brand: frames
+   110:5095 to 120:14649, chip behaviour 112:8219). panel-skin.css holds the
+   tokens and the controls panel; this file is what every surface shares:
+   corner smoothing, the chip and its hover key, and the tray look of every
+   popover, select list and menu. Unlayered, so it wins over the kit's
+   Tailwind utilities. */
+
+/* Corner smoothing (60% in the design). Only Chromium draws `corner-shape`;
+   Safari and Firefox keep plain round corners of the same radius. Pills
+   (switches, slider thumbs, fully rounded marks) stay round. */
+@supports (corner-shape: superellipse(2)) {
+  [data-toolcraft-theme] :where(*):not(:where([data-slot^="switch"], [data-slot="slider-thumb"], .rounded-full, [data-posta-slide] *)) {
+    corner-shape: superellipse(1.5);
+  }
+}
+
+/* A chip: a dark track with a raised key inside, as the version chip, the
+   playback button and the zoom toolbar are drawn. The key is hidden at rest
+   and rises on hover, while pressed, or while its menu is open
+   (chip behaviour, 112:8219). */
+[data-toolcraft-theme] .posta-chip {
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  background: var(--posta-surface);
+  border-radius: var(--posta-radius);
+  box-shadow: var(--posta-elevation), var(--posta-glow);
+  color: var(--posta-text);
+  padding: 2px;
+}
+
+/* A key that rises only with intent: hover, pressed, open, or selected
+   (a selected option stays raised). */
+[data-toolcraft-theme] .posta-key {
+  background: transparent;
+  border: 0;
+  border-radius: var(--posta-radius-inner);
+  box-shadow: none;
+  transition: background-color 120ms ease-out, box-shadow 120ms ease-out, color 120ms ease-out;
+}
+
+[data-toolcraft-theme] .posta-key:not(:disabled):hover,
+[data-toolcraft-theme] .posta-key[aria-expanded="true"],
+[data-toolcraft-theme] .posta-key[data-popup-open],
+[data-toolcraft-theme] .posta-key[aria-pressed="true"],
+[data-toolcraft-theme] .posta-key[data-pressed],
+[data-toolcraft-theme] .posta-key[data-selected] {
+  background: var(--posta-sheen), var(--posta-raised);
+  box-shadow: var(--posta-elevation), var(--posta-glow);
+}
+
+[data-toolcraft-theme] .posta-key:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 1px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .posta-key { transition: none; }
+}
+
+/* Popover, select list, menu and dialog surfaces: the panel's dark glass at
+   6 px, with the popover shadow under the panel's own ring and glow. The
+   controls panel keeps its 8 px corners (panel-skin.css). */
+[data-toolcraft-theme] [data-slot="popover-content"][data-variant="default"]:not(.posta-color-popup),
+[data-toolcraft-theme] [data-slot="select-content"],
+[data-toolcraft-theme] [data-slot="dropdown-menu-content"],
+[data-toolcraft-theme] [data-slot="context-menu-content"],
+[data-toolcraft-theme] .posta-tray {
+  -webkit-backdrop-filter: blur(40px);
+  backdrop-filter: blur(40px);
+  background: var(--posta-surface);
+  border: 0;
+  border-radius: var(--posta-radius);
+  box-shadow: var(--posta-popover-shadow), var(--posta-elevation), var(--posta-glow);
+  color: var(--posta-text);
+  font-size: 12px;
+  font-weight: 400;
+  letter-spacing: 0;
+  line-height: 16px;
+}
+
+/* A tray (the font tray, 120:9453, and every select list): 8 px inside,
+   30 px rows on a soft fill when pointed at. */
+[data-toolcraft-theme] [data-slot="select-content"] {
+  padding: 8px;
+}
+
+[data-toolcraft-theme] [data-slot="select-content"] [data-slot="select-group"] {
+  padding: 0;
+}
+
+[data-toolcraft-theme] [data-slot="select-item"] {
+  border-radius: var(--posta-radius);
+  color: var(--posta-text);
+  font-size: 12px;
+  font-weight: 400;
+  letter-spacing: 0;
+  line-height: 16px;
+  min-height: 30px;
+  padding: 0 28px 0 8px;
+}
+
+[data-toolcraft-theme] [data-slot="select-item"]:hover,
+[data-toolcraft-theme] [data-slot="select-item"]:focus,
+[data-toolcraft-theme] [data-slot="select-item"][data-highlighted] {
+  background: var(--posta-row-hover);
+  color: var(--posta-text);
+}
+
+/* A tray's group title: 11 px uppercase gray, centered between two lines
+   that fade toward it. */
+[data-toolcraft-theme] [data-slot="select-label"],
+[data-toolcraft-theme] .posta-tray-heading {
+  align-items: center;
+  color: var(--posta-text-muted);
+  display: flex;
+  font-size: 11px;
+  font-weight: 400;
+  gap: 8px;
+  height: 30px;
+  letter-spacing: 0;
+  line-height: 11px;
+  padding: 0 8px;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+[data-toolcraft-theme] [data-slot="select-label"]::before,
+[data-toolcraft-theme] [data-slot="select-label"]::after,
+[data-toolcraft-theme] .posta-tray-heading::before,
+[data-toolcraft-theme] .posta-tray-heading::after {
+  background: linear-gradient(90deg, var(--posta-text-muted), transparent);
+  content: "";
+  flex: 1 1 0;
+  height: 1px;
+  min-width: 0;
+}
+
+[data-toolcraft-theme] [data-slot="select-label"]::before,
+[data-toolcraft-theme] .posta-tray-heading::before {
+  background: linear-gradient(90deg, transparent, var(--posta-text-muted));
+}
+
+[data-toolcraft-theme] [data-slot="select-separator"],
+[data-toolcraft-theme] [data-slot="dropdown-menu-separator"],
+[data-toolcraft-theme] [data-slot="context-menu-separator"] {
+  background: var(--posta-divider);
+}
+
+/* Menus (Export as, 120:12963): 10 px inside, 28 px rows 4 px apart. */
+[data-toolcraft-theme] [data-slot="dropdown-menu-content"],
+[data-toolcraft-theme] [data-slot="context-menu-content"] {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px;
+}
+
+[data-toolcraft-theme] [data-slot="dropdown-menu-item"],
+[data-toolcraft-theme] [data-slot="context-menu-item"] {
+  border-radius: var(--posta-radius);
+  color: var(--posta-text);
+  font-size: 12px;
+  font-weight: 400;
+  gap: 8px;
+  letter-spacing: 0;
+  line-height: 16px;
+  min-height: 28px;
+  padding: 4px 8px;
+}
+
+[data-toolcraft-theme] [data-slot="dropdown-menu-item"]:hover,
+[data-toolcraft-theme] [data-slot="dropdown-menu-item"]:focus,
+[data-toolcraft-theme] [data-slot="dropdown-menu-item"][data-highlighted],
+[data-toolcraft-theme] [data-slot="context-menu-item"]:hover,
+[data-toolcraft-theme] [data-slot="context-menu-item"]:focus,
+[data-toolcraft-theme] [data-slot="context-menu-item"][data-highlighted] {
+  background: var(--posta-row-hover);
+  color: var(--posta-text);
+}
+
+[data-toolcraft-theme] [data-slot="dropdown-menu-item"][data-variant="destructive"],
+[data-toolcraft-theme] [data-slot="context-menu-item"][data-variant="destructive"] {
+  color: var(--posta-danger);
+}
+
+[data-toolcraft-theme] [data-slot="dropdown-menu-separator"],
+[data-toolcraft-theme] [data-slot="context-menu-separator"] {
+  margin: 0 -10px;
+}
+
+[data-toolcraft-theme] [data-slot="dropdown-menu-label"] {
+  color: var(--posta-text-muted);
+  font-size: 11px;
+  font-weight: 400;
+  letter-spacing: 0;
+  line-height: 16px;
+  padding: 4px 8px;
+  text-transform: uppercase;
+}
+
+/* A compact menu (each slide's ⋯ menu, 120:13872): 4 px inside, 24 px rows. */
+[data-toolcraft-theme] .posta-compact-menu[data-slot="dropdown-menu-content"] {
+  gap: 0;
+  padding: 4px;
+}
+
+[data-toolcraft-theme] .posta-compact-menu [data-slot="dropdown-menu-item"] {
+  min-height: 24px;
+}
+
+[data-toolcraft-theme] .posta-compact-menu [data-slot="dropdown-menu-separator"] {
+  margin: 2px -4px;
+}
+
+/* A row's own button inside a popover: a soft track whose raised key holds
+   an icon and a label (Upload SVG, Upload Logo, Upload Font file). */
+[data-toolcraft-theme] .posta-upload {
+  align-items: stretch;
+  background: var(--posta-track);
+  border: 0;
+  border-radius: var(--posta-radius);
+  color: var(--posta-text);
+  cursor: pointer;
+  display: flex;
+  height: 36px;
+  padding: 2px;
+  width: 100%;
+}
+
+[data-toolcraft-theme] .posta-upload > span {
+  align-items: center;
+  background: var(--posta-sheen), var(--posta-raised);
+  border-radius: var(--posta-radius-inner);
+  box-shadow: var(--posta-elevation), var(--posta-glow);
+  display: flex;
+  flex: 1;
+  font-size: 11px;
+  gap: 4px;
+  justify-content: center;
+  line-height: 14px;
+}
+
+[data-toolcraft-theme] .posta-upload:hover > span { filter: brightness(1.12); }
+[data-toolcraft-theme] .posta-upload:disabled { cursor: default; opacity: 0.5; }
+[data-toolcraft-theme] .posta-upload:focus-visible { outline: 2px solid var(--ring); outline-offset: 1px; }
+[data-toolcraft-theme] .posta-upload svg { height: 14px; width: 14px; }
+
+/* The playback button (110:6234) and the zoom toolbar (110:5512) are chips:
+   the dark track with no border, each button's key raised only on hover. */
+[data-toolcraft-theme] [data-timeline-panel-variant="compact"] > [data-panel-id="timeline"].toolcraft-panel-surface,
+[data-toolcraft-theme] [data-panel-id="toolbar"].toolcraft-panel-surface {
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  background: var(--posta-surface);
+  border: 0;
+  border-radius: var(--posta-radius);
+  box-shadow: var(--posta-elevation), var(--posta-glow);
+  padding: 2px;
+}
+
+/* Playback: one 34 px key with a 20 px icon. */
+[data-toolcraft-theme] [data-timeline-panel-variant="compact"] > [data-panel-id="timeline"] {
+  height: 38px;
+  width: 38px;
+}
+
+[data-toolcraft-theme] [data-timeline-panel-variant="compact"] [data-slot="timeline-panel-header"] {
+  inset: 0;
+}
+
+[data-toolcraft-theme] [data-timeline-panel-variant="compact"] button[data-slot="tooltip-trigger"] {
+  border: 0;
+  border-radius: var(--posta-radius-inner);
+  height: 34px;
+  width: 34px;
+}
+
+[data-toolcraft-theme] [data-timeline-panel-variant="compact"] button[data-slot="tooltip-trigger"] svg {
+  height: 20px;
+  width: 20px;
+}
+
+/* Toolbar: 28 px buttons 5.75 px apart, 5 px from each end; a hovered
+   button's key reaches 3 px past it (34 px), 2 px from the chip's edge. */
+[data-toolcraft-theme] [data-panel-id="toolbar"].toolcraft-panel-surface {
+  gap: 5.75px;
+  height: 38px;
+  padding: 0 5px;
+}
+
+[data-toolcraft-theme] [data-panel-id="toolbar"] button[data-slot="tooltip-trigger"].-mr-px {
+  margin-right: 0;
+}
+
+[data-toolcraft-theme] [data-panel-id="toolbar"] button[data-slot="tooltip-trigger"] {
+  border: 0;
+  border-radius: var(--posta-radius-inner);
+  height: 28px;
+  isolation: isolate;
+  position: relative;
+  width: 28px;
+}
+
+[data-toolcraft-theme] [data-panel-id="toolbar"] button[data-slot="tooltip-trigger"]::before {
+  border-radius: var(--posta-radius-inner);
+  content: "";
+  inset: -3px;
+  position: absolute;
+  transition: background-color 120ms ease-out, box-shadow 120ms ease-out;
+  z-index: -1;
+}
+
+[data-toolcraft-theme] [data-timeline-panel-variant="compact"] button[data-slot="tooltip-trigger"],
+[data-toolcraft-theme] [data-panel-id="toolbar"] button[data-slot="tooltip-trigger"] {
+  background: transparent;
+  transition: background-color 120ms ease-out, box-shadow 120ms ease-out;
+}
+
+[data-toolcraft-theme] [data-timeline-panel-variant="compact"] button[data-slot="tooltip-trigger"]:not(:disabled):hover,
+[data-toolcraft-theme] [data-panel-id="toolbar"] button[data-slot="tooltip-trigger"]:not(:disabled):hover::before {
+  background: var(--posta-sheen), var(--posta-raised);
+  box-shadow: var(--posta-elevation), var(--posta-glow);
+}
+
+[data-toolcraft-theme] [data-panel-id="toolbar"] button[data-slot="tooltip-trigger"]:not(:disabled):hover {
+  background: transparent;
+}
+
+[data-toolcraft-theme] [data-panel-id="toolbar"] button[data-slot="tooltip-trigger"] svg {
+  height: 14px;
+  width: 14px;
+}
+
+[data-toolcraft-theme] [data-panel-id="toolbar"] [data-slot="desktop-toolbar-divider"] {
+  background: var(--posta-divider);
+}
+
+/* The zoom level: 12 px Standard, not the kit's monospace. */
+[data-toolcraft-theme] [data-panel-id="toolbar"] [data-panel-drag-ignore] {
+  color: var(--posta-text);
+  font-family: inherit;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  line-height: 16px;
+  width: 30px;
+}

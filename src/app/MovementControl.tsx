@@ -32,12 +32,12 @@ import { readBrand } from "../posta/slide-model";
 import { readEditorContext } from "./editor-context";
 import { writeSlideLayout } from "./layout-commands";
 import styles from "./PanelControls.module.css";
-import alignBottomIcon from "./panel-icons/align-bottom-edges.svg";
-import alignCenterIcon from "./panel-icons/align-horizontal-centers.svg";
-import alignLeftIcon from "./panel-icons/align-left-edges.svg";
-import alignMiddleIcon from "./panel-icons/align-vertical-centers.svg";
-import alignRightIcon from "./panel-icons/align-right-edges.svg";
-import alignTopIcon from "./panel-icons/align-top-edges.svg";
+import alignBottomIcon from "./panel-icons/align-bottom-edges.svg?raw";
+import alignCenterIcon from "./panel-icons/align-horizontal-centers.svg?raw";
+import alignLeftIcon from "./panel-icons/align-left-edges.svg?raw";
+import alignMiddleIcon from "./panel-icons/align-vertical-centers.svg?raw";
+import alignRightIcon from "./panel-icons/align-right-edges.svg?raw";
+import alignTopIcon from "./panel-icons/align-top-edges.svg?raw";
 
 export function NumberField({
   ariaLabel,

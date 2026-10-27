@@ -18,7 +18,7 @@ import { readEditorContext } from "./editor-context";
 import { hasScreenEyedropper, pickColor } from "./eyedropper";
 import { gestureGroup, writeSlideLayout } from "./layout-commands";
 import { TextEffectControl } from "./TypographyControl";
-import eyedropperIcon from "./panel-icons/eyedropper.svg";
+import eyedropperIcon from "./panel-icons/eyedropper.svg?raw";
 import styles from "./PanelControls.module.css";
 
 export function ColorControl({ dispatch, state }: ToolcraftCustomControlRendererProps) {

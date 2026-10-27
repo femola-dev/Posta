@@ -3,6 +3,9 @@
 // families opens instantly. Each row shows its font in its own typeface:
 // uploaded fonts are loaded already, installed ones load as their rows come
 // into view (from their file bytes, so Brave and Safari draw them too).
+// The tray is the redesign's (Figma, Personal Brand 120:9453): Built in,
+// Uploaded fonts and On your machine, each under a centered heading, with
+// the previewed font at the foot.
 
 import { HardDrive } from "lucide-react";
 import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from "react";
@@ -14,22 +17,28 @@ import { ensureInstalledFace, loadInstalledFonts, useInstalledFonts } from "../p
 import { chooseFontFiles } from "./font-upload";
 import type { FontSource } from "../posta/layout";
 import styles from "./FontPicker.module.css";
-import fontChevron from "./panel-icons/font-chevron.svg";
+import fontChevron from "./panel-icons/font-chevron.svg?raw";
 
 export type FontChoice = Readonly<{ family: string | null; source: FontSource }>;
 
 type Row =
   | Readonly<{ kind: "header"; label: string }>
-  | Readonly<{ kind: "note"; label: string }>
-  | Readonly<{ action: "read" | "upload"; kind: "action"; label: string }>
+  // `empty` is a section's centered placeholder; other notes read as steps.
+  | Readonly<{ empty?: boolean; kind: "note"; label: string }>
+  // `prompt` is the centered, two-line invitation to read installed fonts.
+  | Readonly<{ action: "read" | "upload"; kind: "action"; label: string; prompt?: boolean }>
   | Readonly<{ choice: FontChoice; kind: "option"; label: string }>;
 
 // Brave reads the font list far slower than Chrome (over a minute, AGENTS.md).
 const isBrave = () => typeof navigator !== "undefined" && "brave" in navigator;
 
 const rowHeight = 30;
+// The two-line prompt under On your machine.
+const promptHeight = 44;
 const listHeight = 300;
 const overscan = 6;
+
+const heightOf = (row: Row) => (row.kind === "action" && row.prompt ? promptHeight : rowHeight);
 
 function sameChoice(a: FontChoice | null, b: FontChoice): boolean {
   return a !== null && a.family === b.family && (a.family === null || a.source === b.source);
@@ -68,21 +77,22 @@ export function FontPicker({
     const result: Row[] = [];
     // Built-in fonts come with Posta and work in every browser.
     const builtInRows = uploaded.filter((entry) => entry.bundled && matches(entry.family));
-    if (builtInRows.length) {
+    const systemFont = matches("system font");
+    if (builtInRows.length || systemFont) {
       result.push({ kind: "header", label: "Built in" });
       for (const entry of builtInRows) result.push({ choice: { family: entry.family, source: "uploaded" }, kind: "option", label: entry.family });
+      // The browser's own font, which every browser has.
+      if (systemFont) result.push({ choice: { family: null, source: "uploaded" }, kind: "option", label: "System font" });
     }
-    result.push({ kind: "header", label: "Uploaded" });
+    result.push({ kind: "header", label: "Uploaded fonts" });
     const uploadedRows = uploaded.filter((entry) => !entry.bundled && matches(entry.family));
     for (const entry of uploadedRows) {
       result.push({ choice: { family: entry.family, source: "uploaded" }, kind: "option", label: entry.family });
     }
-    if (matches("system font")) {
-      result.push({ choice: { family: null, source: "uploaded" }, kind: "option", label: "System font" });
-    } else if (uploadedRows.length === 0) {
-      result.push({ kind: "note", label: "No uploaded fonts match." });
+    if (uploadedRows.length === 0) {
+      result.push({ empty: true, kind: "note", label: needle === "" || !uploaded.some((entry) => !entry.bundled) ? "Your uploaded fonts show here" : "No uploaded fonts match." });
     }
-    result.push({ kind: "header", label: "Installed on this computer" });
+    result.push({ kind: "header", label: "On your machine" });
     if (installed.status === "ready") {
       const installedRows = installed.families.filter((entry) => matches(entry.family));
       for (const entry of installedRows) {
@@ -92,9 +102,7 @@ export function FontPicker({
     } else if (installed.status === "unsupported") {
       // Safari and Firefox can't list installed fonts: their files can be
       // uploaded instead (they live in ~/Library/Fonts or /Library/Fonts).
-      result.push({ kind: "note", label: "This browser can't list your fonts." });
-      result.push({ kind: "note", label: "Upload the font files to use them." });
-      result.push({ action: "upload", kind: "action", label: "Upload font files…" });
+      result.push({ action: "upload", kind: "action", label: "Upload font files…", prompt: true });
     } else if (installed.status === "asking") {
       // Chrome's prompt can be just an icon in the address bar.
       result.push({ kind: "note", label: "Your browser is asking to share your fonts:" });
@@ -111,10 +119,17 @@ export function FontPicker({
       result.push({ action: "upload", kind: "action", label: "Upload font files…" });
     } else {
       if (installed.status === "error") result.push({ kind: "note", label: `Couldn't read fonts: ${installed.error}` });
-      result.push({ action: "read", kind: "action", label: "Use fonts installed on this computer" });
+      result.push({ action: "read", kind: "action", label: "Click here to use fonts installed on your machine", prompt: true });
     }
     return result;
   }, [installed, query, uploaded, elapsed]);
+
+  // Each row's offset in the list; the last entry is the list's height.
+  const tops = useMemo(() => {
+    const offsets = [0];
+    for (const row of rows) offsets.push(offsets.at(-1)! + heightOf(row));
+    return offsets;
+  }, [rows]);
 
   const optionIndexes = useMemo(
     () => rows.flatMap((row, index) => (row.kind === "option" || row.kind === "action" ? [index] : [])),
@@ -133,9 +148,11 @@ export function FontPicker({
   useEffect(() => {
     const list = listRef.current;
     if (!list || active < 0) return;
-    const top = active * rowHeight;
+    const top = tops[active] ?? 0;
+    const height = rows[active] ? heightOf(rows[active]) : rowHeight;
     if (top < list.scrollTop) list.scrollTop = top;
-    else if (top + rowHeight > list.scrollTop + listHeight) list.scrollTop = top + rowHeight - listHeight;
+    else if (top + height > list.scrollTop + listHeight) list.scrollTop = top + height - listHeight;
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only when the highlight moves.
   }, [active]);
 
   const activeRow = rows[active];
@@ -198,8 +215,11 @@ export function FontPicker({
     }
   };
 
-  const first = Math.max(0, Math.floor(scrollTop / rowHeight) - overscan);
-  const last = Math.min(rows.length, Math.ceil((scrollTop + listHeight) / rowHeight) + overscan);
+  // The first row reaching into view, and the first one past it.
+  const firstInView = Math.max(0, tops.findIndex((top, index) => top + (rows[index] ? heightOf(rows[index]) : 0) > scrollTop));
+  const pastView = tops.findIndex((top) => top >= scrollTop + listHeight);
+  const first = Math.max(0, firstInView - overscan);
+  const last = Math.min(rows.length, (pastView < 0 ? rows.length : pastView) + overscan);
   // Installed families in view, loaded a moment after scrolling stops.
   const visibleInstalled = open
     ? rows.slice(first, last).flatMap((row) => (row.kind === "option" && row.choice.source === "installed" && row.choice.family ? [row.choice.family] : [])).join("\n")
@@ -253,10 +273,11 @@ export function FontPicker({
         ) : null}
         <PanelAssetIcon size={14} src={fontChevron} />
       </PopoverTrigger>
-      <PopoverContent align="start" className={styles.popup}>
+      <PopoverContent align="start" className={styles.popup} sideOffset={8}>
         <Input
           aria-label="Search fonts"
           autoFocus
+          className={styles.search}
           onChange={(event) => setQuery(event.target.value)}
           onKeyDown={onKeyDown}
           placeholder="Search fonts"
@@ -270,13 +291,20 @@ export function FontPicker({
           role="listbox"
           style={{ height: listHeight }}
         >
-          <div style={{ height: rows.length * rowHeight, position: "relative" }}>
+          <div style={{ height: tops.at(-1), position: "relative" }}>
             {rows.slice(first, last).map((row, offset) => {
               const index = first + offset;
-              const top = index * rowHeight;
-              if (row.kind === "header" || row.kind === "note") {
+              const top = tops[index];
+              if (row.kind === "header") {
                 return (
-                  <div className={row.kind === "header" ? styles.header : styles.note} key={`${row.kind}-${index}`} style={{ top }}>
+                  <div className={`posta-tray-heading ${styles.header}`} key={`header-${index}`} style={{ top }}>
+                    {row.label}
+                  </div>
+                );
+              }
+              if (row.kind === "note") {
+                return (
+                  <div className={styles.note} data-empty={row.empty ? "" : undefined} key={`note-${index}`} style={{ top }}>
                     {row.label}
                   </div>
                 );
@@ -287,11 +315,12 @@ export function FontPicker({
                   aria-selected={row.kind === "option" ? selected : undefined}
                   className={row.kind === "action" ? styles.action : styles.option}
                   data-active={index === active ? "" : undefined}
+                  data-prompt={row.kind === "action" && row.prompt ? "" : undefined}
                   key={`${row.kind}-${row.label}-${index}`}
                   onClick={() => choose(row)}
                   onPointerMove={() => setActive(index)}
                   role={row.kind === "option" ? "option" : "button"}
-                  style={{ top, ...(row.kind === "option" ? { fontFamily: rowFont(row.choice) } : {}) }}
+                  style={{ height: heightOf(row), top, ...(row.kind === "option" ? { fontFamily: rowFont(row.choice) } : {}) }}
                 >
                   {row.label}
                 </div>

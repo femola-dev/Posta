@@ -26,8 +26,8 @@ import { applyDeckEdit } from "./slide-commands";
 import { gestureGroup, writeDeck, writeSelection } from "./layout-commands";
 import { NumberField } from "./MovementControl";
 import styles from "./PanelControls.module.css";
-import minusIcon from "./panel-icons/minus-large.svg";
-import plusIcon from "./panel-icons/plus-large.svg";
+import minusIcon from "./panel-icons/minus-large.svg?raw";
+import plusIcon from "./panel-icons/plus-large.svg?raw";
 
 const formatOrder: readonly SlideFormat[] = ["reel", "story", "carousel", "custom"];
 

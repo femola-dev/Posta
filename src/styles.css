@@ -46,8 +46,10 @@
   --text-xs-plus: 0.8125rem;
   --text-xs-plus--line-height: 1.125rem;
   --font-sans: "Standard", ui-sans-serif, system-ui, sans-serif;
-  --font-mono:
-    ui-monospace, "SFMono-Regular", "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+  /* Every interface font is Standard (the redesign has no other face), so
+     the kit's "mono" fields (hex, opacity, sizes) use it too, with tabular
+     digits (below) so numbers keep their width. */
+  --font-mono: "Standard", ui-sans-serif, system-ui, sans-serif;
   --radius-xs: 0.125rem;
   --radius-sm: 0.25rem;
   --radius-md: 0.375rem;
@@ -147,6 +149,29 @@ html[data-posta-picking] * {
 input,
 button {
   font-family: inherit;
+}
+
+.font-mono {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Interface text is trimmed to its cap height and baseline (the Figma
+   redesign's vertical text trim), so text inside a control or a row centers
+   on what is drawn, not on the font's ascent and descent. Captions stacked
+   above a control and running paragraphs keep the line box the design gives
+   them, which is what spaces them from what follows. Text typed on a slide
+   keeps the font's own box: the editor has to match what renderSlide draws.
+   Firefox has no `text-box` yet and keeps the untrimmed box. */
+:where(body *) {
+  text-box: trim-both cap alphabetic;
+}
+
+:where(p, [data-slot="field-label"], [data-slot="field-label"] *, [data-posta-caption], [data-posta-caption] *) {
+  text-box: normal;
+}
+
+:where([contenteditable], [contenteditable] *, textarea, [data-posta-slide] *) {
+  text-box: normal;
 }
 
 * {

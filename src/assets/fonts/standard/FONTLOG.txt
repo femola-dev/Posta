@@ -53,3 +53,5 @@ N: Bryce Wilner
 E: wilnerbs@gmail.com
 W: http://brycewilner.com
 D: Designer—original Roman glyphs
+N: Posta
+D: October 2026 — corrected the OS/2 cap height (753 → 1542) and x-height (522 → 1069) in all four web fonts. They had been written for a 1000-unit em, but the fonts use 2048 units, so browsers trimmed text to half its real cap height. Glyphs and spacing are unchanged.

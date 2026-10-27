@@ -3,6 +3,7 @@ import * as React from "react";
 import { Menu as MenuPrimitive } from "@base-ui/react/menu";
 
 import { cn } from "../../lib/utils";
+import { usePortalLayerContainer } from "../primitives/portal-layer-context";
 import {
   PrimitiveArrowIcon,
 } from "../primitives";
@@ -46,8 +47,12 @@ function DropdownMenuContent({
     MenuPrimitive.Positioner.Props,
     "align" | "alignOffset" | "side" | "sideOffset"
   >) {
+  // Posta: open inside the theme scope's portal root (as Select and Popover
+  // do), not on <body>, so menus get the theme's tokens and follow the light
+  // theme.
+  const container = usePortalLayerContainer();
   return (
-    <MenuPrimitive.Portal>
+    <MenuPrimitive.Portal container={container}>
       <MenuPrimitive.Positioner
         className="isolate z-50 outline-none"
         align={align}

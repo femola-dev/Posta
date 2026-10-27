@@ -42,6 +42,21 @@ Every release was moved under one first number: the old whole number became the 
 4. Run `npm run version:archive` to freeze the build.
 5. Commit and push to `main`. GitHub keeps every frozen copy; Cloudflare deploys only the latest app (`npm run build:deploy` + `npx wrangler deploy`, see "Deploying" in `AGENTS.md`).
 
+## v0.4.6.0 — 2026-10-27
+
+The redesign from Figma (Personal Brand, frames 110:5095 to 120:14649).
+
+- **Chips that answer the pointer.** The version chip, the playback button and the zoom toolbar sit on dark chips. Their keys, and the panel's −/+ keys, swatches, eyedropper, Export chevron, Insert tiles and Format and Effect options, rise only on hover or while their menu is open. The chosen option stays raised.
+- **Softer corners.** Controls, popovers and menus have 6 px corners, the keys inside them 4 px, with smoothed corners in Chrome, Brave, Edge, Arc and Dia (Safari and Firefox draw plain round ones).
+- **Steady text.** All interface text is Standard, numbers in fields included, trimmed to its capitals so labels sit centered in their controls. The Standard font files had their cap and x heights recorded at half size; both are corrected (glyphs unchanged).
+- **Icons drawn as SVG.** Panel icons are inline SVGs in the text color, so they follow hover and the light theme. The playback button has new play and pause icons.
+- **Quieter rulers.** Ticks, numbers and edges at 30% white on near-black, in Standard.
+- **The release menu is back.** Click the version chip to see every release; locally, pick one to open its frozen copy.
+- **One tray for everything.** The font picker has Built in, Uploaded fonts and On your machine sections under centered headings, with "Click here to use fonts installed on your machine" (Safari and Firefox offer "Upload font files…" there). Every select list and menu uses the same tray look.
+- **Restyled popovers.** Shapes, Icons and Brand use the new surface; Upload SVG, Upload Logo and Upload Font file are raised buttons with an upload icon, and Icons shows its style and category side by side.
+- **A compact Position grid.** Nine small cells with dots, the chosen one in blue.
+- **A clearer delete dialog.** "Delete slide 1?" says what the slide contains, that Undo (⌘Z, or Ctrl+Z) brings it back, and confirms with a red Confirm Delete. Menus and the dialog now follow the light theme too.
+
 ## v0.4.5.0 — 2026-10-23
 
 - **Saving has room to grow.** Slides, text and layout are now saved in the browser's IndexedDB, like media already was, instead of localStorage, which browsers cap at about 5 MB. Big decks no longer hit "Can't save: storage is full" while the disk has space. Work saved by earlier versions moves over the first time Posta opens.

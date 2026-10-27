@@ -1,7 +1,10 @@
-/* The "Delete slide?" dialog, centered over a dimmed editor. */
+/* The "Delete slide?" dialog (Figma 120:14649): a 250 px popover surface over
+   the editor, its title in 14 px capitals, two short paragraphs, then Cancel
+   and a red Confirm Delete. The editor behind isn't dimmed; a click outside
+   cancels. */
 .backdrop {
   align-items: center;
-  background: rgb(0 0 0 / 0.45);
+  background: transparent;
   display: flex;
   inset: 0;
   justify-content: center;
@@ -11,25 +14,37 @@
 }
 
 .dialog {
-  border-radius: 12px;
-  box-shadow: 0 16px 48px rgb(0 0 0 / 0.4);
-  color: var(--foreground);
+  -webkit-backdrop-filter: blur(40px);
+  backdrop-filter: blur(40px);
+  background: var(--posta-surface);
+  border-radius: var(--posta-radius);
+  box-shadow: var(--posta-popover-shadow), var(--posta-elevation), var(--posta-glow);
+  color: var(--posta-text);
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  max-width: 340px;
-  padding: 16px;
-  width: 100%;
+  gap: 16px;
+  max-width: 100%;
+  padding: 10px;
+  width: 250px;
 }
 
 .title {
+  color: var(--posta-text);
   font-size: 14px;
-  font-weight: 600;
+  font-weight: 400;
+  line-height: 21px;
   margin: 0;
+  text-transform: uppercase;
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
 }
 
 .text {
-  color: var(--muted-foreground);
+  color: var(--posta-text-muted);
   font-size: 12px;
   line-height: 18px;
   margin: 0;
@@ -39,5 +54,39 @@
   display: flex;
   gap: 8px;
   justify-content: flex-end;
-  margin-top: 8px;
+  padding-top: 8px;
+}
+
+.cancel,
+.confirm {
+  align-items: center;
+  border: 0;
+  cursor: pointer;
+  display: inline-flex;
+  font-size: 12px;
+  height: 24px;
+  line-height: 16px;
+  padding: 0 8px;
+}
+
+.cancel {
+  background: transparent;
+  border-radius: var(--posta-radius);
+  color: var(--posta-text);
+}
+
+.cancel:hover { background: var(--posta-row-hover); }
+
+.confirm {
+  background: var(--posta-danger);
+  border-radius: var(--posta-radius);
+  color: #ffffff;
+}
+
+.confirm:hover { filter: brightness(1.08); }
+
+.cancel:focus-visible,
+.confirm:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
 }

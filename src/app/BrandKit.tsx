@@ -5,14 +5,14 @@
 // always mounted (EditorHosts.tsx), so an upload still finishes after the
 // popover closes.
 
-import { Plus, Trash2, Upload, X } from "lucide-react";
+import { Plus, Trash2, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 import { useToolcraftDispatch, useToolcraftMediaPresentationUrls, type ToolcraftCustomControlRendererProps } from "@/toolcraft/runtime/react";
 import { useToolcraftSourceAssetCoordinator } from "@/toolcraft/runtime/react/app-shell/toolcraft-source-asset-context";
 import { useToolcraftStore } from "@/toolcraft/runtime/react/app-shell/toolcraft-store-context";
 import type { ToolcraftControlSchema } from "@/toolcraft/runtime/schema/types";
-import { Button } from "@/toolcraft/ui";
+import { Button, PanelAssetIcon, panelIcons } from "@/toolcraft/ui";
 
 import { fontsTarget } from "../posta/font-library";
 import { useFontCatalog } from "./editor-hooks";
@@ -211,9 +211,9 @@ export function BrandPanel({ dispatch, state }: Pick<ToolcraftCustomControlRende
             </li>
           </ul>
         ) : (
-          <Button onClick={chooseLogoFile} type="button" variant="outline">
-            <Upload /> Upload logos
-          </Button>
+          <button className="posta-upload" onClick={chooseLogoFile} type="button">
+            <span><PanelAssetIcon size={14} src={panelIcons.cloudUpload} />Upload Logo</span>
+          </button>
         )}
         {confirming && logos.some((asset) => asset.id === confirming) ? (
           <div aria-label="Remove logo?" className={styles.confirm} role="group">
@@ -270,9 +270,9 @@ export function BrandPanel({ dispatch, state }: Pick<ToolcraftCustomControlRende
             </div>
           );
         })() : null}
-        <Button onClick={chooseFontFiles} type="button" variant="outline">
-          <Upload /> Upload font
-        </Button>
+        <button className="posta-upload" onClick={chooseFontFiles} type="button">
+          <span><PanelAssetIcon size={14} src={panelIcons.cloudUpload} />Upload Font file</span>
+        </button>
         <p className={styles.hint}>TTF, OTF or WOFF</p>
       </div>
     </div>

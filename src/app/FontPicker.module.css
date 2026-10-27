@@ -1,22 +1,23 @@
-/* The Figma panel design's font button: a light key, 13 px, its chevron at the end. */
+/* The font button (Figma 111:6775): a soft 28 px track, the font's name in
+   12 px, its chevron at the end. */
 .trigger {
-  background: var(--posta-button);
+  background: var(--posta-track);
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--posta-radius);
   color: var(--posta-text);
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 400;
   gap: 6px;
   height: 28px;
   justify-content: flex-start;
-  line-height: 18px;
-  padding: 0 8px;
+  line-height: 16px;
+  padding: 2px 8px;
   width: 100%;
 }
 
 .trigger:hover,
 .trigger[aria-expanded="true"] {
-  background: color-mix(in srgb, var(--posta-button), var(--posta-text) 6%);
+  background: color-mix(in srgb, var(--posta-track), var(--posta-text) 6%);
 }
 
 .value,
@@ -30,17 +31,36 @@
 }
 
 .placeholder {
-  color: var(--muted-foreground);
+  color: var(--posta-text-muted);
 }
 
 .badge {
-  color: var(--muted-foreground);
+  color: var(--posta-text-muted);
   display: inline-flex;
 }
 
-.popup {
-  gap: 8px;
-  width: 280px;
+/* The tray (120:9453): the trigger's width, 8 px inside. */
+.popup.popup {
+  gap: 0;
+  padding: 8px;
+  width: 274px;
+}
+
+/* Search: a soft 28 px track, its placeholder centered. */
+.search.search {
+  background: var(--posta-track);
+  border: 0;
+  border-radius: var(--posta-radius);
+  box-shadow: none;
+  color: var(--posta-text);
+  font-size: 12px;
+  height: 28px;
+  padding: 2px 8px;
+  text-align: center;
+}
+
+.search::placeholder {
+  color: var(--posta-text-label);
 }
 
 .list {
@@ -53,7 +73,7 @@
 .option,
 .action {
   align-items: center;
-  border-radius: 6px;
+  border-radius: var(--posta-radius);
   display: flex;
   height: 30px;
   left: 0;
@@ -65,42 +85,58 @@
   white-space: nowrap;
 }
 
+/* Headings: chrome-skin.css's tray heading, lines fading toward the words. */
 .header {
-  color: var(--muted-foreground);
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  justify-content: center;
 }
 
 .note {
-  color: var(--muted-foreground);
+  color: var(--posta-text-muted);
   font-size: 12px;
+}
+
+/* A section's placeholder, and the invitation to read installed fonts:
+   centered at 60%. */
+.note[data-empty],
+.action[data-prompt] {
+  color: var(--posta-text-label);
+  justify-content: center;
+  text-align: center;
+  white-space: normal;
+}
+
+.action[data-prompt] {
+  line-height: 16px;
+  padding: 0 14px;
 }
 
 .option,
 .action {
+  color: var(--posta-text);
   cursor: default;
-}
-
-.action {
-  color: var(--foreground);
-  font-weight: 500;
+  font-size: 12px;
 }
 
 .option[data-active],
 .action[data-active] {
-  background: color-mix(in oklab, var(--foreground) 10%, transparent);
+  background: var(--posta-row-hover);
+}
+
+.action[data-prompt][data-active] {
+  color: var(--posta-text);
 }
 
 .option[aria-selected="true"] {
   font-weight: 600;
 }
 
+/* The previewed font, under a divider. */
 .preview {
-  border-top: 1px solid color-mix(in oklab, var(--foreground) 12%, transparent);
+  border-top: 1px solid var(--posta-hairline);
+  color: var(--posta-text);
   font-size: 18px;
   line-height: 24px;
+  margin-top: 0;
   overflow: hidden;
   padding-top: 8px;
   text-overflow: ellipsis;

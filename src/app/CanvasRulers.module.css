@@ -1,15 +1,19 @@
 .overlay { position: absolute; inset: 0; z-index: 25; pointer-events: none; outline: none; user-select: none; }
-.top, .left { position: absolute; margin: 0; padding: 0; border: 0; overflow: hidden; background: var(--background, #191919); color: var(--muted-foreground, #aaa); pointer-events: auto; touch-action: none; }
-.top { top: 0; left: 24px; right: 0; height: 24px; border-bottom: 1px solid var(--border, #444); cursor: ns-resize; }
-.left { top: 24px; left: 0; bottom: 0; width: 24px; border-right: 1px solid var(--border, #444); cursor: ew-resize; }
-.corner { position: absolute; top: 0; left: 0; width: 24px; height: 24px; background: var(--background, #191919); color: var(--muted-foreground, #aaa); font: 12px/24px monospace; text-align: center; }
-.tick { position: absolute; pointer-events: none; font: 9px/1 monospace; }
-.top .tick { bottom: 0; height: 4px; border-left: 1px solid var(--muted-foreground, #888); }
+/* The redesign (Figma 110:5114): a #0A0A0A strip; its edge, ticks and
+   numbers all #FAFAFA at 30%, the numbers in Standard with tabular digits. */
+.overlay { --ruler-bg: #0a0a0a; --ruler-ink: rgb(250 250 250 / 0.3); }
+:global([data-toolcraft-theme]:not([data-toolcraft-theme='dark'])) .overlay { --ruler-bg: #ffffff; --ruler-ink: rgb(10 10 14 / 0.3); }
+.top, .left { position: absolute; margin: 0; padding: 0; border: 0; overflow: hidden; background: var(--ruler-bg); color: var(--ruler-ink); pointer-events: auto; touch-action: none; }
+.top { top: 0; left: 24px; right: 0; height: 24px; border-bottom: 1px solid var(--ruler-ink); cursor: ns-resize; }
+.left { top: 24px; left: 0; bottom: 0; width: 24px; border-right: 1px solid var(--ruler-ink); cursor: ew-resize; }
+.corner { position: absolute; top: 0; left: 0; width: 24px; height: 24px; background: var(--ruler-bg); color: var(--ruler-ink); display: flex; align-items: center; justify-content: center; font-size: 10px; font-variant-numeric: tabular-nums; }
+.tick { position: absolute; pointer-events: none; font-size: 9px; line-height: 9px; font-variant-numeric: tabular-nums; }
+.top .tick { bottom: 0; height: 4px; border-left: 1px solid var(--ruler-ink); }
 .top .tick[data-major] { height: 8px; }
-.top .tick span { position: absolute; bottom: 9px; left: 3px; }
-.left .tick { right: 0; width: 4px; border-top: 1px solid var(--muted-foreground, #888); }
+.top .tick span { position: absolute; bottom: 10px; left: 4px; }
+.left .tick { right: 0; width: 4px; border-top: 1px solid var(--ruler-ink); }
 .left .tick[data-major] { width: 8px; }
-.left .tick span { position: absolute; right: 9px; top: 3px; writing-mode: vertical-rl; }
+.left .tick span { position: absolute; right: 10px; top: 4px; writing-mode: vertical-rl; }
 .guideArea { position: absolute; inset: 24px 0 0 24px; overflow: hidden; pointer-events: none; }
 .guide { position: absolute; padding: 0; margin: 0; border: 0; background: transparent; pointer-events: auto; touch-action: none; }
 .guide::after { content: ""; position: absolute; background: #ff3939; }
@@ -19,4 +23,4 @@
 .guide[data-axis="y"]::after { left: 0; right: 0; top: 4px; height: 1px; }
 .guide:focus-visible { outline: 1px dashed #ff3939; }
 .top:focus-visible, .left:focus-visible { outline: 2px solid #ff3939; outline-offset: -2px; }
-.readout { position: absolute; bottom: 16px; left: 40px; background: var(--background, #191919); color: #ff5959; border: 1px solid var(--border, #444); padding: 5px 8px; border-radius: 4px; font: 11px/1.4 monospace; }
+.readout { position: absolute; bottom: 16px; left: 40px; background: var(--background, #191919); color: #ff5959; border: 1px solid var(--border, #444); padding: 6px 8px; border-radius: var(--posta-radius, 6px); font-size: 11px; line-height: 11px; font-variant-numeric: tabular-nums; }

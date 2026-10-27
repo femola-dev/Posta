@@ -156,11 +156,10 @@
   white-space: nowrap;
 }
 
-/* Shapes, Icons and Brand popovers: the controls panel's glass surface. */
+/* Shapes, Icons and Brand popovers: the redesign's popover surface
+   (chrome-skin.css), 10 px inside. */
 .glassPopover {
-  -webkit-backdrop-filter: blur(40px) saturate(150%);
-  backdrop-filter: blur(40px) saturate(150%);
-  box-shadow: 0 12px 32px color-mix(in oklab, black 28%, transparent);
+  gap: 16px;
   padding: 10px;
 }
 
@@ -176,12 +175,62 @@
   height: 60px;
 }
 
+.pickTile { border-radius: 8px; color: var(--posta-text); font-size: 11px; font-weight: 400; }
 .pickTile span:last-child { font-size: 11px; line-height: 14px; }
+.pickTile:hover { background: var(--posta-row-hover); }
 
 .wideTile {
-  flex-direction: row;
   grid-column: span 2;
-  height: 36px;
+}
+
+/* Icons (120:10438): the search on a soft track, the style and category
+   selects side by side, the clusters, then the credit centered. */
+[data-posta-icons] {
+  gap: 16px;
+}
+
+[data-posta-icons] > [data-slot="input-group"] {
+  background: var(--posta-track);
+  border: 0;
+  border-radius: var(--posta-radius);
+  box-shadow: none;
+  height: 28px;
+}
+
+[data-posta-icons] > [data-slot="input-group"] input {
+  color: var(--posta-text);
+  font-size: 12px;
+}
+
+[data-posta-icons] > [data-slot="input-group"] input::placeholder { color: var(--posta-text-muted); }
+[data-posta-icons] > [data-slot="input-group"] svg { color: var(--posta-text-label); height: 14px; width: 14px; }
+
+.iconFilters {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.iconFilters [data-slot="select-trigger"] {
+  background: var(--posta-track);
+  border: 0;
+  border-radius: var(--posta-radius);
+  height: 24px;
+  width: 100%;
+}
+
+.iconFilters [data-slot="select-value"] {
+  color: var(--posta-text);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.iconCredit {
+  color: color-mix(in srgb, var(--posta-text-muted) 60%, transparent);
+  font-size: 12px;
+  line-height: 16px;
+  margin: 0;
+  text-align: center;
 }
 
 /* Icons: clusters (a category or an icon set) in one scrolling list. */
@@ -316,19 +365,26 @@
 
 .raisedKey {
   align-items: center;
-  background: var(--posta-sheen), var(--posta-raised);
+  background: transparent;
   border: 0;
-  border-radius: 4px;
-  box-shadow: var(--posta-elevation), var(--posta-glow);
+  border-radius: var(--posta-radius-inner);
+  box-shadow: none;
   cursor: pointer;
   display: inline-flex;
   height: 24px;
   justify-content: center;
   padding: 0;
+  transition: background-color 120ms ease-out, box-shadow 120ms ease-out;
   width: 24px;
 }
 
-.raisedKey:disabled { cursor: default; }
+/* The chip behaviour (Figma 112:8219): the key rises only on hover. */
+.raisedKey:not(:disabled):hover {
+  background: var(--posta-sheen), var(--posta-raised);
+  box-shadow: var(--posta-elevation), var(--posta-glow);
+}
+
+.raisedKey:disabled { cursor: default; opacity: 0.5; }
 .raisedKey:focus-visible { outline: 2px solid var(--ring); outline-offset: 1px; }
 
 .nowrap { white-space: nowrap; }
@@ -340,15 +396,28 @@
 }
 
 .groupTitle {
-  color: var(--muted-foreground);
+  color: var(--posta-text-muted);
   font-size: 11px;
-  font-weight: 500;
-  letter-spacing: 0.04em;
+  font-weight: 400;
+  letter-spacing: 0;
   line-height: 16px;
   text-transform: uppercase;
 }
 
+/* Brand's Fonts block: a divider, then 12 px to its title (120:11774). */
+[data-posta-brand] > .group {
+  border-top-color: var(--posta-divider);
+}
+
 /* Selection, as the Figma panel design draws it (panel-skin.css tokens). */
+
+/* Captions stacked above a control keep their line box, as the design
+   spaces them (styles.css trims text elsewhere). */
+.label,
+.selectionLabel,
+.textLabel {
+  text-box: normal;
+}
 
 /* A Selection caption: 12 px at 60%. */
 .selectionLabel {
@@ -392,7 +461,7 @@
   align-items: center;
   background: transparent;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--posta-radius);
   cursor: pointer;
   display: inline-flex;
   height: 28px;
@@ -405,12 +474,14 @@
 .iconKey[aria-pressed="true"] { background: var(--posta-pressed); }
 .iconKey:focus-visible { outline: 2px solid var(--ring); outline-offset: 1px; }
 
-/* Position: the 76 px grid beside X/Y/W/H, bottoms aligned. */
+/* Position: the grid beside X/Y/W/H, bottoms aligned, 10 px lower than
+   the 64 px grid alone would sit (as drawn, 111:6775). */
 .arrange {
   align-items: end;
   display: grid;
   gap: 10px;
   grid-template-columns: 76px minmax(0, 1fr);
+  padding-top: 10px;
 }
 
 .arrange [data-slot="template-field-label-text"] {
@@ -428,7 +499,7 @@
 .softField [data-slot="input-group"] {
   background: var(--posta-track);
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--posta-radius);
   box-shadow: none;
   height: 28px;
 }
@@ -436,9 +507,9 @@
 .rectFields [data-slot="input-group-addon"] { padding-left: 8px; padding-right: 0; }
 
 .rectFields [data-slot="input-group-text"] {
-  color: color-mix(in srgb, var(--posta-text) 40%, transparent);
+  color: var(--posta-text-label);
   font-size: 12px;
-  font-weight: 500;
+  font-weight: 400;
 }
 
 .rectFields input,
@@ -589,10 +660,11 @@
 
 .eyedropper {
   align-items: center;
-  background: var(--posta-sheen), var(--posta-raised);
+  background: transparent;
   border: 0;
-  border-radius: 4px;
-  box-shadow: var(--posta-elevation), var(--posta-glow);
+  border-radius: var(--posta-radius-inner);
+  box-shadow: none;
+  transition: background-color 120ms ease-out, box-shadow 120ms ease-out;
   color: var(--posta-text);
   cursor: pointer;
   display: flex;
@@ -602,7 +674,11 @@
   width: 24px;
 }
 
-.eyedropper:hover { filter: brightness(1.15); }
+.eyedropper:hover,
+.eyedropper[aria-pressed="true"] {
+  background: var(--posta-sheen), var(--posta-raised);
+  box-shadow: var(--posta-elevation), var(--posta-glow);
+}
 .eyedropper:focus-visible { outline: 2px solid #4c9dff; outline-offset: 1px; }
 .eyedropper[aria-pressed="true"] { box-shadow: var(--posta-elevation), var(--posta-glow), 0 0 0 1px var(--posta-text-soft); }
 
@@ -629,7 +705,7 @@
   align-items: center;
   background: transparent;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--posta-radius);
   cursor: pointer;
   display: inline-flex;
   flex: none;

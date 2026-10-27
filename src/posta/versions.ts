@@ -155,6 +155,11 @@ export const postaVersions: readonly PostaVersion[] = [
     summary: "The Figma redesign: chips whose keys rise on hover, 6 px smoothed corners, trimmed Standard text everywhere, inline SVG icons, quieter rulers, the version chip's release menu back, the new font tray as every tray, restyled popovers and menus, a compact Position grid and a new delete dialog.",
     version: "0.4.6.0",
   },
+  {
+    date: "2026-10-27",
+    summary: "Descenders (g, j, p, q, y) no longer cut off in one-line labels, the Uploaded media popover in the new popover style, and the slide count always labelled No. of Slides with its − and + keys at the edges.",
+    version: "0.4.6.1",
+  },
 ];
 
 export const latestPostaVersion = postaVersions[postaVersions.length - 1]!.version;

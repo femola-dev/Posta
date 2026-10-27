@@ -174,6 +174,21 @@ button {
   text-box: normal;
 }
 
+/* Trimmed text ends at its baseline, so a one-line box that hides its
+   overflow would cut the descenders of g, j, p, q and y. Such boxes clip
+   sideways only (`overflow: clip visible` in the app's CSS); the kit's
+   one-line scroll fades, which must scroll, reach a little past the line
+   above and below instead, without moving it. */
+[data-scroll-fade-viewport][data-axis="x"] {
+  margin-block: -0.3em;
+  padding-block: 0.3em;
+}
+
+[data-slot="select-value"],
+[data-slot="select-item-text"] {
+  overflow: clip visible;
+}
+
 * {
   scrollbar-width: thin;
   scrollbar-color: color-mix(in oklab, var(--foreground) 10%, transparent) transparent;

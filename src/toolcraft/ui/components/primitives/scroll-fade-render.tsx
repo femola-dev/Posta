@@ -70,6 +70,9 @@ export function ScrollFadeViewport({
           : "overscroll-contain",
         className,
       )}
+      // Posta: which way it scrolls, so a one-line (x) viewport can make room
+      // for descenders below trimmed text (styles.css).
+      data-axis={isHorizontal ? "x" : "y"}
       data-scroll-boundary-behavior={scrollBoundaryBehavior}
       data-side={side}
       data-slot={dataSlot ?? "scroll-fade-viewport"}

@@ -57,7 +57,7 @@
   font-weight: 500;
   line-height: 16px;
   margin: 0;
-  overflow: hidden;
+  overflow: clip visible;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -151,7 +151,7 @@
   font-size: 12px;
   line-height: 12px;
   max-width: 100%;
-  overflow: hidden;
+  overflow: clip visible;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -317,12 +317,13 @@
 .logoTile:focus-within .logoRemove,
 .logoRemove:focus-visible { opacity: 1; }
 
-/* Slides: the slide count beside the default background. */
+/* Slides: the 88 px slide count beside the slide's background, at the same
+   widths in every format (Figma 110:5095). */
 .slidesRow {
   align-items: end;
   display: grid;
   gap: 10px;
-  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-columns: 88px minmax(0, 1fr);
 }
 
 /* As drawn, the whole row sits at 80%. */
@@ -339,14 +340,16 @@
 /* The background's label reads like the count's beside it (no extra 60%). */
 .slidesRow [data-slot="template-field-label-text"] { opacity: 1; }
 
-/* The slide-count stepper: raised − and + keys around the count, in one track. */
+/* The slide-count stepper: − at the track's left edge, + at its right, the
+   count centered between them. */
 .slidesRow .stepper {
   background: var(--posta-track);
   border-radius: 6px;
   gap: 2px;
-  grid-template-columns: 24px 32px 24px;
+  grid-template-columns: 24px minmax(0, 1fr) 24px;
   height: 28px;
   padding: 2px;
+  width: 100%;
 }
 
 .slidesRow .stepper [data-slot="input-group"] {
@@ -529,7 +532,7 @@
 }
 
 .fileList .grow { display: flex; flex-direction: column; min-width: 0; }
-.fileList .hint { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fileList .hint { overflow: clip visible; text-overflow: ellipsis; white-space: nowrap; }
 .rectPreview, .ellipsePreview { border: 1.5px solid currentColor; height: 12px; width: 16px; }
 .ellipsePreview { border-radius: 50%; }
 /* An outline like the rectangle and ellipse: the stroke is a mask over the text color. */
@@ -555,15 +558,41 @@
   .stack *, .stack *::before, .stack *::after { transition: none !important; }
 }
 
-/* "Used on slides 2, 5. Delete it from them too?" */
+/* "Used on slides 2, 5. Delete it from them too?": a soft card with a red
+   Delete and a plain Cancel, like the delete dialog (SlideDeleteDialog). */
 .confirm {
-  border: 1px solid color-mix(in oklab, var(--destructive) 35%, transparent);
-  border-radius: 6px;
+  background: var(--posta-track);
+  border-radius: var(--posta-radius);
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  padding: 6px 8px;
+  gap: 8px;
+  padding: 8px;
 }
+
+.confirm [data-slot="button"],
+.confirm button {
+  border: 0;
+  border-radius: var(--posta-radius);
+  box-shadow: none;
+  font-size: 12px;
+  font-weight: 400;
+  height: 24px;
+  padding: 0 8px;
+}
+
+.confirm button[data-variant="destructive"] {
+  background: var(--posta-danger);
+  color: #ffffff;
+}
+
+.confirm button[data-variant="destructive"]:hover { filter: brightness(1.08); }
+
+.confirm button[data-variant="ghost"] {
+  background: transparent;
+  color: var(--posta-text);
+}
+
+.confirm button[data-variant="ghost"]:hover { background: var(--posta-row-hover); }
 
 /* Layers: one row per element, front first. */
 .layerList { display: flex; flex-direction: column; gap: 1px; list-style: none; margin: 0; max-height: 220px; overflow-y: auto; padding: 0; }

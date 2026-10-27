@@ -99,7 +99,7 @@
 
 .versionSummary {
   color: var(--posta-text-muted);
-  overflow: hidden;
+  overflow: clip visible;
   text-overflow: ellipsis;
   white-space: nowrap;
 }

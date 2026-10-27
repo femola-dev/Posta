@@ -31,12 +31,14 @@ import plusIcon from "./panel-icons/plus-large.svg?raw";
 
 const formatOrder: readonly SlideFormat[] = ["reel", "story", "carousel", "custom"];
 
-// A carousel has slides; Reels and Stories laid out side by side are separate posts.
-const countLabels: Readonly<Record<SlideFormat, { label: string; unit: string }>> = {
-  carousel: { label: "Number of slides", unit: "slide" },
-  custom: { label: "Number of slides", unit: "slide" },
-  reel: { label: "Reels side by side", unit: "reel" },
-  story: { label: "Stories in sequence", unit: "story" },
+// The count's label is the same for every format, so the stepper never
+// changes width; the delete warning still names what a slide is (a carousel
+// has slides; Reels and Stories side by side are separate posts).
+const countUnits: Readonly<Record<SlideFormat, string>> = {
+  carousel: "slide",
+  custom: "slide",
+  reel: "reel",
+  story: "story",
 };
 
 export function SlidesControl({ dispatch, state }: ToolcraftCustomControlRendererProps) {
@@ -44,7 +46,7 @@ export function SlidesControl({ dispatch, state }: ToolcraftCustomControlRendere
   const size = state.canvas.size;
   // A lower count that would delete slides with content waits for a yes.
   const [pending, setPending] = useState<number | null>(null);
-  const counting = countLabels[deck.format];
+  const unit = countUnits[deck.format];
 
   const chooseFormat = (format: SlideFormat) => {
     const { height, width } = slideFormats[format];
@@ -113,7 +115,7 @@ export function SlidesControl({ dispatch, state }: ToolcraftCustomControlRendere
             {(() => {
               const numbers = deck.slides.slice(pending).flatMap((item, offset) =>
                 slideHasContent(deck, state.values[postaTargets.layout], item.id) ? [pending + offset + 1] : []);
-              return `${counting.unit === "slide" ? "Slide" : counting.unit === "reel" ? "Reel" : "Story"}${numbers.length > 1 ? "s" : ""} ${numbers.join(", ")} ${numbers.length > 1 ? "have" : "has"} content. Delete ${deck.slides.length - pending > 1 ? `the last ${deck.slides.length - pending}` : "the last one"}?`;
+              return `${unit === "slide" ? "Slide" : unit === "reel" ? "Reel" : "Story"}${numbers.length > 1 ? "s" : ""} ${numbers.join(", ")} ${numbers.length > 1 ? "have" : "has"} content. Delete ${deck.slides.length - pending > 1 ? `the last ${deck.slides.length - pending}` : "the last one"}?`;
             })()}
           </p>
           <div className={styles.row}>
@@ -126,7 +128,7 @@ export function SlidesControl({ dispatch, state }: ToolcraftCustomControlRendere
       {/* Slide count and the selected slide's background share one row. */}
       <div className={styles.slidesRow}>
         <div className={styles.field}>
-          <span className={`${styles.label} ${styles.nowrap}`}>{counting.label}</span>
+          <span className={`${styles.label} ${styles.nowrap}`}>No. of Slides</span>
           {/* The design's stepper: raised − and + keys in one track. */}
           <div className={styles.stepper}>
             <button

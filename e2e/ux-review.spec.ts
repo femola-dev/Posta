@@ -93,11 +93,19 @@ test("the slide menu duplicates, inserts and moves slides, labels drag to reorde
   await expect.poll(() => slideTexts(page)).toEqual(["One", "", "Two"]);
 });
 
-test("lowering the slide count asks before deleting slides with content; Reels and Stories name the count", async ({ page }) => {
+test("lowering the slide count asks before deleting slides with content; the count reads No. of Slides in every format", async ({ page }) => {
   await openPosta(page);
-  await expect(slidesPanel(page)).toContainText("Reels side by side");
+  await expect(slidesPanel(page)).toContainText("No. of Slides");
+  // Where the − key sits across the panel, and its size (the panel may scroll).
+  const stepper = async () => {
+    const { height, width, x } = (await slidesPanel(page).getByRole("button", { exact: true, name: "Fewer slides" }).boundingBox())!;
+    return { height, width, x };
+  };
+  const reel = await stepper();
   await chooseFormat(page, "Carousel");
-  await expect(slidesPanel(page)).toContainText("Number of slides");
+  await expect(slidesPanel(page)).toContainText("No. of Slides");
+  // The stepper doesn't move or resize with the format.
+  expect(await stepper()).toEqual(reel);
   await setGuides(page, false);
   await setSlideCount(page, 3);
   await selectSlide(page, 3);

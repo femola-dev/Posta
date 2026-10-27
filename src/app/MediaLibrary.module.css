@@ -1,14 +1,37 @@
-/* A popover beside Insert (useInsertAnchor places it), as tall as its list
-   needs, up to the window's bottom edge. */
-.panel { position: fixed; z-index: 45; right: 340px; top: 80px; width: min(272px, calc(100vw - 32px)); max-height: min(480px, calc(100vh - 96px)); display: flex; flex-direction: column; gap: 12px; border-radius: 12px; color: var(--foreground); }
-.header { display: flex; align-items: center; justify-content: space-between; font-size: 13px; }
-.list { flex: 1; min-height: 0; overflow-x: hidden; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; }
-.item { position: relative; border: 1px solid var(--border); border-radius: 8px; padding: 8px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
-/* Delete sits in the card's top-right corner; the name leaves it room. */
-.delete { position: absolute; top: 4px; right: 4px; }
+/* The "Uploaded media" popover beside Insert (useInsertAnchor places it), as
+   tall as its list needs, up to the window's bottom edge. It wears the
+   redesign's popover surface (chrome-skin.css's .posta-tray) and Brand's
+   look: a small uppercase title, soft cards, raised upload button. */
+.panel { position: fixed; z-index: 45; right: 340px; top: 80px; width: min(272px, calc(100vw - 32px)); max-height: min(480px, calc(100vh - 96px)); display: flex; flex-direction: column; gap: 12px; padding: 10px; }
+
+.header { display: flex; align-items: center; justify-content: space-between; min-height: 16px; }
+.title { color: var(--posta-text-muted); font-size: 11px; line-height: 16px; text-transform: uppercase; }
+.close { align-items: center; background: transparent; border: 0; border-radius: var(--posta-radius-inner); cursor: pointer; display: inline-flex; height: 20px; justify-content: center; padding: 0; width: 20px; }
+.close:hover { background: var(--posta-row-hover); }
+.close:focus-visible { outline: 2px solid var(--ring); outline-offset: 1px; }
+
+.list { flex: 1; min-height: 0; overflow-x: hidden; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; }
+
+/* A file: a soft card, its delete key in the top-right corner. */
+.item { position: relative; background: var(--posta-track); border-radius: var(--posta-radius); padding: 8px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.delete { align-items: center; background: transparent; border: 0; border-radius: var(--posta-radius-inner); color: var(--posta-text-label); cursor: pointer; display: inline-flex; height: 24px; justify-content: center; padding: 0; position: absolute; right: 4px; top: 4px; transition: background-color 120ms ease-out, box-shadow 120ms ease-out, color 120ms ease-out; width: 24px; }
+.delete svg { height: 14px; width: 14px; }
+.delete:not(:disabled):hover { background: var(--posta-sheen), var(--posta-raised); box-shadow: var(--posta-elevation), var(--posta-glow); color: var(--posta-text); }
+.delete:disabled { cursor: default; opacity: 0.5; }
+.delete:focus-visible { outline: 2px solid var(--ring); outline-offset: 1px; }
+
+.select { display: flex; align-items: center; text-align: left; gap: 8px; background: transparent; border: 0; border-radius: var(--posta-radius-inner); cursor: pointer; padding: 0 28px 0 0; color: inherit; min-width: 0; }
+.select:disabled { cursor: default; }
+.select:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+.select img, .select video { width: 48px; height: 48px; object-fit: cover; border-radius: var(--posta-radius-inner); flex-shrink: 0; }
+.select > span { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+/* One line, clipped sideways only, so g, p and y keep their descenders. */
+.name { display: block; color: var(--posta-text); overflow: clip visible; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; line-height: 16px; }
+.select small { color: var(--posta-text-muted); font-size: 11px; line-height: 14px; }
+
+/* Replace and Import into slide: soft 24 px keys that rise on hover. */
 .actions { display: flex; flex-wrap: wrap; gap: 6px; }
-.select { display: flex; align-items: center; text-align: left; gap: 8px; background: transparent; border: 0; padding: 0 28px 0 0; color: inherit; min-width: 0; }
-.select img, .select video { width: 48px; height: 48px; object-fit: cover; border-radius: 4px; flex-shrink: 0; }
-.select > span { min-width: 0; }
-.name { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
-.select small { color: var(--muted-foreground); font-size: 11px; }
+.action { align-items: center; background: var(--posta-track); border: 0; border-radius: var(--posta-radius); color: var(--posta-text); cursor: pointer; display: inline-flex; font-size: 12px; height: 24px; padding: 0 8px; transition: background-color 120ms ease-out, box-shadow 120ms ease-out; }
+.action:not(:disabled):hover { background: var(--posta-sheen), var(--posta-raised); box-shadow: var(--posta-elevation), var(--posta-glow); }
+.action:disabled { cursor: default; opacity: 0.5; }
+.action:focus-visible { outline: 2px solid var(--ring); outline-offset: 1px; }

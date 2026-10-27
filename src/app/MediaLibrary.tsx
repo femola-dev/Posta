@@ -5,7 +5,7 @@
 // inspector share one file input and one popup, even while their panel
 // sections are collapsed.
 
-import { Trash2, Upload, X } from "lucide-react";
+import { Trash2 } from "lucide-react";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 
@@ -13,7 +13,7 @@ import { useToolcraftDispatch, useToolcraftSelector } from "@/toolcraft/runtime/
 import { useToolcraftSourceAssetCoordinator } from "@/toolcraft/runtime/react/app-shell/toolcraft-source-asset-context";
 import { useToolcraftStore } from "@/toolcraft/runtime/react/app-shell/toolcraft-store-context";
 import type { ToolcraftControlSchema } from "@/toolcraft/runtime/schema/types";
-import { Button } from "@/toolcraft/ui";
+import { Button, PanelAssetIcon, panelIcons } from "@/toolcraft/ui";
 
 import { ClipDecoder, ClipUnsupportedError } from "../posta/clip-decoder";
 import { initialMediaFrame, type MediaItem } from "../posta/media-frame";
@@ -324,10 +324,10 @@ export function MediaLibraryHost() {
         enqueue(files, null, replacing);
       }} />
     {open && portalRoot && createPortal(<section role="dialog" aria-label="Uploaded media" aria-modal="false"
-      ref={panelRef} className={`toolcraft-panel-surface ${styles.glassPopover} ${libraryStyles.panel}`} data-posta-media-library=""
+      ref={panelRef} className={`posta-tray ${libraryStyles.panel}`} data-posta-media-library=""
       style={place ? { maxHeight: place.maxHeight, right: place.right, top: place.top } : undefined}
       onKeyDown={(event) => { event.stopPropagation(); if (event.key === "Escape") close(); }}>
-      <header className={libraryStyles.header}><strong>Uploaded media</strong><Button size="icon" variant="ghost" aria-label="Close media library" onClick={close}><X /></Button></header>
+      <header className={libraryStyles.header}><span className={libraryStyles.title}>Uploaded media</span><button aria-label="Close media library" className={libraryStyles.close} onClick={close} type="button"><PanelAssetIcon size={12} src={panelIcons.crossMedium} /></button></header>
       <p className={styles.hint}>Select a file to find it on a slide.</p>
       {busy && <div className={styles.row}>
         <p role="status" className={`${styles.hint} ${styles.grow}`}>{status ?? "Uploading media…"}</p>
@@ -360,19 +360,19 @@ export function MediaLibraryHost() {
                 <Button size="sm" variant="ghost" onClick={() => setConfirming(null)}>Cancel</Button>
               </div>
             </div> : <>
-              <Button aria-label={`Delete ${asset.fileName}`} className={libraryStyles.delete} disabled={busy} onClick={() => setConfirming(asset.id)} size="icon-sm" title="Delete" variant="ghost"><Trash2 /></Button>
+              <button aria-label={`Delete ${asset.fileName}`} className={libraryStyles.delete} disabled={busy} onClick={() => setConfirming(asset.id)} title="Delete" type="button"><Trash2 /></button>
               <div className={libraryStyles.actions}>
                 {currentSlide && currentNumber > 0 && !onCurrent
-                  ? <Button disabled={busy} size="sm" variant="outline" onClick={() => void addToSlide(asset, currentSlide, firstFrame)}>Import into slide {currentNumber}</Button>
+                  ? <button className={libraryStyles.action} disabled={busy} onClick={() => void addToSlide(asset, currentSlide, firstFrame)} type="button">Import into slide {currentNumber}</button>
                   : null}
-                <Button disabled={busy} size="sm" variant="outline" onClick={() => chooseMediaFile(asset.id)}>Replace</Button>
+                <button className={libraryStyles.action} disabled={busy} onClick={() => chooseMediaFile(asset.id)} type="button">Replace</button>
               </div>
             </>}
           </article>;
         })}
         {!assets.length && !busy && <p className={styles.hint}>No media uploaded yet.</p>}
       </div>
-      <Button variant="outline" onClick={() => chooseMediaFile()}><Upload /> {busy ? "Add more" : "Add media"}</Button>
+      <button className="posta-upload" onClick={() => chooseMediaFile()} type="button"><span><PanelAssetIcon size={14} src={panelIcons.cloudUpload} />{busy ? "Add more" : "Add media"}</span></button>
     </section>, portalRoot)}
   </>;
 }

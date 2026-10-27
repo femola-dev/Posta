@@ -42,6 +42,12 @@ Every release was moved under one first number: the old whole number became the 
 4. Run `npm run version:archive` to freeze the build.
 5. Commit and push to `main`. GitHub keeps every frozen copy; Cloudflare deploys only the latest app (`npm run build:deploy` + `npx wrangler deploy`, see "Deploying" in `AGENTS.md`).
 
+## v0.4.6.1 — 2026-10-27
+
+- **Descenders show.** The tails of g, j, p, q and y are no longer cut off in one-line labels: Insert tiles, the font button and preview, select values and options, release summaries and file names. Text stays trimmed and where it was; long names still end in "…".
+- **Uploaded media, restyled.** The media popover has the redesign's popover surface, a small uppercase title, files on soft cards, Replace and Import keys that rise on hover, and the raised Add media button. Its delete question, Brand's remove questions and the slide-count warning use a red Delete and a plain Cancel, like the delete dialog.
+- **One slide-count label.** The count reads "No. of Slides" in every format, so the stepper keeps one width: − at its left edge, + at its right.
+
 ## v0.4.6.0 — 2026-10-27
 
 The redesign from Figma (Personal Brand, frames 110:5095 to 120:14649).

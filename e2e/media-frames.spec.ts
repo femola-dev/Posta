@@ -104,3 +104,18 @@ test('media already uploaded can be imported into another slide, as often as nee
   const sizes = await Promise.all([1, 2].map(async (n) => (await page.locator(`[data-posta-slide="${n}"] [data-posta-media-frame]`).boundingBox())!));
   expect(Math.round(sizes[1]!.width)).toBe(Math.round(sizes[0]!.width));
 });
+
+test('an uploaded image is an image: no video check, no "can\'t play" warning, no clip controls', async ({ page }) => {
+  await openPosta(page);
+  await setGuides(page, false);
+  await page.locator('[data-posta-media-input]').setInputFiles(fixtures.photo);
+  await expect(page.locator('[data-posta-media-frame]')).toHaveCount(1);
+  await page.getByRole('dialog', { name: 'Uploaded media' }).getByRole('button', { name: 'Close media library' }).click();
+  const media = mediaPanel(page);
+  await expect(media).toContainText('Image');
+  // Re-render the inspector after the decoder would have failed on the PNG.
+  await page.waitForTimeout(1500);
+  await media.getByRole('radio', { name: 'Fill' }).or(media.getByRole('button', { name: 'Fill', exact: true })).first().click();
+  await expect(media).not.toContainText("can't play");
+  await expect(media).not.toContainText('Clip start');
+});

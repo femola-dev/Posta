@@ -160,6 +160,11 @@ export const postaVersions: readonly PostaVersion[] = [
     summary: "Descenders (g, j, p, q, y) no longer cut off in one-line labels, the Uploaded media popover in the new popover style, and the slide count always labelled No. of Slides with its − and + keys at the edges.",
     version: "0.4.6.1",
   },
+  {
+    date: "2026-10-27",
+    summary: "An uploaded image no longer shows \"This video can't play\": only videos are checked for their clip length.",
+    version: "0.4.6.2",
+  },
 ];
 
 export const latestPostaVersion = postaVersions[postaVersions.length - 1]!.version;

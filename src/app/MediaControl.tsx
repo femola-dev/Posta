@@ -36,8 +36,11 @@ export function MediaControl(props: ToolcraftCustomControlRendererProps) {
   const frameIds = selectionRefs(selection).filter((ref) => ref.element === "media").map((ref) => ref.id);
   const first = (layout.mediaFrames ?? []).find((item) => frameIds.includes(item.id));
   const assetId = first?.assetId ?? readEditorContext(state).slide?.asset?.id;
-  // Hooks run before MediaControlBody's early returns.
-  const duration = useClipDuration(assetId ? getPresentationUrl(assetId) ?? undefined : undefined);
+  const asset = slideMediaAssets(state.mediaAssets).find((entry) => entry.id === assetId);
+  // Hooks run before MediaControlBody's early returns. Only a video has a
+  // length: opening an image with the video decoder fails, and that failure
+  // would read as "This video can't play".
+  const duration = useClipDuration(asset && getMediaKind(asset) === "video" ? getPresentationUrl(asset.id) ?? undefined : undefined);
   return <MediaControlBody {...props} clipDuration={duration} />;
 }
 
@@ -75,7 +78,7 @@ function MediaControlBody({ clipDuration, dispatch, state }: ToolcraftCustomCont
       <Button disabled={busy} onClick={() => chooseMediaFile(selectedAsset.id)} size="sm" variant="outline"><RefreshCw /> Replace</Button>
     </div>}
     {error && <p role="alert" className={styles.error}>{error}</p>}
-    {readClipError(getPresentationUrl(selectedAsset.id)) ? (
+    {getMediaKind(selectedAsset) === "video" && readClipError(getPresentationUrl(selectedAsset.id)) ? (
       <p role="alert" className={styles.error}>This video can't play: {readClipError(getPresentationUrl(selectedAsset.id))}</p>
     ) : null}
     <Segmented name="Fit" options={[{ label: "Fill", value: "fill" }, { label: "Fit", value: "fit" }]} value={fit}

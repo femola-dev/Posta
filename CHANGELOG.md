@@ -42,6 +42,10 @@ Every release was moved under one first number: the old whole number became the 
 4. Run `npm run version:archive` to freeze the build.
 5. Commit and push to `main`. GitHub keeps every frozen copy; Cloudflare deploys only the latest app (`npm run build:deploy` + `npx wrangler deploy`, see "Deploying" in `AGENTS.md`).
 
+## v0.4.6.2 — 2026-10-27
+
+- **Images are images.** Selecting an uploaded PNG or JPG no longer shows "This video can't play". The media inspector was opening every file with the video decoder to read its clip length; now only videos are, and only videos show clip controls or a playback warning.
+
 ## v0.4.6.1 — 2026-10-27
 
 - **Descenders show.** The tails of g, j, p, q and y are no longer cut off in one-line labels: Insert tiles, the font button and preview, select values and options, release summaries and file names. Text stays trimmed and where it was; long names still end in "…".

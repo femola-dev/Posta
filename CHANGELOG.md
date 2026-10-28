@@ -42,6 +42,11 @@ Every release was moved under one first number: the old whole number became the 
 4. Run `npm run version:archive` to freeze the build.
 5. Commit and push to `main`. GitHub keeps every frozen copy; Cloudflare deploys only the latest app (`npm run build:deploy` + `npx wrangler deploy`, see "Deploying" in `AGENTS.md`).
 
+## v0.4.7.1 — 2026-10-28
+
+- **"Saving paused" in the middle.** When another tab changes your workspace, the notice now shows as a compact card in the center of the canvas, on the same surface as the popovers, with a small Reload button.
+- **A compact Icons picker.** The popover is narrower, with five icons to a row (one row per category), smaller tiles and tighter spacing. Hovering an icon shows just its name, such as "Arrow up right".
+
 ## v0.4.7.0 — 2026-10-28
 
 The landing page from Figma (Personal Brand, frame 143:123).

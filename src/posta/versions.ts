@@ -170,6 +170,11 @@ export const postaVersions: readonly PostaVersion[] = [
     summary: "A landing page at / with a gooey Posta wordmark and a turning ring of cards; the editor moves to /app/, and toolbar and playback tooltips show clear of their chips.",
     version: "0.4.7.0",
   },
+  {
+    date: "2026-10-28",
+    summary: "\"Saving paused\" is a compact card in the middle of the canvas, and the Icons picker is narrower, with five icons to a row and plain names on hover.",
+    version: "0.4.7.1",
+  },
 ];
 
 export const latestPostaVersion = postaVersions[postaVersions.length - 1]!.version;

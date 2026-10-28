@@ -40,12 +40,18 @@ export function ToolcraftPersistenceConflictNotice() {
 
   if (failure === "stale-snapshot") {
     return (
-      <Alert aria-label="Workspace saving paused" className="absolute bottom-16 left-3 z-50 max-w-96">
+      // Posta: a compact card in the middle of the canvas, since this tab
+      // can't save until it reloads (chrome-skin.css styles it).
+      <Alert
+        aria-label="Workspace saving paused"
+        className="absolute top-1/2 left-1/2 z-50 w-72 -translate-x-1/2 -translate-y-1/2"
+        data-toolcraft-persistence-notice="stale-snapshot"
+      >
         <AlertTitle>Saving paused</AlertTitle>
         <AlertDescription>
           Another tab changed this workspace. Reload to open it; this tab's changes are lost.
         </AlertDescription>
-        <Button onClick={() => window.location.reload()}>Reload saved workspace</Button>
+        <Button onClick={() => window.location.reload()} size="sm">Reload</Button>
       </Alert>
     );
   }

@@ -67,8 +67,9 @@ function IconTile({ full, onPick, pending, set }: Readonly<{
     cachedIconSvg(full).then(svg => { if (active) setUrl(`data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`); }, () => { if (active) setFailed(true); });
     return () => { active = false; };
   }, [full]);
+  // Just the name ("Arrow up right"): every icon here is Phosphor.
   const name = parseIconName(full)?.name.replace(/[-_]+/gu, " ") ?? full;
-  const title = `${name} · ${set ? `${set.name}${set.license ? ` (${set.license})` : ""}` : full.split(":")[0]}`;
+  const title = name.charAt(0).toUpperCase() + name.slice(1);
   return (
     <Button aria-label={`Insert ${full}`} className={styles.iconTile} disabled={pending} onClick={() => onPick(full)} size="icon-lg" title={title} type="button" variant="ghost">
       {pending ? <Loader2 className={styles.spin} /> : set?.palette && url ? (

@@ -344,3 +344,34 @@
   line-height: 16px;
   width: 30px;
 }
+
+/* "Saving paused": a compact card on the popover surface, centered on the
+   canvas (toolcraft-persistence-conflict-notice.tsx). Text is trimmed
+   (styles.css), so the gaps are the whole spacing. */
+[data-toolcraft-theme] [data-toolcraft-persistence-notice="stale-snapshot"] {
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  background: var(--posta-surface);
+  border: 0;
+  border-radius: var(--posta-radius);
+  box-shadow: var(--posta-elevation), var(--posta-glow), var(--posta-popover-shadow);
+  gap: 8px;
+  padding: 12px;
+}
+
+[data-toolcraft-theme] [data-toolcraft-persistence-notice="stale-snapshot"] [data-slot="alert-title"] {
+  color: var(--posta-text);
+  font-size: 13px;
+  line-height: 16px;
+}
+
+[data-toolcraft-theme] [data-toolcraft-persistence-notice="stale-snapshot"] [data-slot="alert-description"] {
+  color: var(--posta-text-label);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+[data-toolcraft-theme] [data-toolcraft-persistence-notice="stale-snapshot"] > button {
+  justify-self: end;
+  margin-top: 4px;
+}

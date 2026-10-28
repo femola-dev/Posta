@@ -184,9 +184,10 @@
 }
 
 /* Icons (120:10438): the search on a soft track, the style and category
-   selects side by side, the clusters, then the credit centered. */
+   selects side by side, the clusters, then the credit centered. Compact:
+   five columns, one row per category. */
 [data-posta-icons] {
-  gap: 16px;
+  gap: 10px;
 }
 
 [data-posta-icons] > [data-slot="input-group"] {
@@ -207,7 +208,7 @@
 
 .iconFilters {
   display: grid;
-  gap: 12px;
+  gap: 6px;
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
@@ -227,7 +228,7 @@
 
 .iconCredit {
   color: color-mix(in srgb, var(--posta-text-muted) 60%, transparent);
-  font-size: 12px;
+  font-size: 11px;
   line-height: 16px;
   margin: 0;
   text-align: center;
@@ -237,28 +238,28 @@
 .iconResults {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
   margin: 0 -2px;
-  max-height: 320px;
+  max-height: 272px;
   overflow-y: auto;
   padding: 2px;
 }
 
-.iconCluster { display: flex; flex-direction: column; gap: 4px; }
+.iconCluster { display: flex; flex-direction: column; gap: 2px; }
 
 .iconGrid {
   display: grid;
   gap: 2px;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
 }
 
-.iconTile { height: 40px; width: 100%; }
+.iconTile { height: 32px; width: 100%; }
 
 .iconPreview {
   display: block;
-  height: 22px;
+  height: 18px;
   object-fit: contain;
-  width: 22px;
+  width: 18px;
 }
 
 /* Monotone icons: the SVG as a mask over the text color. */

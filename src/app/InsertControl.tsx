@@ -130,7 +130,7 @@ export function InsertControl({ dispatch, state }: ToolcraftCustomControlRendere
         </div>
         {svgError ? <p className={styles.error} role="alert">{svgError}</p> : null}
       </InsertPopover>
-      <InsertPopover anchor={bar} onOpenChange={toggle("icons")} open={open === "icons"} trigger={{ icon: iconsIcon, label: "Icons", title: "Icons" }} width={298}>
+      <InsertPopover anchor={bar} onOpenChange={toggle("icons")} open={open === "icons"} trigger={{ icon: iconsIcon, label: "Icons", title: "Icons" }} width={244}>
         <IconPicker onPick={(full, svg) => insertVector(full, "icon", svg)} />
       </InsertPopover>
       <InsertPopover anchor={bar} onOpenChange={toggle("brand")} open={open === "brand"} trigger={{ icon: brandIcon, label: "Brand", title: "Brand: logo and fonts" }} width={272}>

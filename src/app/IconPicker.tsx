@@ -1,9 +1,9 @@
 // Insert > Icons: Phosphor icons only (MIT), in the style chosen (Regular,
 // Thin, Light, Bold, Fill or Duotone). Before a search, 50 icons in
-// categories (or one whole category); a search finds Phosphor icons by name
-// and shows each once, in the chosen style. Previews load straight from the
-// Iconify API; inserting fetches the icon's SVG once and saves it in the
-// slide (see posta/iconify.ts).
+// categories (or one whole category); a search finds Phosphor icons by name,
+// tag or category, in the chosen style. Catalog and SVGs are bundled with the
+// app (posta/phosphor.ts), so nothing is fetched from another site; an
+// inserted icon's SVG is saved in the slide.
 
 import { Loader2, Search } from "lucide-react";
 import { type CSSProperties, useEffect, useState } from "react";
@@ -12,17 +12,14 @@ import { Button, InputGroup, InputGroupAddon, InputGroupInput, StaticSelect } fr
 
 import { catalogIcon, iconCategories, overviewPerCategory } from "../posta/icon-catalog";
 import {
-  cachedIconSvg,
   iconStyles,
-  parseIconName,
+  loadPhosphorCatalog,
   phosphorIcon,
-  phosphorNames,
-  phosphorPrefix,
-  searchIcons,
-  type IconSearch,
-  type IconSet,
+  phosphorSvg,
+  phosphorTitle,
+  searchPhosphor,
   type IconStyle,
-} from "../posta/iconify";
+} from "../posta/phosphor";
 import styles from "./PanelControls.module.css";
 
 const styleOptions = iconStyles.map((value) => ({ label: value.charAt(0).toUpperCase() + value.slice(1), value }));
@@ -30,8 +27,6 @@ const styleOptions = iconStyles.map((value) => ({ label: value.charAt(0).toUpper
 const categoryOptions = [{ label: "All categories", value: "" }, ...iconCategories.map((category) => ({ label: category.label, value: category.id }))];
 
 const pageSize = 64;
-// A search returns each icon in all six styles.
-const resultsPerIcon = iconStyles.length;
 
 // The picker's choices outlive the popover closing.
 let remembered: Readonly<{ category: string; style: IconStyle }> = { category: "", style: "regular" };
@@ -39,7 +34,7 @@ let remembered: Readonly<{ category: string; style: IconStyle }> = { category: "
 type Status =
   | Readonly<{ kind: "idle" }>
   | Readonly<{ kind: "loading" }>
-  | Readonly<{ kind: "done"; result: IconSearch }>
+  | Readonly<{ kind: "done"; names: readonly string[] }>
   | Readonly<{ kind: "error"; message: string }>;
 
 type Cluster = Readonly<{ icons: readonly string[]; id: string; title: string }>;
@@ -53,29 +48,22 @@ function useDebounced<T>(value: T, ms: number): T {
   return debounced;
 }
 
-function IconTile({ full, onPick, pending, set }: Readonly<{
+function IconTile({ full, onPick, pending }: Readonly<{
   full: string;
   onPick: (full: string) => void;
   pending: boolean;
-  set: IconSet | undefined;
 }>) {
   const [url, setUrl] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
     let active = true;
     setFailed(false); setUrl(null);
-    cachedIconSvg(full).then(svg => { if (active) setUrl(`data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`); }, () => { if (active) setFailed(true); });
+    phosphorSvg(full).then(svg => { if (active) setUrl(`data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`); }, () => { if (active) setFailed(true); });
     return () => { active = false; };
   }, [full]);
-  // Just the name ("Arrow up right"): every icon here is Phosphor.
-  const name = parseIconName(full)?.name.replace(/[-_]+/gu, " ") ?? full;
-  const title = name.charAt(0).toUpperCase() + name.slice(1);
   return (
-    <Button aria-label={`Insert ${full}`} className={styles.iconTile} disabled={pending} onClick={() => onPick(full)} size="icon-lg" title={title} type="button" variant="ghost">
-      {pending ? <Loader2 className={styles.spin} /> : set?.palette && url ? (
-        // Multicolor sets (emoji, flags) show their own colors.
-        <img alt="" className={styles.iconPreview} loading="lazy" src={url} />
-      ) : url ? (
+    <Button aria-label={`Insert ${full}`} className={styles.iconTile} disabled={pending} onClick={() => onPick(full)} size="icon-lg" title={phosphorTitle(full)} type="button" variant="ghost">
+      {pending ? <Loader2 className={styles.spin} /> : url ? (
         // Monotone icons follow the theme's text color, like they will follow the color picker.
         <span aria-hidden className={styles.iconPreview} style={{ "--icon": `url("${url}")` } as CSSProperties} data-mask="" />
       ) : <span aria-label={failed ? "Preview unavailable; click to retry" : "Loading preview"}>{failed ? "!" : "…"}</span>}
@@ -91,7 +79,8 @@ export function IconPicker({ onPick }: Readonly<{ onPick: (full: string, svg: st
   const [status, setStatus] = useState<Status>({ kind: "idle" });
   const [pending, setPending] = useState<string | null>(null);
   const [insertError, setInsertError] = useState<string | null>(null);
-  const term = useDebounced(query.trim(), 300);
+  // Searching is local, so only a short pause for typing.
+  const term = useDebounced(query.trim(), 120);
   const searching = term.length >= 2;
   const setStyle = (next: IconStyle) => { remembered = { ...remembered, style: next }; setStyleState(next); };
   const setCategory = (next: string) => { remembered = { ...remembered, category: next }; setCategoryState(next); };
@@ -104,21 +93,21 @@ export function IconPicker({ onPick }: Readonly<{ onPick: (full: string, svg: st
       setStatus({ kind: "idle" });
       return;
     }
-    const controller = new AbortController();
+    let active = true;
     setStatus({ kind: "loading" });
-    searchIcons(term, { limit: Math.min(999, limit * resultsPerIcon), prefix: phosphorPrefix, signal: controller.signal }).then(
-      (result) => { if (!controller.signal.aborted) setStatus({ kind: "done", result }); },
+    loadPhosphorCatalog().then(
+      (icons) => { if (active) setStatus({ kind: "done", names: searchPhosphor(icons, term) }); },
       (error: unknown) => {
-        if (!controller.signal.aborted) setStatus({ kind: "error", message: error instanceof Error ? error.message : String(error) });
+        if (active) setStatus({ kind: "error", message: error instanceof Error ? error.message : String(error) });
       },
     );
-    return () => controller.abort();
-  }, [term, limit, searching]);
+    return () => { active = false; };
+  }, [term, searching]);
 
   const pick = (full: string) => {
     setPending(full);
     setInsertError(null);
-    cachedIconSvg(full).then(
+    phosphorSvg(full).then(
       (svg) => {
         setPending(null);
         onPick(full, svg);
@@ -130,9 +119,8 @@ export function IconPicker({ onPick }: Readonly<{ onPick: (full: string, svg: st
     );
   };
 
-  const result = status.kind === "done" ? status.result : null;
-  const found = result ? phosphorNames(result.icons) : [];
-  const more = Boolean(result?.more) || found.length > limit;
+  const found = status.kind === "done" ? status.names : [];
+  const more = found.length > limit;
   // Categories before a search (five each, or one whole category); one
   // cluster of results after.
   const clusters: Cluster[] = searching
@@ -157,7 +145,7 @@ export function IconPicker({ onPick }: Readonly<{ onPick: (full: string, svg: st
         {!searching ? <StaticSelect ariaLabel="Icon category" onValueChange={setCategory} options={categoryOptions} size="sm" value={category} /> : null}
       </div>
       {status.kind === "error" ? (
-        <p className={styles.error} role="alert">Couldn't load icons. Check your connection.</p>
+        <p className={styles.error} role="alert">Couldn't load icons. Reload Posta and try again.</p>
       ) : searching && status.kind === "done" && found.length === 0 ? (
         <p className={styles.hint}>No icons match "{term}".</p>
       ) : (
@@ -167,7 +155,7 @@ export function IconPicker({ onPick }: Readonly<{ onPick: (full: string, svg: st
               <span className={styles.groupTitle}>{cluster.title}</span>
               <div className={styles.iconGrid}>
                 {cluster.icons.map((full) => (
-                  <IconTile full={full} key={full} onPick={pick} pending={pending === full} set={result?.sets[phosphorPrefix]} />
+                  <IconTile full={full} key={full} onPick={pick} pending={pending === full} />
                 ))}
               </div>
             </section>
@@ -175,7 +163,7 @@ export function IconPicker({ onPick }: Readonly<{ onPick: (full: string, svg: st
         </div>
       )}
       {searching && more ? (
-        <Button onClick={() => setLimit((value) => Math.min(999, value * 3))} size="sm" type="button" variant="ghost">
+        <Button onClick={() => setLimit((value) => value * 3)} size="sm" type="button" variant="ghost">
           Show more
         </Button>
       ) : null}

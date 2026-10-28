@@ -66,7 +66,6 @@ test("Shift resize preserves media proportions", async ({page}) => {
 });
 
 test("Phosphor icons preview real SVG data and insert", async ({page}) => {
-  await page.route(/^https:\/\/api\.(iconify\.design|simplesvg\.com|unisvg\.com)\//, route => route.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path fill="currentColor" d="M2 2h20v20H2z"/></svg>'}));
   await openPosta(page);
   await page.getByRole('button',{name:'Icons',exact:true}).click();
   const tile = page.getByRole('button',{name:'Insert ph:heart',exact:true});

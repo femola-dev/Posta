@@ -42,6 +42,12 @@ Every release was moved under one first number: the old whole number became the 
 4. Run `npm run version:archive` to freeze the build.
 5. Commit and push to `main`. GitHub keeps every frozen copy; Cloudflare deploys only the latest app (`npm run build:deploy` + `npx wrangler deploy`, see "Deploying" in `AGENTS.md`).
 
+## v0.4.8.0 — 2026-10-28
+
+- **Phosphor icons come with Posta.** Insert > Icons no longer fetches icons from Iconify, whose backup servers had started refusing icon downloads. Posta now bundles Phosphor's own package (`@phosphor-icons/core`), the way phosphoricons.com does: every icon in all six weights, loaded the first time you use a weight.
+- **Search finds more.** Search runs on your device through Phosphor's names, tags and categories, best match first: "money" also finds bank, coins and wallet. It works offline.
+- **Nothing leaves the browser for icons.** Searches and icon names are no longer sent to another site, and Iconify's servers are gone from the security headers. Icons already on your slides are unchanged.
+
 ## v0.4.7.1 — 2026-10-28
 
 - **"Saving paused" in the middle.** When another tab changes your workspace, the notice now shows as a compact card in the center of the canvas, on the same surface as the popovers, with a small Reload button.

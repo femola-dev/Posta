@@ -26,9 +26,10 @@ provider installs the app-resolved VGPU runtime and its exact WGSL tooling role
 under the MIT License.
 Source: https://github.com/vgpu/vgpu
 
-## Iconify
+## Phosphor Icons
 
-Insert > Icons searches the public Iconify API (https://iconify.design). Each icon set keeps its own open-source license (for example Apache 2.0, MIT or CC BY 4.0); the icon picker shows the set and license on hover. An inserted icon's SVG is saved in the project. The icons shown before a search are Phosphor icons (MIT License, https://phosphoricons.com), served by Iconify.
+Insert > Icons bundles Phosphor Icons from @phosphor-icons/core, Copyright © 2023 Phosphor Icons, licensed under the MIT License. An inserted icon's SVG is saved in the project.
+Source: https://github.com/phosphor-icons/core
 
 ## gifenc
 

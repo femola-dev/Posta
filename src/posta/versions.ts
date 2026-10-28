@@ -175,6 +175,11 @@ export const postaVersions: readonly PostaVersion[] = [
     summary: "\"Saving paused\" is a compact card in the middle of the canvas, and the Icons picker is narrower, with five icons to a row and plain names on hover.",
     version: "0.4.7.1",
   },
+  {
+    date: "2026-10-28",
+    summary: "Phosphor icons come with the app: Insert > Icons searches Phosphor's names and tags on your device and works offline, with no calls to Iconify.",
+    version: "0.4.8.0",
+  },
 ];
 
 export const latestPostaVersion = postaVersions[postaVersions.length - 1]!.version;

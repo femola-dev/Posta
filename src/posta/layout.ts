@@ -71,10 +71,10 @@ export type VectorElement = Readonly<{
   color: string;
   height: number;
   id: string;
-  // "icon": an Iconify (or older Lucide) icon; "svg": a file the user
+  // "icon": a Phosphor (earlier Iconify or Lucide) icon; "svg": a file the user
   // uploaded. Both draw `svg`, with currentColor set to `color`.
   kind: "shape" | "icon" | "svg";
-  // The shape name, the icon name ("mdi:heart") or the SVG's file name.
+  // The shape name, the icon name ("ph:heart-fill") or the SVG's file name.
   shape: "rectangle" | "ellipse" | "triangle" | "line" | "star" | "heart" | string;
   svg?: string;
   width: number;

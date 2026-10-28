@@ -135,6 +135,32 @@ function postaSiteHeadersPlugin(): Plugin {
   };
 }
 
+const phosphorAssets = path.join(rootDir, "node_modules", "@phosphor-icons", "core", "assets");
+const phosphorWeightId = /^virtual:phosphor-weight\/(regular|thin|light|bold|fill|duotone)$/u;
+
+/**
+ * `virtual:phosphor-weight/<weight>`: every SVG of one Phosphor weight as one
+ * module ({ "heart-fill": "<svg…>" }), so Insert > Icons loads a weight as a
+ * single chunk (src/posta/phosphor.ts) instead of 1,500 files.
+ */
+function postaPhosphorWeightsPlugin(): Plugin {
+  return {
+    name: "posta-phosphor-weights",
+    resolveId(id) {
+      return phosphorWeightId.test(id) ? `\0${id}` : null;
+    },
+    async load(id) {
+      const weight = phosphorWeightId.exec(id.replace(/^\0/u, ""))?.[1];
+      if (!id.startsWith("\0") || !weight) return null;
+      const folder = path.join(phosphorAssets, weight);
+      const files = (await fs.readdir(folder)).filter((file) => file.endsWith(".svg")).sort();
+      const svgs: Record<string, string> = {};
+      for (const file of files) svgs[file.slice(0, -".svg".length)] = (await fs.readFile(path.join(folder, file), "utf8")).trim();
+      return `export default ${JSON.stringify(svgs)};`;
+    },
+  };
+}
+
 export default defineConfig(async () => ({
   build: {
     copyPublicDir: !deployBuild,
@@ -152,6 +178,7 @@ export default defineConfig(async () => ({
     postaEditorSlashPlugin(),
     toolcraftAppDefaultsPlugin({ appRoot: rootDir }),
     postaSiteHeadersPlugin(),
+    postaPhosphorWeightsPlugin(),
     tailwindcss(),
     react(),
   ],

@@ -1,6 +1,6 @@
 // Insert: every way to add something to the selected slide, in one track of
 // tiles (the Figma panel design's icons): Text, Media, Shapes, Icons and Brand. Shapes (with a
-// custom SVG upload), Icons (searched on Iconify) and Brand open glass
+// custom SVG upload), Icons (Phosphor, bundled) and Brand open glass
 // popovers. Whatever gets added is selected, and the
 // Selection section opens for it (EditorHosts.tsx).
 
@@ -10,7 +10,7 @@ import { Images } from "lucide-react";
 import type { ToolcraftCustomControlRendererProps } from "@/toolcraft/runtime/react";
 import { Button, PanelAssetIcon, panelIcons, Popover, PopoverContent, PopoverTrigger } from "@/toolcraft/ui";
 
-import { cleanSvgFile, maxSvgBytes, svgAspect } from "../posta/iconify";
+import { cleanSvgFile, maxSvgBytes, svgAspect } from "../posta/svg-markup";
 import { newVectorId, type VectorElement } from "../posta/layout";
 import { readBrand } from "../posta/slide-model";
 import { BrandPanel } from "./BrandKit";

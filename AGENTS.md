@@ -44,7 +44,7 @@ CI (`.github/workflows/ci.yml`) runs lint, typecheck and unit tests on Linux on 
 
 ## Privacy
 
-Posta has no server and no accounts: slides, media, logos and fonts stay in the visitor's browser. Two features reach other sites: **icon search** (Insert > Icons) sends the search words and icon names to the public Iconify API (`api.iconify.design`, `api.simplesvg.com`, `api.unisvg.com`), and **converting an unsupported video** downloads the ffmpeg core from jsDelivr (`cdn.jsdelivr.net`); the video itself never leaves the browser.
+Posta has no server and no accounts: slides, media, logos and fonts stay in the visitor's browser. One feature reaches another site: **converting an unsupported video** downloads the ffmpeg core from jsDelivr (`cdn.jsdelivr.net`); the video itself never leaves the browser. Icons (Insert > Icons) are Phosphor's, bundled from `@phosphor-icons/core` and searched on the device (`src/posta/phosphor.ts`).
 
 ## Browser support
 

@@ -221,33 +221,14 @@ export async function addLogo(page: Page, fileName = "posta-logo.svg"): Promise<
 }
 
 /**
- * Stands in for the Iconify API (no network in tests): searches return
- * Phosphor hearts, and every icon is a currentColor square.
+ * Every request the page makes to another site, from now on (as
+ * "host/path"). Icons are bundled, so Insert > Icons should add none.
  */
-export async function mockIconify(page: Page): Promise<string[]> {
+export function offsiteRequests(page: Page): string[] {
   const requests: string[] = [];
-  await page.route(/^https:\/\/api\.(iconify\.design|simplesvg\.com|unisvg\.com)\//u, async (route) => {
-    const url = new URL(route.request().url());
-    requests.push(url.pathname + url.search);
-    if (url.pathname === "/search") {
-      await route.fulfill({
-        contentType: "application/json",
-        headers: { "access-control-allow-origin": "*" },
-        json: {
-          // Phosphor answers with every style of each icon.
-          collections: { ph: { license: { title: "MIT" }, name: "Phosphor", palette: false } },
-          icons: ["ph:heart", "ph:heart-bold", "ph:heart-fill", "ph:heartbeat", "ph:heartbeat-duotone"],
-          limit: 64,
-          total: 3,
-        },
-      });
-      return;
-    }
-    await route.fulfill({
-      body: '<svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24"><path fill="currentColor" d="M2 2h20v20H2z"/></svg>',
-      contentType: "image/svg+xml",
-      headers: { "access-control-allow-origin": "*" },
-    });
+  page.on("request", (request) => {
+    const url = new URL(request.url());
+    if (/^https?:$/u.test(url.protocol) && !/^(localhost|127\.0\.0\.1|\[::1\])$|\.localhost$/u.test(url.hostname)) requests.push(url.host + url.pathname);
   });
   return requests;
 }

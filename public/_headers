@@ -5,12 +5,12 @@
 #
 # script-src: blob: and 'wasm-unsafe-eval' let ffmpeg.wasm (src/posta/clip-convert.ts)
 #   load its core from a blob URL and compile it.
-# connect-src: Iconify's three API hosts (src/posta/iconify.ts) and jsDelivr,
-#   which serves the ffmpeg core.
+# connect-src: jsDelivr, which serves the ffmpeg core. Icons are bundled
+#   (src/posta/phosphor.ts), so no icon host is needed.
 # style-src 'unsafe-inline': UI components set inline style attributes.
 # Permissions-Policy keeps local-fonts for installed fonts (installed-fonts.ts).
 /*
-  Content-Security-Policy: default-src 'self'; script-src 'self' blob: 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self' blob: data:; media-src 'self' blob: data:; connect-src 'self' blob: data: https://api.iconify.design https://api.simplesvg.com https://api.unisvg.com https://cdn.jsdelivr.net; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'
+  Content-Security-Policy: default-src 'self'; script-src 'self' blob: 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self' blob: data:; media-src 'self' blob: data:; connect-src 'self' blob: data: https://cdn.jsdelivr.net; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'
   X-Content-Type-Options: nosniff
   X-Frame-Options: DENY
   Referrer-Policy: strict-origin-when-cross-origin

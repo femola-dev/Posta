@@ -7,7 +7,7 @@ import {
   addLogo,
   insertPanel,
   insertVector,
-  mockIconify,
+  offsiteRequests,
   openBrand,
   openPosta,
   readSlideHash,
@@ -113,8 +113,8 @@ test("Selection follows what is selected: one Position & size, one Color, a Dele
 });
 
 test("Shapes and Icons are separate popovers, and inserting opens a collapsed Selection", async ({ page }) => {
-  const iconify = await mockIconify(page);
   await openPosta(page);
+  const offsite = offsiteRequests(page);
   await setGuides(page, false);
   await page.getByRole("button", { exact: true, name: "Collapse Selection section" }).click();
   await expect(page.locator("[data-posta-movement], [data-posta-selected-slide]")).toHaveCount(0);
@@ -131,11 +131,11 @@ test("Shapes and Icons are separate popovers, and inserting opens a collapsed Se
   await expect(page.getByRole("button", { exact: true, name: "Insert ph:heart" })).toBeVisible();
   await page.getByRole("textbox", { exact: true, name: "Search icons" }).fill("heart");
   await expect(page.getByRole("button", { exact: true, name: "Insert ph:heartbeat" })).toBeVisible();
-  expect(iconify.some((request) => request.startsWith("/search?") && request.includes("prefix=ph"))).toBe(true);
   await page.getByRole("button", { exact: true, name: "Insert ph:heartbeat" }).click();
   await expect(page.locator("[data-posta-icons]")).toHaveCount(0);
   await expect(page.locator("[data-posta-layers]")).toContainText("Icon · heartbeat");
-  expect(iconify).toContain("/ph/heartbeat.svg");
+  // Search and the icon come with the app: nothing is fetched from another site.
+  expect(offsite).toEqual([]);
   // A square icon stays square.
   await expect(selectionPanel(page).getByRole("textbox", { exact: true, name: "Height" })).toHaveValue("240");
   await expect(selectionPanel(page).getByRole("textbox", { exact: true, name: "Color Picker hex" })).toBeVisible();
@@ -165,8 +165,8 @@ test("Brand holds the logos and fonts", async ({ page }) => {
 });
 
 test("Icons: Phosphor only, 50 to start in categories, six styles, one category at a time, and search", async ({ page }) => {
-  const iconify = await mockIconify(page);
   await openPosta(page);
+  const offsite = offsiteRequests(page);
   await insertPanel(page).getByRole("button", { exact: true, name: "Icons" }).click();
   const picker = page.locator("[data-posta-icons]");
   const tiles = picker.getByRole("button", { name: /^Insert / });
@@ -193,13 +193,19 @@ test("Icons: Phosphor only, 50 to start in categories, six styles, one category 
   await expect(tiles).toHaveCount(20);
   await expect(tiles.first()).toHaveAccessibleName("Insert ph:arrow-right-duotone");
 
-  // A search looks in Phosphor only and shows each icon once, in the chosen style.
+  // A search looks through Phosphor's names and tags and shows each icon
+  // once, best match first, in the chosen style.
   await chooseStyle("Fill");
   await picker.getByRole("textbox", { exact: true, name: "Search icons" }).fill("heart");
-  await expect(tiles).toHaveCount(2);
   await expect(tiles.first()).toHaveAccessibleName("Insert ph:heart-fill");
-  await expect(tiles.nth(1)).toHaveAccessibleName("Insert ph:heartbeat-fill");
-  expect(iconify.some((request) => request.includes("query=heart") && request.includes("prefix=ph"))).toBe(true);
+  await expect(picker.getByRole("button", { exact: true, name: "Insert ph:heartbeat-fill" })).toBeVisible();
+  const names = await tiles.evaluateAll((buttons) => buttons.map((button) => button.getAttribute("aria-label")));
+  expect(names.every((name) => name?.endsWith("-fill"))).toBe(true);
+  expect(new Set(names).size).toBe(names.length);
+  // A tag finds icons whose name doesn't say it.
+  await picker.getByRole("textbox", { exact: true, name: "Search icons" }).fill("money");
+  await expect(picker.getByRole("button", { exact: true, name: "Insert ph:currency-dollar-fill" })).toBeVisible();
+  expect(offsite).toEqual([]);
 });
 
 test("Selection's color swatch opens the picker just outside the panel", async ({ page }) => {

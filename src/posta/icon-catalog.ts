@@ -1,9 +1,9 @@
 // The icons Insert > Icons shows before a search, in categories. All are
-// Phosphor icons (https://phosphoricons.com, MIT) from Iconify, because every
-// Phosphor icon comes in line, fill and duotone under one name ("heart",
-// "heart-fill", "heart-duotone"), so the style switch is exact.
+// Phosphor icons (https://phosphoricons.com, MIT, bundled: phosphor.ts),
+// because every Phosphor icon comes in all six weights under one name
+// ("heart", "heart-fill", "heart-duotone"), so the style switch is exact.
 
-import { phosphorIcon, type IconStyle } from "./iconify";
+import { phosphorIcon, type IconStyle } from "./phosphor";
 
 export type IconCategory = Readonly<{ id: string; label: string; names: readonly string[] }>;
 
@@ -23,7 +23,7 @@ export const iconCategories: readonly IconCategory[] = [
 // Before a search: five from each category, 50 icons in all.
 export const overviewPerCategory = 5;
 
-/** A catalog name in a style, as an Iconify name: "heart" → "ph:heart-fill". */
+/** A catalog name in a style: "heart" → "ph:heart-fill". */
 export function catalogIcon(name: string, style: IconStyle): string {
   return phosphorIcon(name, style);
 }

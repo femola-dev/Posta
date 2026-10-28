@@ -334,3 +334,27 @@ test("without the browser's eyedropper (Safari, Firefox), the eyedropper picks a
   // The pick was the whole click: the ellipse is still the one selected.
   await expect(selectedLayers(page)).toHaveText([/ellipse/iu]);
 });
+
+test("a toolbar or playback tooltip shows outside its chip, drawn above every frame", async ({ page }) => {
+  await openPosta(page);
+  for (const [name, panelId] of [["Zoom in", "toolbar"], ["Play playback", "timeline"]] as const) {
+    await page.getByRole("button", { exact: true, name }).hover();
+    const tooltip = page.locator('[data-slot="tooltip-content"]', { hasText: name });
+    await expect(tooltip).toBeVisible();
+    await page.waitForTimeout(300); // the open animation
+    const tip = (await tooltip.boundingBox())!;
+    const chip = (await page.locator(`[data-panel-id="${panelId}"].floating-popup-surface`).boundingBox())!;
+    // Clear of the chip, on whichever side it opened.
+    expect(tip.y + tip.height <= chip.y || tip.y >= chip.y + chip.height).toBe(true);
+    // Nothing is painted over it (it ignores the pointer, so allow hits for the check).
+    const onTop = await tooltip.evaluate((popup) => {
+      (popup as HTMLElement).style.pointerEvents = "auto";
+      const r = popup.getBoundingClientRect();
+      const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+      (popup as HTMLElement).style.pointerEvents = "";
+      return popup.contains(hit);
+    });
+    expect(onTop).toBe(true);
+    await page.mouse.move(0, 400);
+  }
+});

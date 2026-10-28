@@ -27,6 +27,10 @@ try {
   if (error.code !== "ENOENT") throw error;
 }
 
+// The copy is the editor alone (no landing page, vite.config.ts). Its page is
+// built at app/index.html and moved up to the folder root below, where the
+// Version menu opens it; its asset URLs already start with the base.
+process.env.POSTA_ARCHIVE_BUILD = "1";
 await build({
   base,
   build: { copyPublicDir: false, emptyOutDir: true, outDir },
@@ -44,6 +48,8 @@ await fs.writeFile(
   'if(location.pathname.endsWith("/index.html"))history.replaceState(history.state,"",location.pathname.slice(0,-10)+location.search+location.hash);\n',
 );
 const indexPath = path.join(outDir, "index.html");
+await fs.rename(path.join(outDir, "app", "index.html"), indexPath);
+await fs.rmdir(path.join(outDir, "app"));
 const indexHtml = await fs.readFile(indexPath, "utf8");
 await fs.writeFile(indexPath, indexHtml.replace("<head>", `<head>\n    <script src="${base}${trimScript}"></script>`));
 

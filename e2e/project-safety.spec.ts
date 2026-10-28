@@ -83,7 +83,7 @@ test("when the browser blocks storage, Posta says so as soon as it opens", async
       throw new DOMException("Site data is blocked.", "SecurityError");
     };
   });
-  await page.goto("/");
+  await page.goto("/app/");
   await page.locator(postaCanvas).waitFor({ state: "attached" });
   const notice = page.locator("[data-toolcraft-persistence-notice=unavailable]");
   await expect(notice).toBeVisible();

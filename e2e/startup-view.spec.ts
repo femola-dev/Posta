@@ -12,7 +12,7 @@ test('starts paused at 25%, preserves zoom across formats, and reloads paused', 
     }
     await expect(insertPanel(page).getByRole('button', { exact: true, name: 'Shapes' })).toBeVisible();
   };
-  await page.goto('/');
+  await page.goto('/app/');
   const play = page.getByRole('button', { name: 'Play playback', exact: true });
   await expect(page.getByText('25%', { exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Pause playback', exact: true })).toHaveCount(0);

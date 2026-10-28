@@ -11,6 +11,11 @@ import { toolcraftAppDefaultsPlugin } from "./scripts/toolcraft-app-defaults-plu
 const rootDir = fileURLToPath(new URL(".", import.meta.url));
 // `npm run build:deploy`: the latest app only, without the frozen copies in public/builds.
 const deployBuild = process.env.VITE_POSTA_DEPLOY === "1";
+// `npm run version:archive` freezes the editor alone (tools/archive-build.mjs).
+const archiveBuild = process.env.POSTA_ARCHIVE_BUILD === "1";
+// Two pages: the landing page at / and the editor at /app/.
+const landingEntry = path.join(rootDir, "index.html");
+const editorEntry = path.join(rootDir, "app", "index.html");
 const headersFile = path.join(rootDir, "public", "_headers");
 const toolcraftServerIdentityPath = "/.toolcraft/server-identity.json";
 const testDependencyRoot = process.env.TOOLCRAFT_TEST_DEPENDENCY_ROOT;
@@ -24,7 +29,7 @@ function readHtmlAppTitle(source: string): string | null {
 }
 
 async function createToolcraftServerIdentity() {
-  const indexSource = await fs.readFile(path.join(rootDir, "index.html"), "utf8");
+  const indexSource = await fs.readFile(editorEntry, "utf8");
 
   return {
     appTitle: readHtmlAppTitle(indexSource),
@@ -61,6 +66,33 @@ function toolcraftServerIdentityPlugin(): Plugin {
     },
     configureServer(server) {
       server.middlewares.use(handleIdentityRequest);
+    },
+  };
+}
+
+/**
+ * /app → /app/, as Cloudflare does: without it the dev server's single-page
+ * fallback answers /app with the landing page.
+ */
+function postaEditorSlashPlugin(): Plugin {
+  function redirectEditorPath(request: IncomingMessage, response: ServerResponse, next: () => void) {
+    const requestUrl = new URL(request.url ?? "/", "http://localhost");
+    if (requestUrl.pathname !== "/app") {
+      next();
+      return;
+    }
+    response.statusCode = 308;
+    response.setHeader("location", `/app/${requestUrl.search}`);
+    response.end();
+  }
+
+  return {
+    name: "posta-editor-slash",
+    configurePreviewServer(server) {
+      server.middlewares.use(redirectEditorPath);
+    },
+    configureServer(server) {
+      server.middlewares.use(redirectEditorPath);
     },
   };
 }
@@ -104,9 +136,12 @@ function postaSiteHeadersPlugin(): Plugin {
 }
 
 export default defineConfig(async () => ({
-  build: { copyPublicDir: !deployBuild },
+  build: {
+    copyPublicDir: !deployBuild,
+    rolldownOptions: { input: archiveBuild ? [editorEntry] : [editorEntry, landingEntry] },
+  },
   optimizeDeps: {
-    entries: ["index.html"],
+    entries: ["index.html", "app/index.html"],
     // ffmpeg.wasm starts its own module worker next to its files; pre-bundling breaks that.
     exclude: ["@ffmpeg/ffmpeg", "@ffmpeg/util"],
   },
@@ -114,6 +149,7 @@ export default defineConfig(async () => ({
   worker: { format: "es" as const },
   plugins: [
     toolcraftServerIdentityPlugin(),
+    postaEditorSlashPlugin(),
     toolcraftAppDefaultsPlugin({ appRoot: rootDir }),
     postaSiteHeadersPlugin(),
     tailwindcss(),

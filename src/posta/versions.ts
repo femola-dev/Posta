@@ -165,11 +165,19 @@ export const postaVersions: readonly PostaVersion[] = [
     summary: "An uploaded image no longer shows \"This video can't play\": only videos are checked for their clip length.",
     version: "0.4.6.2",
   },
+  {
+    date: "2026-10-28",
+    summary: "A landing page at / with a gooey Posta wordmark and a turning ring of cards; the editor moves to /app/, and toolbar and playback tooltips show clear of their chips.",
+    version: "0.4.7.0",
+  },
 ];
 
 export const latestPostaVersion = postaVersions[postaVersions.length - 1]!.version;
 
 export const archivedBuildBasePath = (version: string) => `/builds/v${version}/`;
+
+/** Where the latest build's editor opens; the landing page (index.html) has /. */
+export const latestEditorPath = "/app/";
 
 /** Orders "0.3.9.0" < "0.3.10.0" < "0.3.10.1" < "0.4.0.0". */
 export function compareVersions(a: string, b: string): number {
@@ -220,8 +228,9 @@ export function resolveBuildUrl(
       ? latestBuildHost
       : archivedBuildHost(target);
   const port = location.port ? `:${location.port}` : "";
-  // The dev server serves a frozen copy only by its file name.
-  const path = target === "latest" ? "/" : `${archivedBuildBasePath(target)}index.html`;
+  // The latest editor is at /app/ (the landing page has /). The dev server
+  // serves a frozen copy only by its file name.
+  const path = target === "latest" ? latestEditorPath : `${archivedBuildBasePath(target)}index.html`;
   return `${location.protocol}//${host}${port}${path}`;
 }
 

@@ -34,3 +34,7 @@ Insert > Icons searches the public Iconify API (https://iconify.design). Each ic
 
 Export GIF encodes with gifenc 1.0.3, Copyright © 2021 Matt DesLauriers, licensed under the MIT License.
 Source: https://github.com/mattdesl/gifenc
+
+## Landing page type
+
+The landing page's wordmark is the outline of "Posta" set in Averia Serif Libre Bold (Dan Sayers, SIL Open Font License 1.1), exported from Figma as an SVG. Its text is set in Ronzino Medium by Collletttivo (https://collletttivo.it), bundled as `src/landing/assets/fonts/Ronzino-Medium.otf`.

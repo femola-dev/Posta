@@ -1,0 +1,242 @@
+/*
+ * The landing page (index.html), from Figma frame 143:123 (1920 × 1080).
+ * --u is one Figma pixel: the frame scales to fit the window, and on phones
+ * it stops shrinking once the wordmark would be too small to read. The text
+ * keeps its real size; the ring and wordmark scale with --u.
+ */
+@font-face {
+  font-display: swap;
+  font-family: "Ronzino";
+  font-style: normal;
+  font-weight: 500;
+  src: url("./assets/fonts/Ronzino-Medium.otf") format("opentype");
+}
+
+:root {
+  --landing-bg: #fff;
+  --landing-ink: #000;
+  --landing-card: #d9d9d9;
+  --landing-start-bg: #0ef;
+  --landing-start-bg-hover: #00dcec;
+  --landing-start-ink: #00454a;
+  --u: max(min(100vw / 1920, 100svh / 1080), min(0.5px, (100vw - 32px) / 686));
+  /* The ring (Figma 143:125): 24 cards every 15°, 1087.6 px from its centre. */
+  --ring-radius: calc(1087.6 * var(--u));
+  --card-width: calc(181.783 * var(--u));
+  --card-height: calc(215.188 * var(--u));
+  color-scheme: light;
+}
+
+/*
+ * The page is one fixed screen: it never scrolls, and the wheel or a swipe
+ * doesn't bounce it (Safari, iOS) either; landing.ts turns the ring instead.
+ */
+html,
+body {
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  overscroll-behavior: none;
+  background: var(--landing-bg);
+  color: var(--landing-ink);
+}
+
+body {
+  font-family: "Ronzino", ui-sans-serif, system-ui, sans-serif;
+  font-size: 14px;
+  font-weight: 500;
+  -webkit-font-smoothing: antialiased;
+  /* Nothing on the page can be highlighted, by drag, double-click, Cmd+A or
+     a long press on iOS. Safari still needs the prefix. */
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.landing {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: clip;
+}
+
+.landing-topbar {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  width: min(1376px, 100% - 32px);
+  margin: 16px auto 0;
+}
+
+.landing-social {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+}
+
+.landing-social a {
+  display: block;
+  width: 24px;
+  height: 24px;
+  border-radius: 4px;
+  transition: opacity 150ms ease;
+}
+
+.landing-social a:hover {
+  opacity: 0.6;
+}
+
+.landing-social img {
+  display: block;
+}
+
+.landing-made {
+  margin: 0;
+  padding: 3px 0;
+  letter-spacing: -0.5px;
+  white-space: nowrap;
+}
+
+/* Intro, button and wordmark sit at the bottom; the ring hangs behind them. */
+.landing-stage {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin-top: auto;
+  padding-bottom: calc(34.876 * var(--u));
+}
+
+.landing-intro {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 40px;
+  width: min(538px, 100% - 32px);
+  margin-bottom: max(24px, calc(57.9 * var(--u)));
+  text-align: center;
+  letter-spacing: -0.28px;
+}
+
+.landing-intro p {
+  margin: 0;
+  text-box: trim-both cap alphabetic;
+}
+
+.landing-start {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 151px;
+  padding: 16px 12px;
+  border-radius: 100px;
+  background: var(--landing-start-bg);
+  color: var(--landing-start-ink);
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background-color 150ms ease;
+}
+
+.landing-start span {
+  text-box: trim-both cap alphabetic;
+}
+
+.landing-start:hover {
+  background: var(--landing-start-bg-hover);
+}
+
+.landing-start:focus-visible,
+.landing-social a:focus-visible {
+  outline: 2px solid var(--landing-start-ink);
+  outline-offset: 3px;
+}
+
+/* Figma's glyph box is 686 × 238, 5 px right of centre (the P's side bearing). */
+.landing-wordmark {
+  position: relative;
+  z-index: 1;
+  width: calc(686 * var(--u));
+  aspect-ratio: 686 / 238;
+  margin: 0;
+  translate: calc(5.121 * var(--u)) 0;
+}
+
+/* The SVG's viewBox is padded (60 at the sides, 100 above, 52 below) for the blobs (index.html). */
+.landing-wordmark svg {
+  position: absolute;
+  top: calc(-100 / 238 * 100%);
+  left: calc(-60 / 686 * 100%);
+  width: calc(806 / 686 * 100%);
+  height: calc(390 / 238 * 100%);
+  overflow: visible;
+  /* The padding reaches over the button; hover is the glyph box's (landing.ts). */
+  pointer-events: none;
+}
+
+.landing-blob {
+  fill: var(--landing-ink);
+}
+
+/* The ring's centre is 335.5 Figma px below the bottom of the frame. */
+.landing-ring-anchor {
+  position: absolute;
+  bottom: calc(-335.5 * var(--u));
+  left: 50%;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+
+.landing-ring {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  will-change: transform;
+}
+
+/* Card i sits at i × 15° and leans 25° back from the tangent, as in Figma. */
+.landing-ring li {
+  position: absolute;
+  top: calc(var(--card-height) / -2);
+  left: calc(var(--card-width) / -2);
+  width: var(--card-width);
+  height: var(--card-height);
+  overflow: hidden;
+  border-radius: calc(9.322 * var(--u));
+  background: var(--landing-card);
+  transform: rotate(calc(var(--i) * 15deg)) translateY(calc(-1 * var(--ring-radius))) rotate(-25deg);
+}
+
+.landing-ring img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/*
+ * Portrait phones and tablets: the ring is far wider than the screen, so its
+ * top would run through the intro. The stage fills the space under the top
+ * bar and the ring hangs from it, so the visible arc of cards sits above the
+ * text.
+ */
+@media (max-aspect-ratio: 4 / 5) {
+  .landing-stage {
+    flex: 1;
+    justify-content: flex-end;
+  }
+
+  .landing-ring-anchor {
+    top: calc(var(--ring-radius) + 30%);
+    bottom: auto;
+  }
+}

@@ -118,7 +118,7 @@ export async function reloadPosta(page: Page): Promise<void> {
 export async function openPosta(page: Page): Promise<void> {
   allowLeavingPage(page);
   await installPostaProbes(page);
-  await page.goto("/");
+  await page.goto("/app/");
   await page.locator(postaCanvas).waitFor({ state: "attached" });
   const pause = page.getByRole("button", { name: "Pause playback", exact: true });
   if (await pause.isVisible()) await pause.click();

@@ -46,15 +46,15 @@ describe("posta versions", () => {
     expect(resolveBuildUrl("0.3.7.0", "latest", latestHost)).toBe("http://v0-3-7-0.localhost:3002/builds/v0.3.7.0/index.html");
     // `npm run dev` prints 127.0.0.1; frozen builds still get their own host.
     expect(resolveBuildUrl("0.0.0.0", "latest", { ...latestHost, hostname: "127.0.0.1" })).toBe("http://v0-0-0-0.localhost:3002/builds/v0.0.0.0/index.html");
-    expect(resolveBuildUrl("latest", "0.0.0.0", archiveHost)).toBe("http://localhost:3002/");
-    expect(resolveBuildUrl("latest", "0.0.0.0", { ...archiveHost, port: "" })).toBe("http://localhost/");
+    expect(resolveBuildUrl("latest", "0.0.0.0", archiveHost)).toBe("http://localhost:3002/app/");
+    expect(resolveBuildUrl("latest", "0.0.0.0", { ...archiveHost, port: "" })).toBe("http://localhost/app/");
     expect(new Set(postaVersions.map((entry) => archivedBuildHost(entry.version))).size).toBe(postaVersions.length);
     expect(postaVersions.map((entry) => archivedBuildHost(entry.version))).not.toContain("localhost");
   });
 
   it("keeps the same host away from localhost", () => {
     const deployed = { hostname: "posta.example", port: "", protocol: "https:" };
-    expect(resolveBuildUrl("latest", "0.0.0.0", deployed)).toBe("https://posta.example/");
+    expect(resolveBuildUrl("latest", "0.0.0.0", deployed)).toBe("https://posta.example/app/");
     expect(resolveBuildUrl("0.0.0.0", "latest", deployed)).toBe("https://posta.example/builds/v0.0.0.0/index.html");
   });
 

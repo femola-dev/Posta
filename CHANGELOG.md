@@ -42,6 +42,17 @@ Every release was moved under one first number: the old whole number became the 
 4. Run `npm run version:archive` to freeze the build.
 5. Commit and push to `main`. GitHub keeps every frozen copy; Cloudflare deploys only the latest app (`npm run build:deploy` + `npx wrangler deploy`, see "Deploying" in `AGENTS.md`).
 
+## v0.4.7.0 — 2026-10-28
+
+The landing page from Figma (Personal Brand, frame 143:123).
+
+- **A front door.** Posta opens on a landing page: the intro, a Get Started button and the large Posta wordmark under a ring of 24 cards. It works on phones too; the editor itself still needs a desktop.
+- **Liquid wordmark.** A liquid mass rolls back and forth through "Posta", swallowing the letters it passes while the rest of the word stays sharp, then shrinks away so the word is clean for a moment at each end. Point at it (or tap it) and the mass grows bigger and wetter, then eases back when you move away.
+- **A turning ring.** The cards circle slowly (one turn in 90 seconds). The page itself never scrolls: scroll down and the ring spins on, scroll up and it spins back and keeps drifting that way. The cards are placeholders for post previews.
+- **The editor is at /app/.** Get Started opens it. Saved work carries over, and the version menu's Latest opens /app/. Frozen copies open as before.
+- **Still motion.** With Reduce motion turned on, the ring and wordmark hold still.
+- **Tooltips in the clear.** Toolbar and playback tooltips show outside their chip and above every panel, instead of over the chip.
+
 ## v0.4.6.2 — 2026-10-27
 
 - **Images are images.** Selecting an uploaded PNG or JPG no longer shows "This video can't play". The media inspector was opening every file with the video decoder to read its clip length; now only videos are, and only videos show clip controls or a playback warning.

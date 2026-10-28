@@ -10,6 +10,8 @@ Prefer reusing the runtime and UI kit where they fit. When they don't, change th
 
 ## Layout
 
+- `index.html` + `src/landing/` — the landing page at `/` (plain HTML, CSS and TypeScript, no React; Figma frame 143:123). It isn't behind the desktop-only gate, so it works on phones. Its ring cards are slots for post previews: put an `<img>` in a card's `<li>`.
+- `app/index.html` — the editor, at `/app/`. A frozen copy keeps its editor at the root of `/builds/v<N>/` (no landing page).
 - `src/posta/` — Posta domain code: slide model, text boxes, renderer (`render-slide.ts`), media decoding, fonts, versions. Framework-independent where possible.
 - `src/app/` — wiring into the runtime: schema (`app-schema.ts`, `posta-controls.ts`), canvas (`PostaCanvas.tsx`), custom panel controls, panel actions, composition.
 - `src/toolcraft/` — forked runtime and UI kit.
@@ -19,7 +21,7 @@ Prefer reusing the runtime and UI kit where they fit. When they don't, change th
 
 ## Commands
 
-- `npm run dev` — dev server on http://localhost:3002
+- `npm run dev` — dev server on http://localhost:3002 (landing page; the editor is http://localhost:3002/app/)
 - `npm run typecheck`, `npm test` (Vitest), `npm run test:e2e` (Playwright, Chromium), `npm run test:e2e:safari` (the same tests in WebKit, Safari's engine), `npm run build`
 - `npm run lint` (ESLint: typescript-eslint and the Rules of Hooks)
 - `npm run version:archive` — freeze the newest version (see `CHANGELOG.md`)

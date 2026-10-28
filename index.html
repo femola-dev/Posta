@@ -1,18 +1,77 @@
 <!doctype html>
-<html lang="en" class="dark">
+<html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="toolcraft-app-title" content="Posta" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="description" content="Posta: a small editor for on-brand Instagram slides. Your work stays in your browser." />
+    <meta name="description" content="Make on-brand Instagram posts, carousels, stories and reels in minutes. Free, no account, and your work never leaves your browser." />
     <meta property="og:title" content="Posta" />
-    <meta property="og:description" content="A small editor for on-brand Instagram slides, reels and stories." />
+    <meta property="og:description" content="Make on-brand Instagram posts, carousels, stories and reels in minutes." />
     <meta property="og:type" content="website" />
     <meta name="twitter:card" content="summary" />
     <title>Posta</title>
+    <link rel="preload" href="/src/landing/assets/fonts/Ronzino-Medium.otf" as="font" type="font/otf" crossorigin />
   </head>
   <body>
-    <div id="root"></div>
-    <script type="module" src="/src/main.tsx"></script>
+    <!-- The landing page (Figma: Personal Brand, frame 143:123). The editor is at app/. -->
+    <main class="landing">
+      <header class="landing-topbar">
+        <nav class="landing-social" aria-label="Posta elsewhere">
+          <a href="#" aria-label="Posta on X"><img src="/src/landing/assets/x.svg" width="24" height="24" alt="" /></a>
+          <a href="#" aria-label="Posta on Instagram"><img src="/src/landing/assets/instagram.svg" width="24" height="24" alt="" /></a>
+          <a href="#" aria-label="Posta on LinkedIn"><img src="/src/landing/assets/linkedin.svg" width="24" height="24" alt="" /></a>
+        </nav>
+        <p class="landing-made">Made with <span aria-label="love">❤️</span> from Canada <span aria-hidden="true">🍁</span></p>
+      </header>
+
+      <div class="landing-stage">
+        <!--
+          The ring of 24 cards (Figma 143:125). Each card is a slot for an
+          Instagram post preview: put an <img src="…" alt="…"> inside an <li>
+          and it fills the card.
+        -->
+        <div class="landing-ring-anchor" aria-hidden="true">
+          <ul class="landing-ring">
+            <li style="--i: 0"></li><li style="--i: 1"></li><li style="--i: 2"></li><li style="--i: 3"></li>
+            <li style="--i: 4"></li><li style="--i: 5"></li><li style="--i: 6"></li><li style="--i: 7"></li>
+            <li style="--i: 8"></li><li style="--i: 9"></li><li style="--i: 10"></li><li style="--i: 11"></li>
+            <li style="--i: 12"></li><li style="--i: 13"></li><li style="--i: 14"></li><li style="--i: 15"></li>
+            <li style="--i: 16"></li><li style="--i: 17"></li><li style="--i: 18"></li><li style="--i: 19"></li>
+            <li style="--i: 20"></li><li style="--i: 21"></li><li style="--i: 22"></li><li style="--i: 23"></li>
+          </ul>
+        </div>
+
+        <section class="landing-intro">
+          <p>Make on-brand Instagram posts, carousels, stories and reels in minutes. Add your words, photos, videos and logo, then download them ready to post. It’s free, needs no account, and your work never leaves your browser.</p>
+          <a class="landing-start" href="app/"><span>Get Started</span></a>
+        </section>
+
+        <h1 class="landing-wordmark">
+          <!--
+            The wordmark is Figma's own export (Averia Serif Libre Bold, -40 px
+            tracking), drawn in a padded viewBox so the gooey filter has room
+            for the blobs around it. landing.ts animates the blobs and filter.
+          -->
+          <svg viewBox="-60 -100 806 390" role="img" aria-label="Posta">
+            <defs>
+              <filter id="landing-goo" filterUnits="userSpaceOnUse" x="-60" y="-100" width="806" height="390" color-interpolation-filters="sRGB">
+                <feTurbulence type="fractalNoise" baseFrequency="0.014" numOctaves="2" seed="7" result="noise" />
+                <feDisplacementMap in="SourceGraphic" in2="noise" scale="0" xChannelSelector="R" yChannelSelector="G" result="wobble" />
+                <feGaussianBlur id="landing-goo-blur" in="wobble" stdDeviation="0" result="blur" />
+                <feColorMatrix in="blur" type="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 22 -10" result="goo" />
+                <!-- The threshold leaves hard, stepped edges; this smooths them again. -->
+                <feGaussianBlur in="goo" stdDeviation="0.5" />
+              </filter>
+            </defs>
+            <g class="landing-goo">
+              <image href="/src/landing/assets/posta-wordmark.svg" width="686" height="238" />
+              <circle class="landing-blob" r="0" />
+              <circle class="landing-blob" r="0" />
+              <circle class="landing-blob" r="0" />
+            </g>
+          </svg>
+        </h1>
+      </div>
+    </main>
+    <script type="module" src="/src/landing/landing.ts"></script>
   </body>
 </html>

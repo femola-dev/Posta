@@ -1,6 +1,6 @@
 # Saving and moving work — redesign (2026-10-30)
 
-A proposal for bringing back project files, paused in v0.4.4.0. It starts from what went wrong before ([project-backup-log.md](project-backup-log.md), "What to rethink") and from the PRD's storage risk ("request persistent storage, warn when quota is low, and offer a backup that exports the project as one bundle file"). Nothing here is built yet; the owner's decisions are at the end.
+A proposal for bringing back project files, paused in v0.4.4.0. It starts from what went wrong before ([project-backup-log.md](project-backup-log.md), "What to rethink") and from the PRD's storage risk ("request persistent storage, warn when quota is low, and offer a backup that exports the project as one bundle file"). Phase 1 is implemented and frozen locally as owner-confirmed v0.4.9.0 on 2026-11-03; public deployment remains separate. The owner's decisions are at the end. Phase 2, saving automatically to a file on disk, remains deferred. [Implementation review](storage-redesign-review.md) records validation and the 500 MB project cap and boundary-test results.
 
 ## What has to be true at launch
 
@@ -71,7 +71,7 @@ Fonts installed on the computer aren't included (decision 3). When a project ope
 
 ## Phases
 
-1. **Launch:** save a copy and open (every browser), the save status, ⌘S/⌘O, Save a copy on the notice and crash screen, the Storage popover and the import check. A minor release.
+1. **Launch — built, awaiting release:** save a copy and open (every browser), the save status, ⌘S/⌘O, Save a copy on the notice and crash screen, the Storage popover and the import check. A minor release.
 2. **After launch:** autosave to a file on disk in the Chrome family (decision 2).
 3. **Not planned:** several projects in one browser (decision 1).
 
@@ -81,3 +81,21 @@ Fonts installed on the computer aren't included (decision 3). When a project ope
 2. **Downloads first.** At launch, Save a copy downloads a `.posta` file in every browser. Autosave to a file on disk in the Chrome family comes after launch (phase 2).
 3. **Installed fonts stay out of the file**, as before: only their names are saved, and the other device needs them installed. Uploaded fonts are in the file.
 4. **The save status is in the top bar**, next to the version chip.
+
+
+## Size policy (owner, 2026-11-03)
+
+The complete project is capped at **500 MB (500,000,000 bytes)**, rather than allowing 500 MB per upload. Photos, videos, logos, uploaded fonts and workspace metadata share that budget. Upload admission reserves 1 MB for ZIP metadata and subsequent workspace edits, and concurrent uploads are checked in order.
+
+Opening checks both the archive's file size and its declared expanded size before reading media. Saving also checks the resulting archive size so a new copy cannot exceed the open limit. Existing oversized work is not deleted; it must be reduced before more files can be added or a project copy saved. The browser's separate free-space check still applies.
+
+A project containing a 498 MB video saved and restored in Chromium and WebKit. The earlier 1 GB test timeout was a test waiting for a reload after Posta had correctly refused the open for insufficient storage; it was not evidence of a hanging restore. The manual test now uses a fresh browser storage partition for the restore.
+
+
+## Manual file saves (owner, 2026-11-03)
+
+The owner brought manual same-file saving forward: Save / Cmd+S chooses a `.posta` file on the first save, and later manual saves overwrite it with new content and `savedAt`. The chosen handle is remembered on the device. Save as… changes the destination. Opening another project or resetting the workspace clears the old association; a file-input import supplies no permission to overwrite its original file.
+
+The app records the saved timestamp only after the browser's writable file stream closes successfully. A cancelled picker / denied permission changes no saved timestamp; a failed write shows an error. Old timestamps based solely on clicking a download link are discarded because those were never confirmed.
+
+Safari and Firefox lack the chosen-file picker. They retain Download a copy, and the app says it cannot confirm whether the download was saved. It neither claims success nor updates the saved timestamp for that path. Automatic writes after edits stop remain deferred; this change saves only on explicit user action.

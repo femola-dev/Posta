@@ -49,6 +49,10 @@ import { SlidesControl } from "./SlidesControl";
 import { TypographyControl } from "./TypographyControl";
 import { ColorControl } from "./ColorControl";
 import { VersionMenu } from "./VersionMenu";
+import { SaveStatus } from "./SaveStatus";
+import { checkProjectImport } from "./project-transfer";
+import { installToolcraftImportCheck } from "@/toolcraft/runtime/source-assets/source-asset-admission";
+import safetyStyles from "./ProjectSafety.module.css";
 import { exportAllSlides } from "./export-all";
 import { exportDeckGif } from "./gif-export";
 import { postaPipeline } from "./posta-pipeline";
@@ -56,6 +60,7 @@ import "./panel-skin.css";
 import "./chrome-skin.css";
 
 returnToArchivedBuild();
+installToolcraftImportCheck(checkProjectImport);
 
 // Exports go into the folder the user picked (export-folder.ts): asked for in
 // the click that starts an export, written once the file is ready.
@@ -152,7 +157,7 @@ export const appComposition = composeToolcraftApp(appSchema, {
   },
   // The version pill, plus the always-mounted media library and logo
   // placement (kept outside the canvas so its pointer handlers never see them).
-  chrome: { topLeft: <><VersionMenu /><EditorHosts /></> },
+  chrome: { topLeft: <><div className={safetyStyles.bar}><VersionMenu /><SaveStatus /></div><EditorHosts /></> },
   controls: {
     renderers: {
       [colorControlType]: ColorControl,

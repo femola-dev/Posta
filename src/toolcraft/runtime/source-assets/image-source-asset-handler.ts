@@ -77,6 +77,8 @@ export const toolcraftImageSourceAssetHandler: ToolcraftSourceAssetHandler<
         const resourceRef = await computeToolcraftMediaResourceRef(
           "image",
           imported.blob,
+          signal,
+          (progress) => context.reportOperation({ phase: "decoding", progress: (completedCount + progress) / context.batch.files.length }),
         );
         throwIfAborted(signal);
         await context.stageResource(resourceRef, imported.blob, {

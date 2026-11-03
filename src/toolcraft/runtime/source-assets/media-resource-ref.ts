@@ -1,4 +1,5 @@
 import { bytesToHex, sha256 } from "./sha256";
+import { hashLargeBlob } from "./blob-sha256";
 
 export type ToolcraftBinaryMediaKind = "file" | "image";
 
@@ -10,17 +11,21 @@ export function createToolcraftMediaResourceRef(
 }
 
 /**
- * The same ref for a Blob or File, hashed with the browser's SHA-256
- * (crypto.subtle) instead of the JS implementation, so large uploads hash in
- * native code.
+ * Posta: preserve existing SHA-256 refs while bounding large-upload memory
+ * and keeping hashing off the UI thread. Native digest is cheap for small files.
  */
 export async function computeToolcraftMediaResourceRef(
   kind: ToolcraftBinaryMediaKind,
   blob: Blob,
+  signal?: AbortSignal,
+  progress?: (value: number) => void,
 ): Promise<string> {
+  signal?.throwIfAborted();
+  if (blob.size > 1024 * 1024) return `media:${kind}:sha256:${await hashLargeBlob(blob, signal, progress)}`;
   const buffer = await blob.arrayBuffer();
   if (!globalThis.crypto?.subtle) return createToolcraftMediaResourceRef(kind, new Uint8Array(buffer));
   const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", buffer));
+  signal?.throwIfAborted();
   return `media:${kind}:sha256:${bytesToHex(digest)}`;
 }
 

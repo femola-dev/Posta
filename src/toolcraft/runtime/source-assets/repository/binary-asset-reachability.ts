@@ -2,7 +2,7 @@ import type { ToolcraftBinaryAssetRepositoryEntry } from "./binary-asset-reposit
 
 export function expandToolcraftBinaryAssetReachability(
   rootRefs: ReadonlySet<string>,
-  entries: Iterable<ToolcraftBinaryAssetRepositoryEntry>,
+  entries: Iterable<Pick<ToolcraftBinaryAssetRepositoryEntry, "ref" | "dependencies">>,
 ): ReadonlySet<string> {
   const entryByRef = new Map(
     [...entries].map((entry) => [entry.ref, entry] as const),

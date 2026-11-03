@@ -42,6 +42,20 @@ Every release was moved under one first number: the old whole number became the 
 4. Run `npm run version:archive` to freeze the build.
 5. Commit and push to `main`. GitHub keeps every frozen copy; Cloudflare deploys only the latest app (`npm run build:deploy` + `npx wrangler deploy`, see "Deploying" in `AGENTS.md`).
 
+## v0.4.9.0 — 2026-11-03
+
+- **Free deleted-file storage.** Storage separates the current project, total browser usage and deleted files that can be reclaimed. Cleanup asks before clearing Undo/Redo, keeps every file still in Uploaded media (including files not on a slide), and protects files needed by other tabs or the last successful browser save. Reloading also collects files whose Undo history has ended.
+- **Safer project opening.** Compressed project entries have an actual expansion limit and expensive decompression runs in a worker. Matching media already in the browser is reused when opening a project, reducing temporary space needs.
+- **Lighter large uploads.** Large files are hashed from bounded slices in a worker, preserving existing file identifiers without a whole-file hash buffer. Hashing reports progress and can be cancelled. Private-browser storage that cannot keep Blobs uses small byte chunks; older saved files still open.
+- **Accurate save status after storage failure.** Live edits mark a confirmed project file as changed even when the browser cannot save the new workspace.
+- **Save into one file.** Save or ⌘S / Ctrl+S chooses a `.posta` file the first time in browsers that support it, then replaces that same file on later saves. Save as… chooses a new destination. The saved timestamp and success message appear only after the file write finishes; cancelling or a failed write keeps the previous saved state. Safari and Firefox use Download a copy and show that its completion is unconfirmed.
+- **A 500 MB project limit.** The limit covers the whole project, including all photos, videos, logos and uploaded fonts. Uploads count toward the same total; oversized project files are refused before opening. Remove unused media or use smaller files to stay within the limit.
+- **Your project in a file.** Save in the Posta menu, or ⌘S / Ctrl+S, writes an editable `.posta` file with slides, media, logos and uploaded fonts. Download a copy is also available. Open project, ⌘O / Ctrl+O or a project-file drop checks it and offers to save your current work before replacing it. Older project files still open. Installed fonts stay on your computer.
+- **Know where your work is.** A chip beside the version shows whether your work is only in this browser, matches your last confirmed file save or has changed since. A download request is never treated as proof that a file was saved. It reminds you after an upload or several days without a current copy. Moving the canvas view doesn't count as an edit.
+- **A way out when saving fails.** Save a copy is available on the save-failed notice and crash screen, including the latest edits that couldn't be saved in the browser.
+- **See space before it runs out.** Storage in the Posta menu shows the browser's space allowance, whether it agreed to keep your data and this project's media size. Uploads and project opens check that they fit before storing files; the chip warns when storage is almost full.
+- **Large media stays in files.** Project files are built from Blob parts and opened with file slices, avoiding a whole-project byte buffer and enforcing the 500 MB project limit.
+
 ## v0.4.8.0 — 2026-10-28
 
 - **Phosphor icons come with Posta.** Insert > Icons no longer fetches icons from Iconify, whose backup servers had started refusing icon downloads. Posta now bundles Phosphor's own package (`@phosphor-icons/core`), the way phosphoricons.com does: every icon in all six weights, loaded the first time you use a weight.

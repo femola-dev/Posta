@@ -8,19 +8,30 @@ import { useToolcraftPersistenceStatus } from "./use-toolcraft-persistence";
 
 type FailureReason = Extract<ToolcraftPersistenceWriteResult, { status: "failed" }>["reason"];
 
+// Posta fork: recovery UI can rescue the live workspace without the runtime
+// depending on Posta's project format. Suppress this tab's notice while opening.
+export const ToolcraftPersistenceBackupContext = React.createContext<{
+  save: () => Promise<string>;
+  isOpening: () => boolean;
+  subscribeOpening: (listener: () => void) => () => void;
+  saveLabel?: string;
+} | null>(null);
+const noOpeningSubscription = () => () => undefined;
+const notOpening = () => false;
+
 const failureCopy: Partial<Record<FailureReason, { description: string; title: string }>> = {
   quota: {
     description:
-      "Your latest changes are only in this tab. Free up disk space or remove unused media.",
+      "Your latest changes are only in this tab. Save a copy to keep them, then free up space.",
     title: "Can't save: storage is full",
   },
   unavailable: {
     description:
-      "Site data is blocked, so nothing is kept after you close this tab. Allow site data, then reload.",
+      "Site data is blocked, so nothing is kept after you close this tab. Save a copy to keep your work, or allow site data and reload.",
     title: "Can't save in this browser",
   },
   unknown: {
-    description: "Your latest changes are only in this tab.",
+    description: "Your latest changes are only in this tab. Save a copy to keep them.",
     title: "Can't save your changes",
   },
 };
@@ -30,6 +41,10 @@ const failureCopy: Partial<Record<FailureReason, { description: string; title: s
 // first, so a full disk lost work silently.
 export function ToolcraftPersistenceConflictNotice() {
   const status = useToolcraftPersistenceStatus();
+  const backup = React.useContext(ToolcraftPersistenceBackupContext);
+  const opening = React.useSyncExternalStore(backup?.subscribeOpening ?? noOpeningSubscription, backup?.isOpening ?? notOpening, notOpening);
+  const [saving, setSaving] = React.useState(false);
+  const [message, setMessage] = React.useState("");
   // Every edit retries the save (status "pending"): keep the notice up until
   // a save succeeds instead of flashing it on and off.
   const [failure, setFailure] = React.useState<FailureReason | null>(null);
@@ -38,6 +53,7 @@ export function ToolcraftPersistenceConflictNotice() {
     else if (status.status !== "pending") setFailure(null);
   }, [status]);
 
+  if (opening) return null;
   if (failure === "stale-snapshot") {
     return (
       // Posta: a compact card in the middle of the canvas, since this tab
@@ -68,6 +84,11 @@ export function ToolcraftPersistenceConflictNotice() {
     >
       <AlertTitle>{copy.title}</AlertTitle>
       <AlertDescription>{copy.description}</AlertDescription>
+      {backup && <Button disabled={saving} onClick={() => {
+        setSaving(true); setMessage("");
+        void backup.save().then(setMessage, (error: unknown) => setMessage(error instanceof Error ? error.message : "Couldn't save a copy. Please try again.")).finally(() => setSaving(false));
+      }} size="sm">{saving ? "Saving…" : backup.saveLabel ?? "Save a copy"}</Button>}
+      {message && <p role="status">{message}</p>}
     </Alert>
   );
 }

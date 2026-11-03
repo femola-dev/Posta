@@ -6,6 +6,7 @@ import {
   createCanonicalToolcraftSourceAssetPlan,
   snapshotToolcraftSourceAssetBatch,
   snapshotToolcraftSourceAssetControl,
+  checkToolcraftImportSpace,
 } from "./source-asset-admission";
 import type { ToolcraftSourceAssetCleanupManager } from "./source-asset-cleanup-manager";
 import {
@@ -137,6 +138,10 @@ export function createToolcraftSourceAssetImportRunner({
   registry: ToolcraftSourceAssetRegistry;
   repository: ToolcraftBinaryAssetRepository;
 }>): ToolcraftSourceAssetImportRunner {
+  // Posta fork: imports share one 500 MB project budget. Check and publish
+  // batches in order so simultaneous logo/font/media uploads cannot each
+  // claim the same remaining space.
+  let imports: Promise<unknown> = Promise.resolve();
   const finishOperation = (
     job: ToolcraftSourceAssetJob,
     feedback?: ToolcraftSourceAssetFeedback,
@@ -189,6 +194,13 @@ export function createToolcraftSourceAssetImportRunner({
       let handler;
       let plan;
       try {
+        // Posta fork: refuse the whole batch before opening a storage lease.
+        const spaceError = await checkToolcraftImportSpace(batch.files);
+        if (spaceError) {
+          const feedback = createToolcraftSourceAssetFeedback("import-failed", spaceError, "resource-limit");
+          operationStore.setOperation({ feedback, phase: "idle", target: batch.target ?? requestedControl.target });
+          return { feedback, kind: "rejected" };
+        }
         selection = selectToolcraftSourceAssetHandler(registry, batch, [
           requestedControl,
         ]);
@@ -460,9 +472,9 @@ export function createToolcraftSourceAssetImportRunner({
     const admissionTarget = batchSnapshot.target ?? control.target;
     const admission = jobManager.reserveAdmission(admissionTarget);
 
-    return jobManager.trackInflight(
-      runAdmittedImport(batchSnapshot, control, admission),
-    );
+    const run = imports.then(() => runAdmittedImport(batchSnapshot, control, admission));
+    imports = run.catch(() => undefined);
+    return jobManager.trackInflight(run);
   };
 
   return Object.freeze({ importBatch, runAdmittedImport });

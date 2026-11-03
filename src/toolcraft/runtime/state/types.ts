@@ -134,6 +134,7 @@ export type ToolcraftCommand =
     }
   | ToolcraftTimelineCommand
   | { type: "history.undo" }
+  | { type: "history.clear" }
   | { type: "history.redo" };
 
 export const toolcraftRuntimeCommandTypes = [
@@ -190,6 +191,7 @@ export const toolcraftRuntimeCommandTypes = [
   "timeline.moveKeyframe",
   "timeline.changeKeyframeEasing",
   "history.undo",
+  "history.clear",
   "history.redo",
 ] as const satisfies readonly ToolcraftCommand["type"][];
 

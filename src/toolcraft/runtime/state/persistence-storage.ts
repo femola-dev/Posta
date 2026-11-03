@@ -4,7 +4,14 @@
 // synchronously here and gets a promise back from each write.
 
 export type ToolcraftWorkspaceStorage = {
+  // Posta fork: opening a project replaces storage before reloading. Don't
+  // flush the outgoing editor or ask to save it during that replacement.
+  replacing?: boolean;
+  /** Posta fork: another tab replaced the stored workspace. */
+  subscribe?: (listener: () => void) => () => void;
   getItem(key: string): string | null;
+  /** Posta: collection must protect the last successful write, not a failed edit. */
+  readonly durableStorage?: Pick<Storage, "getItem" | "key" | "length">;
   key(index: number): string | null;
   readonly length: number;
   /** Resolves once the value is stored; rejects with the storage's error. */

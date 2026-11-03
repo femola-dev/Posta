@@ -15,6 +15,7 @@ export function withToolcraftDefaultResources(
   return {
     beginLease: jobId => repository.beginLease(jobId),
     collect: refs => repository.collect(new Set([...refs, ...manifest.keys()])),
+    inspectStorage: repository.inspectStorage ? (refs, preview) => repository.inspectStorage!(new Set([...refs, ...manifest.keys()]), preview ? new Set([...preview, ...manifest.keys()]) : undefined) : undefined,
     dispose: async () => {
       abort.abort();
       await Promise.allSettled(pending.values());

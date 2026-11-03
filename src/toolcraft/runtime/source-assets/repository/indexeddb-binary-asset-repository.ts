@@ -15,7 +15,6 @@ import {
   type IndexedDbToolcraftBinaryAssetRepositoryOptions,
 } from "./indexeddb-binary-asset-options";
 import {
-  areToolcraftBinaryAssetRepositoryEntriesEqual,
   assertToolcraftBinaryAssetRef,
   createToolcraftBinaryAssetConflictError,
   createToolcraftBinaryAssetRepositoryEntry,
@@ -23,6 +22,8 @@ import {
   type ToolcraftBinaryAssetRepository,
   type ToolcraftBinaryAssetRepositoryEntry,
   type ToolcraftPersistedResourceRefsReader,
+  type ToolcraftBinaryAssetStorageUsage,
+  type ToolcraftBinaryAssetDescriptor,
 } from "./binary-asset-repository";
 import { expandToolcraftBinaryAssetReachability } from "./binary-asset-reachability";
 import {
@@ -30,7 +31,12 @@ import {
   LEASES_STORE,
   LEASE_ID_INDEX,
   METADATA_STORE,
-  asRepositoryEntry,
+  loadStoredEntry,
+  storedEntriesEqual,
+  storedEntrySize,
+  storedEntryDependencies,
+  summarizeStoredEntries,
+  visitStoredEntries,
   deleteStagedLeaseRows,
   leaseMetadataKey,
   requestResult,
@@ -119,14 +125,12 @@ class IndexedDbToolcraftBinaryAssetRepository
           if (!union) return [];
 
           const entryStore = transaction.objectStore(ENTRIES_STORE);
-          const entries = (await requestResult(
-            entryStore.getAll(),
-          )) as IndexedDbEntryRecord[];
+          const entries = await summarizeStoredEntries(entryStore);
           const persistedRefs = this.getPersistedResourceRefs?.();
           if (persistedRefs === null) return [];
           const reachable = expandToolcraftBinaryAssetReachability(
             new Set([...union, ...(persistedRefs ?? [])]),
-            entries.map(asRepositoryEntry),
+            entries,
           );
           const deletedRefs = entries
             .map(({ ref }) => ref)
@@ -137,6 +141,23 @@ class IndexedDbToolcraftBinaryAssetRepository
         },
       ),
     );
+  }
+
+  // Posta: count Blob sizes without materializing file bytes. The same owner,
+  // dependency and durable-workspace protections used by collect apply here.
+  async inspectStorage(reachableRefs: ReadonlySet<string>, afterReleaseRefs?: ReadonlySet<string>): Promise<ToolcraftBinaryAssetStorageUsage> {
+    return this.lifecycle.runOperation(({ database, liveOwnerIds }) => runIndexedDbTransaction(
+      database, [ENTRIES_STORE, LEASES_STORE, METADATA_STORE], "readwrite", async (transaction) => {
+        const union = await publishAndUnionIndexedDbReachability(this.getMetadataContext(), transaction, reachableRefs, liveOwnerIds, afterReleaseRefs);
+        const entries = await summarizeStoredEntries(transaction.objectStore(ENTRIES_STORE));
+        const staged = await summarizeStoredEntries(transaction.objectStore(LEASES_STORE));
+        const totalBytes = [...entries, ...staged].reduce((sum, entry) => sum + entry.bytes, 0);
+        const persisted = this.getPersistedResourceRefs?.();
+        if (!union || persisted === null) return { totalBytes, reclaimableBytes: 0, blocked: true };
+        const reachable = expandToolcraftBinaryAssetReachability(new Set([...union, ...(persisted ?? []), ...staged.flatMap((entry) => [entry.ref, ...entry.dependencies])]), entries);
+        return { totalBytes, reclaimableBytes: entries.reduce((sum, entry) => sum + (reachable.has(entry.ref) ? 0 : entry.bytes), 0), blocked: false };
+      },
+    ));
   }
 
   async get(ref: string): Promise<ToolcraftBinaryAssetRepositoryEntry | null> {
@@ -154,10 +175,21 @@ class IndexedDbToolcraftBinaryAssetRepository
           const record = (await requestResult(
             transaction.objectStore(ENTRIES_STORE).get(ref),
           )) as IndexedDbEntryRecord | undefined;
-          return record ? asRepositoryEntry(record) : null;
+          return record ? loadStoredEntry(record, (ref) => requestResult(transaction.objectStore(ENTRIES_STORE).get(ref))) : null;
         },
       );
     });
+  }
+
+  async describe(ref: string): Promise<ToolcraftBinaryAssetDescriptor | null> {
+    assertToolcraftBinaryAssetRef(ref);
+    return this.lifecycle.runOperation((context) => runIndexedDbTransaction(
+      context.database, [ENTRIES_STORE, LEASES_STORE, METADATA_STORE], "readwrite", async (transaction) => {
+        await this.maintainMetadata(transaction, context);
+        const record = await requestResult(transaction.objectStore(ENTRIES_STORE).get(ref)) as IndexedDbEntryRecord | undefined;
+        return record ? { ref: record.ref, size: storedEntrySize(record), contentType: record.contentType, durable: record.durable, dependencies: storedEntryDependencies(record) } : null;
+      },
+    ));
   }
 
   async dispose(): Promise<void> {
@@ -244,39 +276,18 @@ class IndexedDbToolcraftBinaryAssetRepository
         );
         const entryStore = transaction.objectStore(ENTRIES_STORE);
         const leaseStore = transaction.objectStore(LEASES_STORE);
-        const stagedRecords = (await requestResult(
-          leaseStore.index(LEASE_ID_INDEX).getAll(leaseId),
-        )) as IndexedDbLeaseRecord[];
-        const committedRecords = await Promise.all(
-          stagedRecords.map(
-            (record) =>
-              requestResult(entryStore.get(record.ref)) as Promise<
-                IndexedDbEntryRecord | undefined
-              >,
-          ),
-        );
-
-        stagedRecords.forEach((record, index) => {
-          const committedRecord = committedRecords[index];
-          if (
-            committedRecord &&
-            !areToolcraftBinaryAssetRepositoryEntriesEqual(
-              asRepositoryEntry(committedRecord),
-              asRepositoryEntry(record),
-            )
-          ) {
-            throw createToolcraftBinaryAssetConflictError(record.ref);
-          }
-        });
-
-        stagedRecords.forEach((record, index) => {
-          if (!committedRecords[index]) {
-            // The staged record as stored (Blob or bytes), without its lease fields.
+        // Posta: process one byte row per IDB task. getAll() cloned every
+        // private-WebKit fallback byte into one main-thread allocation.
+        await visitStoredEntries(leaseStore.index(LEASE_ID_INDEX), async (raw) => {
+          const record = raw as IndexedDbLeaseRecord;
+          const committed = await requestResult(entryStore.get(record.ref)) as IndexedDbEntryRecord | undefined;
+          if (committed && !storedEntriesEqual(committed, record)) throw createToolcraftBinaryAssetConflictError(record.ref);
+          if (!committed) {
             const { jobId: _jobId, leaseId: _leaseId, ownerId: _ownerId, ...stored } = record;
             entryStore.put(stored);
           }
           leaseStore.delete([leaseId, record.ref]);
-        });
+        }, leaseId);
         transaction
           .objectStore(METADATA_STORE)
           .delete(leaseMetadataKey(leaseId));
@@ -299,12 +310,15 @@ class IndexedDbToolcraftBinaryAssetRepository
         const staged = (await requestResult(
           transaction.objectStore(LEASES_STORE).get([leaseId, ref]),
         )) as IndexedDbLeaseRecord | undefined;
-        if (staged) return asRepositoryEntry(staged);
+        if (staged) return loadStoredEntry(staged, async (chunkRef) => {
+          const stagedChunk = await requestResult(transaction.objectStore(LEASES_STORE).get([leaseId, chunkRef])) as IndexedDbLeaseRecord | undefined;
+          return stagedChunk ?? await requestResult(transaction.objectStore(ENTRIES_STORE).get(chunkRef));
+        });
 
         const committed = (await requestResult(
           transaction.objectStore(ENTRIES_STORE).get(ref),
         )) as IndexedDbEntryRecord | undefined;
-        return committed ? asRepositoryEntry(committed) : null;
+        return committed ? loadStoredEntry(committed, (chunkRef) => requestResult(transaction.objectStore(ENTRIES_STORE).get(chunkRef))) : null;
       },
     );
   }
@@ -342,12 +356,29 @@ class IndexedDbToolcraftBinaryAssetRepository
         blobStorage = true;
         return;
       } catch (error) {
-        if (blobStorage === true) throw error;
+        if (blobStorage === true || (error instanceof DOMException && ["QuotaExceededError", "SecurityError", "InvalidStateError"].includes(error.name))) throw error;
         blobStorage = false;
       }
     }
-    const bytes = new Uint8Array(await entry.blob.arrayBuffer());
-    await this.putLeaseRecord(context, leaseId, jobId, entry, { bytes });
+    const chunkSize = 4 * 1024 * 1024;
+    if (entry.blob.size <= chunkSize) {
+      const bytes = new Uint8Array(await entry.blob.arrayBuffer());
+      await this.putLeaseRecord(context, leaseId, jobId, entry, { bytes });
+      return;
+    }
+    const chunkRefs: string[] = [];
+    for (let start = 0; start < entry.blob.size; start += chunkSize) {
+      const bytes = new Uint8Array(await entry.blob.slice(start, start + chunkSize).arrayBuffer());
+      const ref = `chunk:${entry.ref}:${chunkRefs.length}`;
+      const chunk = createToolcraftBinaryAssetRepositoryEntry(ref, new Blob([bytes]), { contentType: "application/octet-stream", durable: entry.durable });
+      await this.putLeaseRecord(context, leaseId, jobId, chunk, { bytes });
+      chunkRefs.push(ref);
+    }
+    // Also publish chunk edges in ordinary dependencies so a still-open older
+    // Posta tab's collector protects them. Public reads expose source deps only.
+    await this.putLeaseRecord(context, leaseId, jobId, entry, { chunkRefs, byteLength: entry.blob.size,
+      sourceDependencies: entry.dependencies, dependencies: [...new Set([...entry.dependencies, ...chunkRefs])].sort(),
+    });
   }
 
   private async putLeaseRecord(
@@ -355,7 +386,7 @@ class IndexedDbToolcraftBinaryAssetRepository
     leaseId: string,
     jobId: string,
     entry: ToolcraftBinaryAssetRepositoryEntry,
-    data: Readonly<{ blob: Blob }> | Readonly<{ bytes: Uint8Array }>,
+    data: Readonly<{ blob: Blob }> | Readonly<{ bytes: Uint8Array }> | Readonly<{ chunkRefs: readonly string[]; byteLength: number; sourceDependencies: readonly string[]; dependencies: readonly string[] }>,
   ): Promise<void> {
     await runIndexedDbTransaction(
       context.database,
@@ -369,10 +400,7 @@ class IndexedDbToolcraftBinaryAssetRepository
         )) as IndexedDbLeaseRecord | undefined;
         if (existing) {
           if (
-            !areToolcraftBinaryAssetRepositoryEntriesEqual(
-              asRepositoryEntry(existing),
-              entry,
-            )
+            !storedEntriesEqual(existing, entry)
           ) {
             throw createToolcraftBinaryAssetConflictError(entry.ref);
           }

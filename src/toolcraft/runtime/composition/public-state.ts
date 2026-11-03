@@ -77,6 +77,8 @@ const documentHandlers = {
     command: Extract<ToolcraftCommand, { type: "settings.apply" }>,
   ) => applyToolcraftSettingsState(state, command.settings),
   "history.undo": undoToolcraftHistory,
+  // Posta: explicit storage cleanup releases deleted media held only by Undo.
+  "history.clear": (state: ToolcraftState) => ({ ...state, history: { undo: [], redo: [] } }),
   "history.redo": redoToolcraftHistory,
 };
 const owners = {

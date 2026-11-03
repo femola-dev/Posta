@@ -5,6 +5,16 @@ import type {
   ToolcraftSourceAssetImportPlan,
 } from "./source-asset-types";
 
+// Posta fork: let the app check browser quota before any upload is prepared
+// or stored. All runtime upload paths share this admission hook.
+let importCheck: ((files: readonly File[]) => Promise<string | null>) | undefined;
+export function installToolcraftImportCheck(check: (files: readonly File[]) => Promise<string | null>): void {
+  importCheck = check;
+}
+export async function checkToolcraftImportSpace(files: readonly File[]): Promise<string | null> {
+  return await importCheck?.(files) ?? null;
+}
+
 export function snapshotToolcraftSourceAssetBatch(
   batch: ToolcraftSourceAssetBatch,
 ): ToolcraftSourceAssetBatch {

@@ -1,7 +1,7 @@
 import { collectToolcraftMediaResourceRefs } from "../source-assets/repository/resource-reachability";
 import { isToolcraftPersistenceRecord } from "./persistence-shared";
 
-type PersistenceReadStorage = Pick<Storage, "getItem" | "key" | "length">;
+type PersistenceReadStorage = Pick<Storage, "getItem" | "key" | "length"> & { durableStorage?: Pick<Storage, "getItem" | "key" | "length"> };
 
 function readStorageKeys(storage: PersistenceReadStorage): string[] | null {
   const length = storage.length;
@@ -39,7 +39,8 @@ export function readToolcraftPersistedResourceRefs(
   getStorage: () => PersistenceReadStorage,
 ): ReadonlySet<string> | null {
   try {
-    const storage = getStorage();
+    const working = getStorage();
+    const storage = working.durableStorage ?? working;
     const keys = readStorageKeys(storage);
     if (!keys) return null;
     const values = new Map<string, string>();

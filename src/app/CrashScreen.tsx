@@ -9,35 +9,46 @@ import { Button } from "@/toolcraft/ui";
 
 import { resetWorkspace } from "./workspace-reset";
 import styles from "./CrashScreen.module.css";
+import { projectSaveMessage, saveProject } from "./project-transfer";
+import { projectFileSaveSupported } from "./project-save-target";
 
 export function CrashScreen({ error }: Readonly<{ error: unknown }>) {
   const [confirmingReset, setConfirmingReset] = React.useState(false);
+  const [saving, setSaving] = React.useState(false);
+  const [status, setStatus] = React.useState("");
   const message = error instanceof Error ? error.message : String(error);
+  const save = (downloadOnly = false) => {
+    setSaving(true); setStatus("Saving…");
+    void saveProject({ downloadOnly }).then((result) => setStatus(projectSaveMessage(result)), (error: unknown) => setStatus(error instanceof Error ? error.message : "Couldn't save the project. Please try again.")).finally(() => setSaving(false));
+  };
 
   return (
     <main className={styles.screen} data-posta-crash="">
       <section aria-labelledby="posta-crash-title" className={styles.card}>
         <h1 className={styles.title} id="posta-crash-title">Posta ran into a problem</h1>
         <p className={styles.text}>
-          Your work is saved in this browser. Reload to try again. If Posta keeps crashing,
+          Save your project to a file, then reload to try again. If Posta keeps crashing,
           resetting the workspace starts an empty project.
         </p>
         <div className={styles.actions}>
-          <Button onClick={() => window.location.reload()} type="button">
+          <Button disabled={saving} onClick={() => save()} type="button">{projectFileSaveSupported() ? "Save project" : "Download a copy"}</Button>
+          {projectFileSaveSupported() && <Button disabled={saving} onClick={() => save(true)} type="button" variant="outline">Download a copy</Button>}
+          <Button disabled={saving} onClick={() => window.location.reload()} type="button">
             Reload
           </Button>
           {confirmingReset ? null : (
-            <Button onClick={() => setConfirmingReset(true)} type="button" variant="ghost">
+            <Button disabled={saving} onClick={() => setConfirmingReset(true)} type="button" variant="ghost">
               Reset workspace…
             </Button>
           )}
         </div>
+        {status && <p className={styles.text} role="status">{status}</p>}
         {confirmingReset ? (
           <div className={styles.confirm} role="alertdialog" aria-labelledby="posta-reset-title" aria-describedby="posta-reset-text">
             <p className={styles.confirmTitle} id="posta-reset-title">Reset the workspace?</p>
             <p className={styles.text} id="posta-reset-text">
               This deletes the slides, media, logos and fonts saved in this browser and starts empty. It can't be
-              undone.
+              undone, so save a copy first.
             </p>
             <div className={styles.actions}>
               <Button onClick={() => void resetWorkspace()} type="button" variant="destructive">

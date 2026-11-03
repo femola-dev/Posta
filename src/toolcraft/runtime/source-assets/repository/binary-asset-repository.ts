@@ -40,6 +40,10 @@ export type ToolcraftBinaryAssetLease = {
 };
 
 export type ToolcraftBinaryAssetRepository = {
+  /** Posta: size/dependencies can be read without loading private-storage chunks. */
+  describe?: (ref: string) => Promise<ToolcraftBinaryAssetDescriptor | null>;
+  /** Posta: preview cleanup without releasing Undo or other owners. */
+  inspectStorage?: (reachableRefs: ReadonlySet<string>, afterReleaseRefs?: ReadonlySet<string>) => Promise<ToolcraftBinaryAssetStorageUsage>;
   beginLease: (jobId: string) => Promise<ToolcraftBinaryAssetLease>;
   /** Publishes this owner's complete canonical reachability before collection. */
   collect: (reachableRefs: ReadonlySet<string>) => Promise<readonly string[]>;
@@ -47,6 +51,10 @@ export type ToolcraftBinaryAssetRepository = {
   dispose: () => Promise<void>;
   get: (ref: string) => Promise<ToolcraftBinaryAssetRepositoryEntry | null>;
 };
+
+export type ToolcraftBinaryAssetStorageUsage = Readonly<{ totalBytes: number; reclaimableBytes: number; blocked: boolean }>;
+export type ToolcraftBinaryAssetDescriptor = Omit<ToolcraftBinaryAssetRepositoryEntry, "blob"> & { size: number };
+export const describeToolcraftBinaryAsset = (entry: ToolcraftBinaryAssetRepositoryEntry): ToolcraftBinaryAssetDescriptor => ({ ref: entry.ref, contentType: entry.contentType, durable: entry.durable, dependencies: entry.dependencies, size: entry.blob.size });
 
 export function assertToolcraftBinaryAssetRef(
   ref: unknown,
@@ -125,6 +133,10 @@ export function areToolcraftBinaryAssetRepositoryEntriesEqual(
   left: ToolcraftBinaryAssetRepositoryEntry,
   right: ToolcraftBinaryAssetRepositoryEntry,
 ): boolean {
+  return areToolcraftBinaryAssetDescriptorsEqual(describeToolcraftBinaryAsset(left), describeToolcraftBinaryAsset(right));
+}
+
+export function areToolcraftBinaryAssetDescriptorsEqual(left: ToolcraftBinaryAssetDescriptor, right: ToolcraftBinaryAssetDescriptor): boolean {
   if (
     left.ref !== right.ref ||
     left.contentType !== right.contentType ||
@@ -139,7 +151,7 @@ export function areToolcraftBinaryAssetRepositoryEntriesEqual(
 
   // Refs are SHA-256 digests of the content (createToolcraftMediaResourceRef),
   // so the same ref and size is the same file; no byte-by-byte comparison.
-  return left.blob.size === right.blob.size;
+  return left.size === right.size;
 }
 
 export function createToolcraftBinaryAssetConflictError(ref: string): Error {

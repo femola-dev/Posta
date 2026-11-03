@@ -16,6 +16,7 @@ import type { ToolcraftControlSchema } from "@/toolcraft/runtime/schema/types";
 import { Button, PanelAssetIcon, panelIcons } from "@/toolcraft/ui";
 
 import { ClipDecoder, ClipUnsupportedError } from "../posta/clip-decoder";
+import { checkProjectImport } from "./project-transfer";
 import { initialMediaFrame, type MediaItem } from "../posta/media-frame";
 import { readSlideLayout, withSlideLayout } from "../posta/layout";
 import { postaTargets, readDeck, type MediaAsset, type MediaKind } from "../posta/slide-model";
@@ -150,6 +151,7 @@ async function prepare(file: File, signal: AbortSignal): Promise<{ file: File; w
 
 export function MediaLibraryHost() {
   const coordinator = useToolcraftSourceAssetCoordinator();
+  const operation = useSyncExternalStore(coordinator.subscribe, () => coordinator.getOperation(postaTargets.media));
   const store = useToolcraftStore();
   const dispatch = useToolcraftDispatch();
   const input = useRef<HTMLInputElement>(null);
@@ -236,19 +238,23 @@ export function MediaLibraryHost() {
       }
     } finally {
       running.current = false;
-      setLibraryState({ busy: false, cancel: null, error: errors.length ? errors.join("\n") : null });
+      setLibraryState({ busy: false, cancel: null, status: null, error: errors.length ? errors.join("\n") : null });
     }
   };
 
   /** One batch. A file that fails is reported and the rest still upload. */
   const upload = async (files: File[], targetSlide: string, replacing: string | null, point: Readonly<{ x: number; y: number }> | null): Promise<string[]> => {
+    // Check the original batch before decoding / converting, since this UI
+    // sends prepared files individually through the runtime's admission hook.
+    const spaceError = await checkProjectImport(replacing ? files.slice(0, 1) : files);
+    if (spaceError) return [spaceError];
     const errors: string[] = [];
     // Persist the deck before importing so legacy migration cannot turn files into slides.
     const before = store.getState();
     if (!before.values[postaTargets.deck]) writeDeck(dispatch, readDeck(before.values, before.mediaAssets), { label: "Initialize slides" });
     for (const [index, original] of (replacing ? files.slice(0, 1) : files).entries()) {
       const controller = new AbortController();
-      setLibraryState({ cancel: () => controller.abort() });
+      setLibraryState({ cancel: () => { controller.abort(); coordinator.cancelTarget(postaTargets.media); } });
       try {
         const { file, ...source } = await prepare(original, controller.signal);
         const result = await coordinator.importBatch({ files: [file], origin: "panel", target: postaTargets.media }, mediaUploadControl);
@@ -274,7 +280,7 @@ export function MediaLibraryHost() {
         }
       } catch (err) {
         errors.push(controller.signal.aborted
-          ? `Stopped converting "${original.name}".`
+          ? `Stopped importing "${original.name}".`
           : err instanceof Error ? err.message : `"${original.name}" couldn't be uploaded.`);
       } finally {
         setLibraryState({ cancel: null });
@@ -330,8 +336,8 @@ export function MediaLibraryHost() {
       <header className={libraryStyles.header}><span className={libraryStyles.title}>Uploaded media</span><button aria-label="Close media library" className={libraryStyles.close} onClick={close} type="button"><PanelAssetIcon size={12} src={panelIcons.crossMedium} /></button></header>
       <p className={styles.hint}>Select a file to find it on a slide.</p>
       {busy && <div className={styles.row}>
-        <p role="status" className={`${styles.hint} ${styles.grow}`}>{status ?? "Uploading media…"}</p>
-        {cancel && status ? <Button onClick={cancel} size="sm" variant="outline">Cancel</Button> : null}
+        <p role="status" className={`${styles.hint} ${styles.grow}`}>{status ?? (operation.progress !== undefined ? `Uploading media… ${Math.round(operation.progress * 100)}%` : "Uploading media…")}</p>
+        {cancel ? <Button onClick={cancel} size="sm" variant="outline">Cancel</Button> : null}
       </div>}
       {error && <p role="alert" className={styles.error}>{error}</p>}
       <div className={libraryStyles.list}>

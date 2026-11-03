@@ -180,6 +180,11 @@ export const postaVersions: readonly PostaVersion[] = [
     summary: "Phosphor icons come with the app: Insert > Icons searches Phosphor's names and tags on your device and works offline, with no calls to Iconify.",
     version: "0.4.8.0",
   },
+  {
+    date: "2026-11-03",
+    summary: "Editable project files with confirmed same-file saves, a 500 MB project limit, safe storage cleanup and smoother large uploads.",
+    version: "0.4.9.0",
+  },
 ];
 
 export const latestPostaVersion = postaVersions[postaVersions.length - 1]!.version;

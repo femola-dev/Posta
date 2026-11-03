@@ -5,6 +5,8 @@ import { equalToolcraftPersistenceSnapshots } from "./persistence-snapshot-equal
 
 // Posta: a write may finish later (IndexedDB, persistence-storage.ts).
 export type ToolcraftPersistenceStorage = {
+  /** Posta fork: the outgoing editor must not write during project restore. */
+  replacing?: boolean;
   getItem(key: string): string | null;
   setItem(key: string, value: string): void | Promise<void>;
 };
@@ -114,6 +116,13 @@ export function createToolcraftPersistenceController({
   };
 
   const flush = (): ToolcraftPersistenceWriteResult => {
+    // Posta fork: a save timer scheduled before Open project must not write
+    // the outgoing work over the replacement while its durable write waits.
+    if (storage?.replacing) {
+      clearScheduledFlush();
+      pending = false;
+      return { status: "disabled" };
+    }
     if (blockedReason === "incompatible-version") {
       const result = {
         reason: "incompatible-version",

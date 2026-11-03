@@ -114,6 +114,8 @@ export const toolcraftFileSourceAssetHandler: ToolcraftSourceAssetHandler<
         const resourceRef = await computeToolcraftMediaResourceRef(
           "file",
           imported.blob,
+          signal,
+          (progress) => context.reportOperation({ phase: "staging", progress: (completedCount + progress) / context.batch.files.length }),
         );
         throwIfAborted(signal);
         await context.stageResource(resourceRef, imported.blob, {

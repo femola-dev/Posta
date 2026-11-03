@@ -134,6 +134,8 @@ export function useToolcraftPersistence(
       storage,
     });
     const scheduleWhenHydrated = (changed = false): void => {
+      // Posta fork: an incoming project owns the saved workspace until reload.
+      if (storage?.replacing) return;
       if (!isPersistenceHydrationPending(store.getCommittedState(), persistence.include)) {
         controller.schedule({ changed });
       }
@@ -148,7 +150,10 @@ export function useToolcraftPersistence(
       () => scheduleWhenHydrated(true),
       persistedStateReferencesEqual,
     );
+    // Posta fork: report another tab's replacement even while this tab is idle.
+    const unsubscribeStorage = storage?.subscribe?.(() => scheduleWhenHydrated());
     const handlePageHide = (): void => {
+      if (storage?.replacing) return;
       prepareToolcraftPersistenceFlush(store);
       controller.flush();
     };
@@ -156,6 +161,7 @@ export function useToolcraftPersistence(
     // can't be) asks first. The save starts now; the browser shows its own
     // "Leave site?" prompt.
     const handleBeforeUnload = (event: BeforeUnloadEvent): void => {
+      if (storage?.replacing) return;
       if (!controller.hasUnsavedChanges()) return;
       handlePageHide();
       event.preventDefault();
@@ -171,6 +177,7 @@ export function useToolcraftPersistence(
       window.removeEventListener("pagehide", handlePageHide);
       window.removeEventListener("beforeunload", handleBeforeUnload);
       unsubscribe();
+      unsubscribeStorage?.();
       controller.dispose();
     };
   }, [checkpoint, options.authority, options.blockedReason, options.storageKind, schema, store]);

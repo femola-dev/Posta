@@ -99,39 +99,62 @@ function processBlock(
   state[7] = (state[7]! + h) >>> 0;
 }
 
-export function sha256(bytes: Uint8Array): Uint8Array {
+// Posta hashes large files incrementally; keep only one block between reads.
+export function createSha256() {
   const state = new Uint32Array([
     0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a,
     0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19,
   ]);
   const words = new Uint32Array(64);
-  const completeBytes = bytes.byteLength - (bytes.byteLength % 64);
+  const pending = new Uint8Array(64);
+  let remainder = 0;
+  let length = 0;
+  const update = (bytes: Uint8Array): void => {
+    length += bytes.length;
+    let offset = 0;
+    if (remainder) {
+      const count = Math.min(64 - remainder, bytes.length);
+      pending.set(bytes.subarray(0, count), remainder);
+      remainder += count;
+      offset = count;
+      if (remainder === 64) { processBlock(pending, 0, state, words); remainder = 0; }
+    }
+    for (; offset + 64 <= bytes.length; offset += 64) processBlock(bytes, offset, state, words);
+    if (offset < bytes.length) {
+      pending.set(bytes.subarray(offset), remainder);
+      remainder += bytes.length - offset;
+    }
+  };
+  const digest = (): Uint8Array => {
+    const finalState = state.slice();
+    const tailLength = remainder < 56 ? 64 : 128;
+    const tail = new Uint8Array(tailLength);
+    tail.set(pending.subarray(0, remainder));
+    tail[remainder] = 0x80;
+    new DataView(tail.buffer).setBigUint64(
+      tailLength - 8,
+      BigInt(length) * 8n,
+      false,
+    );
 
-  for (let offset = 0; offset < completeBytes; offset += 64) {
-    processBlock(bytes, offset, state, words);
-  }
+    for (let offset = 0; offset < tailLength; offset += 64) {
+      processBlock(tail, offset, finalState, words);
+    }
 
-  const remainder = bytes.byteLength - completeBytes;
-  const tailLength = remainder < 56 ? 64 : 128;
-  const tail = new Uint8Array(tailLength);
-  tail.set(bytes.subarray(completeBytes));
-  tail[remainder] = 0x80;
-  new DataView(tail.buffer).setBigUint64(
-    tailLength - 8,
-    BigInt(bytes.byteLength) * 8n,
-    false,
-  );
+    const digest = new Uint8Array(32);
+    const digestView = new DataView(digest.buffer);
+    for (let index = 0; index < finalState.length; index += 1) {
+      digestView.setUint32(index * 4, finalState[index]!, false);
+    }
+    return digest;
+  };
+  return { update, digest };
+}
 
-  for (let offset = 0; offset < tailLength; offset += 64) {
-    processBlock(tail, offset, state, words);
-  }
-
-  const digest = new Uint8Array(32);
-  const digestView = new DataView(digest.buffer);
-  for (let index = 0; index < state.length; index += 1) {
-    digestView.setUint32(index * 4, state[index]!, false);
-  }
-  return digest;
+export function sha256(bytes: Uint8Array): Uint8Array {
+  const hash = createSha256();
+  hash.update(bytes);
+  return hash.digest();
 }
 
 export function bytesToHex(bytes: Uint8Array): string {

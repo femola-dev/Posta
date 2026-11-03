@@ -75,8 +75,18 @@ function toolcraftServerIdentityPlugin(): Plugin {
  * fallback answers /app with the landing page.
  */
 function postaEditorSlashPlugin(): Plugin {
-  function redirectEditorPath(request: IncomingMessage, response: ServerResponse, next: () => void) {
+  const redirectEditorPath = (archiveRoot: string) => (request: IncomingMessage, response: ServerResponse, next: () => void) => {
     const requestUrl = new URL(request.url ?? "/", "http://localhost");
+    // A frozen editor trims index.html for routing. Reload/Open project must
+    // return to its real entry, before Vite's landing-page SPA fallback runs.
+    if (/^\/builds\/v\d+(?:\.\d+)*\/$/u.test(requestUrl.pathname)) {
+      void fs.access(path.join(archiveRoot, requestUrl.pathname.slice(1), "index.html")).then(() => {
+        response.statusCode = 307;
+        response.setHeader("location", `${requestUrl.pathname}index.html${requestUrl.search}`);
+        response.end();
+      }, () => next());
+      return;
+    }
     if (requestUrl.pathname !== "/app") {
       next();
       return;
@@ -84,15 +94,15 @@ function postaEditorSlashPlugin(): Plugin {
     response.statusCode = 308;
     response.setHeader("location", `/app/${requestUrl.search}`);
     response.end();
-  }
+  };
 
   return {
     name: "posta-editor-slash",
     configurePreviewServer(server) {
-      server.middlewares.use(redirectEditorPath);
+      server.middlewares.use(redirectEditorPath(path.resolve(rootDir, server.config.build.outDir)));
     },
     configureServer(server) {
-      server.middlewares.use(redirectEditorPath);
+      server.middlewares.use(redirectEditorPath(path.join(rootDir, "public")));
     },
   };
 }

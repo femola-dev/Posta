@@ -12,7 +12,12 @@ const DATABASE_VERSION = 2;
 
 // Records saved before Posta stored Blobs hold a Uint8Array `bytes` instead;
 // they still read, wrapped in a Blob.
-export type IndexedDbEntryRecord = ToolcraftBinaryAssetRepositoryEntry | (Omit<ToolcraftBinaryAssetRepositoryEntry, "blob"> & { bytes: Uint8Array });
+type StoredFields = Omit<ToolcraftBinaryAssetRepositoryEntry, "blob">;
+// Posta: private WebKit cannot store Blobs. Large fallback files use bounded
+// byte rows plus a descriptor, avoiding a 500 MB ArrayBuffer / structured clone.
+export type IndexedDbEntryRecord = ToolcraftBinaryAssetRepositoryEntry
+  | (StoredFields & { bytes: Uint8Array })
+  | (StoredFields & { chunkRefs: readonly string[]; byteLength: number; sourceDependencies?: readonly string[] });
 
 export type IndexedDbLeaseRecord = IndexedDbEntryRecord & {
   jobId: string;
@@ -54,6 +59,7 @@ export function leaseMetadataKey(leaseId: string): string {
 export function asRepositoryEntry(
   record: IndexedDbEntryRecord,
 ): ToolcraftBinaryAssetRepositoryEntry {
+  if ("chunkRefs" in record) throw new Error("Chunked media must be loaded with its byte rows.");
   const blob = "blob" in record
     ? record.blob
     : new Blob([new Uint8Array(record.bytes)], { type: record.contentType });
@@ -62,6 +68,54 @@ export function asRepositoryEntry(
     dependencies: record.dependencies,
     durable: record.durable,
   });
+}
+
+export const storedEntrySize = (record: IndexedDbEntryRecord): number => "blob" in record ? record.blob.size : "bytes" in record ? record.bytes.length : record.byteLength;
+export const storedEntryDependencies = (record: IndexedDbEntryRecord): readonly string[] => "chunkRefs" in record
+  ? record.sourceDependencies ?? record.dependencies.filter((ref) => !record.chunkRefs.includes(ref)) : record.dependencies;
+
+export function storedEntriesEqual(left: IndexedDbEntryRecord, right: IndexedDbEntryRecord): boolean {
+  const leftDependencies = storedEntryDependencies(left), rightDependencies = storedEntryDependencies(right);
+  return left.ref === right.ref && left.contentType === right.contentType && left.durable === right.durable
+    && storedEntrySize(left) === storedEntrySize(right) && leftDependencies.length === rightDependencies.length
+    && leftDependencies.every((ref, index) => ref === rightDependencies[index]);
+}
+
+export async function loadStoredEntry(record: IndexedDbEntryRecord, get: (ref: string) => Promise<IndexedDbEntryRecord | undefined>): Promise<ToolcraftBinaryAssetRepositoryEntry> {
+  if (!("chunkRefs" in record)) return asRepositoryEntry(record);
+  const parts: Blob[] = [];
+  for (const ref of record.chunkRefs) {
+    const chunk = await get(ref);
+    if (!chunk || "chunkRefs" in chunk) throw new Error("Stored media is missing a byte chunk.");
+    parts.push(asRepositoryEntry(chunk).blob);
+  }
+  const blob = new Blob(parts, { type: record.contentType });
+  if (blob.size !== record.byteLength) throw new Error("Stored media has an incomplete byte chunk.");
+  return createToolcraftBinaryAssetRepositoryEntry(record.ref, blob, { ...record, dependencies: storedEntryDependencies(record) });
+}
+
+export type IndexedDbEntrySummary = { ref: string; dependencies: readonly string[]; bytes: number };
+/** Cursor tasks keep legacy byte rows bounded instead of cloning getAll(). */
+export function visitStoredEntries(store: IDBObjectStore | IDBIndex, visit: (record: IndexedDbEntryRecord) => void | Promise<void>, query?: IDBValidKey): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const request = store.openCursor(query);
+    request.onerror = () => reject(request.error);
+    request.onsuccess = () => {
+      const cursor = request.result;
+      if (!cursor) { resolve(); return; }
+      void Promise.resolve().then(() => visit(cursor.value as IndexedDbEntryRecord)).then(() => cursor.continue(), reject);
+    };
+  });
+}
+
+export async function summarizeStoredEntries(store: IDBObjectStore): Promise<IndexedDbEntrySummary[]> {
+  const result: IndexedDbEntrySummary[] = [];
+  await visitStoredEntries(store, (record) => { result.push({ ref: record.ref,
+    dependencies: [...record.dependencies, ...("chunkRefs" in record ? record.chunkRefs : [])],
+    // A descriptor owns its chunks but contains no additional file bytes.
+    bytes: "chunkRefs" in record ? 0 : storedEntrySize(record),
+  }); });
+  return result;
 }
 
 export function requestResult<Result>(

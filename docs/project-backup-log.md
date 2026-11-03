@@ -1,3 +1,5 @@
+Brought back, redesigned, in owner-confirmed 0.4.9.0, registered and frozen locally on 2026-11-03. Public deployment remains separate — see [storage-redesign.md](storage-redesign.md).
+
 # Project files, backup and Open project — how they worked (removed in v0.4.4.0)
 
 Posta shipped a project file from v0.3.x until v0.4.3.0. In v0.4.4.0 (2026-10-22) the owner removed every part of it, to rethink the UX and storage before bringing it back in a later major release. This log records how it worked at removal, so the redesign can start from it.

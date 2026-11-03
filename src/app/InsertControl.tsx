@@ -19,6 +19,7 @@ import { IconPicker } from "./IconPicker";
 import { writeSelection, writeSlideLayout } from "./layout-commands";
 import { chooseMediaFile, setMediaLibraryOpen, slideMediaAssets, useMediaLibraryState } from "./MediaLibrary";
 import { addTextBox } from "./TypographyControl";
+import { checkProjectImport } from "./project-transfer";
 import styles from "./PanelControls.module.css";
 import brandIcon from "./panel-icons/subscription-tick.svg?raw";
 import iconsIcon from "./panel-icons/shapes-plus-x-square-circle.svg?raw";
@@ -104,6 +105,8 @@ export function InsertControl({ dispatch, state }: ToolcraftCustomControlRendere
       setSvgError(`"${file.name}" is over ${Math.round(maxSvgBytes / 1000)} KB. Simplify it or export it smaller.`);
       return;
     }
+    const projectError = await checkProjectImport([file]);
+    if (projectError) { setSvgError(projectError); return; }
     const svg = cleanSvgFile(await file.text());
     if (!svg) {
       setSvgError(`"${file.name}" isn't an SVG file.`);

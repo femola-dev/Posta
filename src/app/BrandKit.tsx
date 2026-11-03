@@ -23,6 +23,7 @@ import { logoDragType, placeLogo } from "./logo-placement";
 import { insertSection } from "./posta-controls";
 import { chooseFontFiles, registerFontChooser } from "./font-upload";
 import { addTextBox, applyFontToSelection } from "./TypographyControl";
+import { updateProjectUI } from "./project-ui";
 import styles from "./PanelControls.module.css";
 
 const fontAccept = ".ttf,.otf,.woff,.woff2,font/ttf,font/otf,font/woff,font/woff2";
@@ -59,6 +60,13 @@ export function BrandUploadsHost() {
   const fontInput = useRef<HTMLInputElement>(null);
   // Font uploads that should land on the slide as a text box once loaded.
   const pendingFonts = useRef<ReadonlySet<string> | null>(null);
+  const upload = (files: File[], target: string, control: ToolcraftControlSchema) => {
+    const before = pendingFonts.current;
+    void coordinator.importBatch({ files, origin: "panel", target }, control).then((outcome) => {
+      if (outcome.kind !== "committed" && target === fontsTarget && pendingFonts.current === before) pendingFonts.current = null;
+      if (outcome.kind === "rejected") updateProjectUI({ errorTitle: "Can't upload files", error: outcome.feedback.message });
+    }, (error: unknown) => updateProjectUI({ errorTitle: "Can't upload files", error: error instanceof Error ? error.message : "Couldn't upload these files. Please try again." }));
+  };
 
   useEffect(() => {
     logoChooser = () => logoInput.current?.click();
@@ -94,7 +102,7 @@ export function BrandUploadsHost() {
         onChange={(event) => {
           const files = [...(event.target.files ?? [])];
           event.target.value = "";
-          if (files.length) void coordinator.importBatch({ files, origin: "panel", target: postaTargets.logo }, logoUploadControl);
+          if (files.length) upload(files, postaTargets.logo, logoUploadControl);
         }}
         ref={logoInput}
         type="file"
@@ -110,7 +118,7 @@ export function BrandUploadsHost() {
           event.target.value = "";
           if (files.length === 0) return;
           pendingFonts.current = new Set(catalog.files.map((file) => file.assetId));
-          void coordinator.importBatch({ files, origin: "panel", target: fontsTarget }, fontUploadControl);
+          upload(files, fontsTarget, fontUploadControl);
         }}
         ref={fontInput}
         type="file"

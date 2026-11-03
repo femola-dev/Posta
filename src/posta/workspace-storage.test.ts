@@ -14,6 +14,7 @@ function memoryBackend(initial: Record<string, string> = {}) {
       return values.get(k) ?? null;
     },
     async remove(k) {
+      if (failWith) throw failWith;
       values.delete(k);
     },
     async write(k, value) {
@@ -56,6 +57,51 @@ function channelPair(): [WorkspaceChannel, WorkspaceChannel] {
 }
 
 describe("workspace storage", () => {
+  it("protects the durable workspace during failed edits and deletions", async () => {
+    const memory = memoryBackend({ [key]: "saved" });
+    const storage = await loadWorkspaceStorage({ backend: memory.backend, keys: [key] });
+    memory.fail(new DOMException("full", "QuotaExceededError"));
+    await expect(storage.setItem(key, "unsaved")).rejects.toThrow();
+    expect(storage.getItem(key)).toBe("unsaved");
+    expect(storage.durableStorage!.getItem(key)).toBe("saved");
+    await expect(storage.removeItem(key)).rejects.toThrow();
+    expect(storage.length).toBe(0);
+    expect(storage.durableStorage!.length).toBe(1);
+    expect(storage.durableStorage!.key(0)).toBe(key);
+    memory.fail(null);
+    await storage.setItem(key, "new save");
+    expect(storage.durableStorage!.getItem(key)).toBe("new save");
+    await storage.removeItem(key);
+    expect(storage.durableStorage!.length).toBe(0);
+  });
+  it("only publishes a project replacement after a durable write, preserving current work on failure", async () => {
+    const memory = memoryBackend({ [key]: "current" });
+    const storage = await loadWorkspaceStorage({ backend: memory.backend, keys: [key] });
+    memory.fail(new DOMException("full", "QuotaExceededError"));
+    await expect(storage.replaceItem(key, "incoming")).rejects.toMatchObject({ name: "QuotaExceededError" });
+    expect(storage.getItem(key)).toBe("current");
+    expect(memory.values.get(key)).toBe("current");
+    memory.fail(null);
+    const release = memory.hold();
+    const writing = storage.replaceItem(key, "incoming");
+    expect(storage.getItem(key)).toBe("current");
+    release();
+    await writing;
+    expect(storage.getItem(key)).toBe("incoming");
+  });
+
+  it("notifies an idle tab of another tab's write", async () => {
+    const [a, b] = channelPair();
+    const memory = memoryBackend({ [key]: "current" });
+    const first = await loadWorkspaceStorage({ backend: memory.backend, keys: [key], channel: a });
+    const second = await loadWorkspaceStorage({ backend: memory.backend, keys: [key], channel: b });
+    let notices = 0;
+    const unsubscribe = second.subscribe!(() => { notices++; });
+    await first.replaceItem(key, "incoming");
+    expect(second.getItem(key)).toBe("incoming");
+    expect(notices).toBe(1);
+    unsubscribe();
+  });
   it("reads the saved workspace before the app renders", async () => {
     const { backend } = memoryBackend({ [key]: '{"version":1}' });
     const storage = await loadWorkspaceStorage({ backend, keys: [key] });

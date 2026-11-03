@@ -20,6 +20,9 @@ import { MediaLibraryHost } from "./MediaLibrary";
 import { gifActionSection, insertSection, selectionSection } from "./posta-controls";
 import { SlideDeleteDialogHost } from "./slide-delete";
 import { hasRecentSelectionIntent, markSelectionIntent } from "./selection-intent";
+import { registerWorkspaceStore } from "./project-transfer";
+import { ProjectHost } from "./ProjectMenuItems";
+import { useToolcraftSourceAssetCoordinator } from "@/toolcraft/runtime/react/app-shell/toolcraft-source-asset-context";
 
 function selectionKey(value: unknown): string | null {
   if (!value || typeof value !== "object") return null;
@@ -114,7 +117,20 @@ function DataMigrationHost() {
  */
 function StorageSafetyHost() {
   const store = useToolcraftStore();
+  const coordinator = useToolcraftSourceAssetCoordinator();
   useEffect(() => {
+    let timer = 0;
+    const collect = () => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => { void coordinator.collectUnused?.().catch(() => undefined); }, 300);
+    };
+    // Includes an empty library on startup; Undo and other tabs remain roots.
+    collect();
+    const unsubscribe = store.subscribeSelector((state) => [state.mediaAssets, state.history], collect, (a, b) => a.every((value, index) => value === b[index]));
+    return () => { unsubscribe(); window.clearTimeout(timer); };
+  }, [coordinator, store]);
+  useEffect(() => {
+    registerWorkspaceStore(store);
     const restored = new Set(store.getCommittedState().mediaAssets.map((asset) => asset.id));
     const unsubscribe = store.subscribe(() => {
       if (store.getCommittedState().mediaAssets.every((asset) => restored.has(asset.id))) return;
@@ -132,6 +148,7 @@ export function EditorHosts() {
     <>
       <SlideDeleteDialogHost getState={store.getState} />
       <StorageSafetyHost />
+      <ProjectHost />
       <MediaLibraryHost />
       <BrandUploadsHost />
       <LogoMigrationHost />

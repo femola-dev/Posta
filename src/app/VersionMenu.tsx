@@ -22,6 +22,9 @@ import {
 import { openPostaBuild } from "../posta/build-navigation";
 import { compareVersions, latestPostaVersion, postaVersions, readRunningBuild } from "../posta/versions";
 import styles from "./VersionMenu.module.css";
+import { chooseProject, projectShortcut, requestSave, showStorage, useProjectUI } from "./project-ui";
+import safetyStyles from "./ProjectSafety.module.css";
+import { projectFileSaveSupported } from "./project-save-target";
 
 // Set by `npm run build:deploy`: the frozen copies (public/builds) are left out.
 const frozenBuildsShipped = import.meta.env.VITE_POSTA_DEPLOY !== "1";
@@ -34,6 +37,7 @@ const shortDate = (date: string) => {
 };
 
 export function VersionMenu() {
+  const { saving, reading, opening } = useProjectUI();
   const running = readRunningBuild(import.meta.env.BASE_URL);
   const runningVersion = running === "latest" ? latestPostaVersion : running;
   const newestFirst = [...postaVersions].sort((a, b) => compareVersions(b.version, a.version));
@@ -51,6 +55,16 @@ export function VersionMenu() {
         </span>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className={styles.menu} sideOffset={6}>
+        <DropdownMenuGroup>
+          <DropdownMenuItem disabled={saving || opening} onClick={() => void requestSave()}>{projectFileSaveSupported() ? "Save" : "Download a copy"} <span className={safetyStyles.shortcut}>{projectShortcut}S</span></DropdownMenuItem>
+          {projectFileSaveSupported() && <>
+            <DropdownMenuItem disabled={saving || opening} onClick={() => void requestSave({ saveAs: true })}>Save as…</DropdownMenuItem>
+            <DropdownMenuItem disabled={saving || opening} onClick={() => void requestSave({ downloadOnly: true })}>Download a copy</DropdownMenuItem>
+          </>}
+          <DropdownMenuItem disabled={reading || opening} onClick={chooseProject}>Open project… <span className={safetyStyles.shortcut}>{projectShortcut}O</span></DropdownMenuItem>
+          <DropdownMenuItem onClick={showStorage}>Storage…</DropdownMenuItem>
+        </DropdownMenuGroup>
+        <DropdownMenuSeparator />
         <DropdownMenuGroup>
           <DropdownMenuLabel>{frozenBuildsShipped ? "Versions" : "Release history"}</DropdownMenuLabel>
           {running === "latest" ? null : (

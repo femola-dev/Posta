@@ -133,7 +133,7 @@ test("media goes on the selected slide and export saves the selected slide", asy
   await expect.poll(() => slideCenterColor(page, 3)).toEqual([0, 0, 0]);
 });
 
-test("top-left version chip opens the release menu, without project items", async ({ page }) => {
+test("top-left version chip opens project actions and the release menu", async ({ page }) => {
   await openPosta(page);
   const pill = page.locator('[data-posta-version-pill]');
   await expect(pill).toHaveText(/^Posta v\d+(\.\d+){3}$/u);
@@ -145,7 +145,9 @@ test("top-left version chip opens the release menu, without project items", asyn
   await expect(menu).toBeVisible();
   // The running build is checked and can't be picked again.
   await expect(menu.locator(`[data-posta-version="${latestPostaVersion}"]`)).toHaveAttribute('data-disabled', '');
-  await expect(page.getByRole('menuitem', { name: /Download project|Open project/ })).toHaveCount(0);
+  await expect(page.getByRole('menuitem', { name: /^(Save|Download a copy).*S$/u })).toBeVisible();
+  await expect(page.getByRole('menuitem', { name: /^Open project/u })).toBeVisible();
+  await expect(page.getByRole('menuitem', { name: 'Storage…', exact: true })).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(menu).toHaveCount(0);
 });

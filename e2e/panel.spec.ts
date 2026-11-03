@@ -334,6 +334,9 @@ test("without the browser's eyedropper (Safari, Firefox), the eyedropper picks a
   await insertVector(page, "Shapes", "Ellipse");
   await expect(hex).not.toHaveValue(/12AB34/iu);
   await color.getByRole("button", { exact: true, name: "Pick a color from a slide" }).click();
+  // The fallback installs its pointer listener in a deferred task, after
+  // the click that enabled it. Let that task run before sending the pick.
+  await page.evaluate(() => new Promise<void>((resolve) => setTimeout(resolve, 0)));
   // The rectangle's corner, outside the ellipse.
   await page.mouse.click(rectangle.x + 4, rectangle.y + 4);
   await expect(hex).toHaveValue(/12AB34/iu);

@@ -49,15 +49,16 @@ export function createToolcraftSourceAssetRuntime<Services extends object>({
       operationStore.setOperation({ phase: "idle", target });
     },
   });
-  const cleanupManager = createToolcraftSourceAssetCleanupManager({
-    getReachableRefs: () =>
+  const getReachableRefs = (releaseHistory = false) =>
       collectToolcraftReachableResourceRefs({
         activeJobs: jobManager.getActiveJobs().map((job) => ({
           stagedResourceRefs: [...job.stagedResourceRefs].sort(),
         })),
         activePresentationRefs: [...presentationRefCounts.keys()].sort(),
-        state: getState(),
-      }),
+        state: releaseHistory ? { ...getState(), history: { undo: [], redo: [] } } : getState(),
+      });
+  const cleanupManager = createToolcraftSourceAssetCleanupManager({
+    getReachableRefs,
     repository,
   });
 
@@ -87,6 +88,8 @@ export function createToolcraftSourceAssetRuntime<Services extends object>({
   });
 
   const coordinator: Omit<ToolcraftSourceAssetCoordinator, "hydrateModels" | "repairModel"> = {
+    inspectStorage: repository.inspectStorage ? () => repository.inspectStorage!(getReachableRefs(), getReachableRefs(true)) : undefined,
+    collectUnused: async () => { await repository.collect(getReachableRefs()); },
     captureDefaultResources: assets => {
       if (jobManager.isDisposed() || jobManager.getActiveJobs().length > 0) {
         return Promise.reject(new Error("Wait for file operations to finish before saving defaults."));

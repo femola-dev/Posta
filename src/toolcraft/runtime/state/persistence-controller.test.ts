@@ -38,6 +38,17 @@ describe("persistence controller with writes that finish later", () => {
   beforeEach(() => vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] }));
   afterEach(() => vi.useRealTimers());
 
+  it("never flushes the outgoing editor over a project replacement, even with an older timer pending", () => {
+    const setItem = vi.fn();
+    const storage = { getItem: () => null, setItem, replacing: false };
+    const controller = createToolcraftPersistenceController({ schema, storage, getCommittedState: () => ({}) as ToolcraftState, createSnapshot: () => ({ version: 1, state: {} }) });
+    controller.schedule({ changed: true });
+    storage.replacing = true;
+    vi.advanceTimersByTime(200);
+    controller.flush();
+    expect(setItem).not.toHaveBeenCalled();
+  });
+
   it("reports success only once the write is stored", async () => {
     const { change, controller, writes } = setup();
     change();

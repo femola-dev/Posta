@@ -3,8 +3,12 @@ import type { ToolcraftMediaAsset } from "../state/types";
 import type { ToolcraftSourceAssetBatch, ToolcraftSourceAssetFeedback, ToolcraftSourceAssetImportOutcome, ToolcraftSourceAssetKind, ToolcraftSourceAssetOperation } from "./source-asset-types";
 import type { ToolcraftBinaryMediaHydrationJob } from "./binary-media-hydration";
 import type { ToolcraftDefaultResourceUpload } from "./default-resource-capture";
+import type { ToolcraftBinaryAssetStorageUsage } from "./repository/binary-asset-repository";
 
 export type ToolcraftSourceAssetCoordinator = {
+  /** Posta storage UI: all library files are roots, even without slide placements. */
+  inspectStorage?: () => Promise<ToolcraftBinaryAssetStorageUsage>;
+  collectUnused?: () => Promise<void>;
   cancelTarget: (target: string) => void;
   captureDefaultResources?: (assets: readonly ToolcraftMediaAsset[]) => Promise<readonly ToolcraftDefaultResourceUpload[]>;
   clearPresentationFeedback: (target: string) => void;

@@ -78,11 +78,13 @@ export async function maintainIndexedDbRepositoryMetadata(
     metadataStore.getAll(),
   )) as IndexedDbRepositoryMetadata[];
   const activeLeaseOwnerIds = new Set<string>();
+  // Posta: Web Locks prove which owners are still alive, including across a
+  // reload. A dead owner's unexpired heartbeat must not delay storage recovery.
+  // When liveness is unavailable, retain every owner/lease conservatively.
   for (const record of metadata) {
     if (!isLeaseMetadata(record)) continue;
     if (
       record.leaseId === protectedLeaseId ||
-      record.expiresAt > now ||
       record.ownerId === context.ownerId ||
       liveOwnerIds === null ||
       liveOwnerIds.has(record.ownerId)
@@ -98,7 +100,6 @@ export async function maintainIndexedDbRepositoryMetadata(
     if (
       isOwnerMetadata(record) &&
       record.ownerId !== context.ownerId &&
-      record.expiresAt <= now &&
       !activeLeaseOwnerIds.has(record.ownerId) &&
       liveOwnerIds !== null &&
       !liveOwnerIds.has(record.ownerId)
@@ -183,6 +184,7 @@ export async function publishAndUnionIndexedDbReachability(
   transaction: IDBTransaction,
   reachableRefs: ReadonlySet<string>,
   liveOwnerIds: IndexedDbOwnerLivenessSnapshot,
+  previewRefs?: ReadonlySet<string>,
 ): Promise<ReadonlySet<string> | null> {
   const now = await maintainIndexedDbRepositoryMetadata(
     context,
@@ -214,7 +216,6 @@ export async function publishAndUnionIndexedDbReachability(
       .filter(
         (record) =>
           record.ownerId === context.ownerId ||
-          record.expiresAt > now ||
           liveOwnerIds === null ||
           liveOwnerIds.has(record.ownerId),
       )
@@ -224,7 +225,6 @@ export async function publishAndUnionIndexedDbReachability(
     if (
       isLeaseMetadata(record) &&
       (record.ownerId === context.ownerId ||
-        record.expiresAt > now ||
         liveOwnerIds === null ||
         liveOwnerIds.has(record.ownerId))
     ) {
@@ -236,7 +236,9 @@ export async function publishAndUnionIndexedDbReachability(
   for (const activeOwnerId of activeOwnerIds) {
     const activeOwner = ownerById.get(activeOwnerId);
     if (!activeOwner || activeOwner.reachableRefs === null) return null;
-    for (const ref of activeOwner.reachableRefs) union.add(ref);
+    // Posta: previews may omit this owner's Undo roots, but the published
+    // record above always retains the complete roots until explicit cleanup.
+    for (const ref of activeOwnerId === context.ownerId && previewRefs ? previewRefs : activeOwner.reachableRefs) union.add(ref);
   }
   return union;
 }

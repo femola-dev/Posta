@@ -29,6 +29,10 @@ export type WorkspaceChannel = {
 };
 
 export type WorkspaceStorage = ToolcraftWorkspaceStorage & {
+  /** The editor must not flush an old workspace over an incoming project. */
+  replacing?: boolean;
+  /** Publish a replacement only after its durable write succeeds. */
+  replaceItem(key: string, value: string): Promise<void>;
   removeItem(key: string): Promise<void>;
   setItem(key: string, value: string): Promise<void>;
 };
@@ -56,6 +60,9 @@ export async function loadWorkspaceStorage({
   legacy?: LegacyStorage;
 }): Promise<WorkspaceStorage> {
   const values = new Map<string, string>();
+  const durable = new Map<string, string>();
+  const listeners = new Set<() => void>();
+  let replacing = false;
   let unavailable: DOMException | undefined = backend instanceof Error ? asDomException(backend) : undefined;
 
   const readLegacy = (key: string): string | null => {
@@ -90,12 +97,15 @@ export async function loadWorkspaceStorage({
         }
       }
     }
-    if (value !== null) values.set(key, value);
+    if (value !== null) { values.set(key, value); durable.set(key, value); }
   }
 
   channel?.onMessage(({ key, value }) => {
     if (value === null) values.delete(key);
     else values.set(key, value);
+    if (value === null) durable.delete(key);
+    else durable.set(key, value);
+    for (const listener of listeners) listener();
   });
 
   // One write at a time per storage; a newer value for a key replaces one
@@ -116,6 +126,8 @@ export async function loadWorkspaceStorage({
       latest.delete(key);
       if (entry.value === null) await target.remove(key);
       else await target.write(key, entry.value);
+      if (entry.value === null) durable.delete(key);
+      else durable.set(key, entry.value);
       channel?.post({ key, value: entry.value });
     });
     latest.set(key, entry);
@@ -124,7 +136,23 @@ export async function loadWorkspaceStorage({
   };
 
   return {
+    get replacing() { return replacing; },
+    set replacing(value) {
+      const resume = replacing && !value;
+      replacing = value ?? false;
+      // A failed restore resumes the outgoing editor's pending save.
+      if (resume) for (const listener of listeners) listener();
+    },
+    subscribe(listener) {
+      listeners.add(listener);
+      return () => { listeners.delete(listener); };
+    },
     getItem: (key) => values.get(key) ?? null,
+    durableStorage: {
+      getItem: (key) => durable.get(key) ?? null,
+      key: (index) => [...durable.keys()][index] ?? null,
+      get length() { return durable.size; },
+    },
     key: (index) => [...values.keys()][index] ?? null,
     get length() {
       return values.size;
@@ -132,6 +160,10 @@ export async function loadWorkspaceStorage({
     removeItem(key) {
       values.delete(key);
       return store(key, null);
+    },
+    async replaceItem(key, value) {
+      await store(key, value);
+      values.set(key, value);
     },
     setItem(key, value) {
       values.set(key, value);

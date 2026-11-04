@@ -10,6 +10,9 @@ import styles from "./ProjectSafety.module.css";
 import { projectFileSaver, projectFileSaveSupported } from "./project-save-target";
 import { useToolcraftStore } from "@/toolcraft/runtime/react/app-shell/toolcraft-store-context";
 
+/** How long edits must pause before the chip re-checks the work (ms). */
+const statusSettleMs = 400;
+
 export function SaveStatus() {
   const store = useToolcraftStore();
   const persistence = useToolcraftPersistenceStatus();
@@ -23,24 +26,27 @@ export function SaveStatus() {
   const lastCheck = useRef(0);
   useEffect(() => {
     // A failed browser write must still mark live edits as changed on disk.
-    // Coalesce typing/drag notifications into one comparison per frame.
-    let frame = 0;
-    const update = () => {
-      if (frame) return;
-      frame = requestAnimationFrame(() => {
-        frame = 0;
-        const current = readWorkspace();
-        setWorkspace(current);
-        if (!workspaceIsDefault(current)) started.current = firstWorkAt();
-      });
+    // Reading and fingerprinting the whole workspace costs tens of ms for a
+    // large project, so wait until typing or a drag pauses instead of doing it
+    // every frame; the chip only needs to catch up once the edit settles.
+    let timer = 0;
+    const read = () => {
+      timer = 0;
+      const current = readWorkspace();
+      setWorkspace(current);
+      if (!workspaceIsDefault(current)) started.current = firstWorkAt();
     };
-    update();
+    const update = () => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(read, statusSettleMs);
+    };
+    read();
     const unsubscribe = store.subscribeSelector(
       (state) => [state.values, state.mediaAssets, state.layers, state.canvas.size, state.timeline.keyframeGroups, state.timeline.durationSeconds],
       update,
       (a, b) => a.every((value, index) => value === b[index]),
     );
-    return () => { unsubscribe(); cancelAnimationFrame(frame); };
+    return () => { unsubscribe(); window.clearTimeout(timer); };
   }, [store]);
   useEffect(() => {
     if (persistence.status !== "success") return;
@@ -80,12 +86,15 @@ export function SaveStatus() {
     return () => { window.removeEventListener("posta-copy-saved", update); window.removeEventListener("storage", update); window.removeEventListener("posta-storage-cleaned", checkSpace); window.clearInterval(timer); };
   }, []);
   const media = record(record(workspace).state).mediaAssets;
-  const fingerprint = useMemo(() => workFingerprint(workspace), [workspace]);
+  // Only a confirmed save is compared with the work; without one, skip hashing.
+  const fingerprint = useMemo(() => copy ? workFingerprint(workspace) : "", [copy, workspace]);
   const status = backupStatus({ fingerprint, firstWorkAt: started.current, hasUploads: Array.isArray(media) && media.length > 0, isDefault: workspaceIsDefault(workspace), lastCopy: copy, now, storageFull: full });
   if (!status && !saving) return null;
+  // The chip is also the quickest Save: say so on it, not only in its tooltip.
+  const action = saving || !status ? null : status.storage ? "Storage…" : status.text.startsWith("Saved") ? null : projectFileSaveSupported() ? `Save ${projectShortcut}S` : `Download ${projectShortcut}S`;
   return <button className={`posta-chip ${styles.status}`} data-posta-save-status="" data-warning={status?.warning ?? false} disabled={saving}
     onClick={() => status?.storage ? showStorage() : void requestSave()}
     title={`${projectFileSaveSupported() ? `Save ${projectFileSaver.getState().fileName ? `to ${projectFileSaver.getState().fileName}` : "your project to a file"}. The saved time updates after the file has been written.` : "Download a project copy. This browser can't confirm whether you saved the download."} ${projectShortcut}S`} type="button">
-    <span className="posta-key">{saving ? "Saving…" : status?.text}</span>
+    <span className="posta-key"><span data-posta-save-status-text="">{saving ? "Saving…" : status?.text}</span>{action && <span className={styles.statusAction}>{action}</span>}</span>
   </button>;
 }

@@ -1,7 +1,7 @@
 import type { ResolvedToolcraftAppSchema } from "../schema/resolved-app-schema";
 import type { ToolcraftPersistencePayload } from "./persistence-shared";
 import type { ToolcraftState } from "./types";
-import { equalToolcraftPersistenceSnapshots } from "./persistence-snapshot-equality";
+import { equalToolcraftPersistenceSnapshots, equalToolcraftPersistenceWork } from "./persistence-snapshot-equality";
 
 // Posta: a write may finish later (IndexedDB, persistence-storage.ts).
 export type ToolcraftPersistenceStorage = {
@@ -56,7 +56,12 @@ function classifyPersistenceFailure(
 export function createToolcraftPersistenceController({
   blockedReason,
   checkpoint = {},
+  // Posta: save soon after an edit pauses. A longer wait (600 ms was tried)
+  // let a reload or close right after an edit drop it: the unload flush starts
+  // an IndexedDB write the browser may not finish. Continuous editing (a long
+  // drag) still saves at least every maxWaitMs.
   debounceMs = 120,
+  maxWaitMs = 2_000,
   getCommittedState,
   createSnapshot,
   onStatusChange,
@@ -66,6 +71,7 @@ export function createToolcraftPersistenceController({
   blockedReason?: "incompatible-version";
   checkpoint?: ToolcraftPersistenceCheckpoint;
   debounceMs?: number;
+  maxWaitMs?: number;
   getCommittedState: () => ToolcraftState;
   createSnapshot: (
     state: ToolcraftState,
@@ -78,6 +84,8 @@ export function createToolcraftPersistenceController({
   let disposed = false;
   let pending = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
+  // Posta: when the first edit of the current wait was scheduled.
+  let waitingSince: number | undefined;
   // Posta: an edit not yet stored; the write in progress (a newer one replaces
   // it); and a write that failed, so the next flush writes even if nothing changed.
   let unsaved = false;
@@ -113,6 +121,7 @@ export function createToolcraftPersistenceController({
 
     clearTimeout(timer);
     timer = undefined;
+    waitingSince = undefined;
   };
 
   const flush = (): ToolcraftPersistenceWriteResult => {
@@ -167,9 +176,12 @@ export function createToolcraftPersistenceController({
 
       const serialized = JSON.stringify(snapshot);
       const saved = storage.getItem(schema.persistence.key);
+      // Posta fork: only another tab's change to the work pauses saving. A tab
+      // that just opened (it collapses panel sections) or only zoomed, panned
+      // or selected wrote its own view; this tab saves over it with its own.
       if (
         !checkpoint.current ||
-        !equalToolcraftPersistenceSnapshots(saved, checkpoint.current.snapshot)
+        !equalToolcraftPersistenceWork(saved, checkpoint.current.snapshot)
       ) {
         const result = { reason: "stale-snapshot", status: "failed" } as const;
         checkpoint.current = result;
@@ -256,15 +268,18 @@ export function createToolcraftPersistenceController({
         return;
       }
 
+      const since = waitingSince ?? Date.now();
       clearScheduledFlush();
+      waitingSince = since;
       pending = true;
       // Posta: a drag schedules a save per frame; re-publishing an unchanged
       // "pending" status re-rendered every status subscriber each time.
       if (status.status !== "pending") publishStatus({ status: "pending" });
       timer = setTimeout(() => {
         timer = undefined;
+        waitingSince = undefined;
         flush();
-      }, debounceMs);
+      }, Math.max(0, Math.min(debounceMs, since + maxWaitMs - Date.now())));
     },
   };
 }

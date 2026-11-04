@@ -20,6 +20,9 @@ import {
   uploadSlide,
   waitForCanvasContent,
   reloadPosta,
+  revealSlide,
+  selectSlide,
+  setSlideCount,
 } from "./posta-test-helpers";
 
 const ttfFont = existsSync(fixtures.fontTtf) ? fixtures.fontTtf : null;
@@ -122,7 +125,7 @@ test("text and color edits restyle the selected text box", async ({ page }) => {
   hash = await nextSettledCanvasHash(page, hash);
   await panel.getByRole("button", { exact: true, name: "Align bottom" }).click();
   hash = await nextSettledCanvasHash(page, hash);
-  await commitField(page, panel, "Color Picker hex", "#FF5A36");
+  await commitField(page, panel, "Color hex", "#FF5A36");
   await nextSettledCanvasHash(page, hash);
 
   // Edits survive a reload.
@@ -245,4 +248,34 @@ test("text box edges show resize cursors, drag to resize, and double-click to hu
   const nextWidth = Number(await panel.getByRole("textbox", { exact: true, name: "Width" }).inputValue());
   expect(nextX).toBeLessThan(x);
   expect(Math.abs(nextX + nextWidth - (x + hugWidth))).toBeLessThanOrEqual(1);
+});
+
+test("dragging a text box redraws only its own slide", async ({ page }) => {
+  await openPosta(page);
+  await setSlideCount(page, 3);
+  // Every slide has its own layout entry (an empty slide has none to share).
+  for (const number of [3, 2, 1]) {
+    await selectSlide(page, number);
+    await addText(page);
+    await typeIntoEditingBox(page, `Slide ${number}`);
+  }
+  await revealSlide(page, 1);
+  // Count full redraws (each starts with clearRect) per slide canvas.
+  await page.evaluate(() => {
+    const draws: Record<string, number> = ((window as unknown as { slideDraws: Record<string, number> }).slideDraws = {});
+    const clear = CanvasRenderingContext2D.prototype.clearRect;
+    CanvasRenderingContext2D.prototype.clearRect = function (this: CanvasRenderingContext2D, ...args: Parameters<typeof clear>) {
+      const slide = this.canvas.closest("[data-posta-slide]")?.getAttribute("data-posta-slide");
+      if (slide) draws[slide] = (draws[slide] ?? 0) + 1;
+      return clear.apply(this, args);
+    };
+  });
+  const box = (await textBoxes(page).first().boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width / 2 + 30, box.y + box.height / 2 + 40, { steps: 8 });
+  await page.mouse.up();
+  await expect.poll(() => page.evaluate(() => (window as unknown as { slideDraws: Record<string, number> }).slideDraws["1"] ?? 0)).toBeGreaterThan(0);
+  const draws = await page.evaluate(() => (window as unknown as { slideDraws: Record<string, number> }).slideDraws);
+  expect({ slide2: draws["2"] ?? 0, slide3: draws["3"] ?? 0 }).toEqual({ slide2: 0, slide3: 0 });
 });

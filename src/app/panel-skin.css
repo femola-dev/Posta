@@ -116,6 +116,10 @@
   color: var(--posta-text-label);
   font-size: 12px;
   line-height: 16.5px;
+  /* The runtime also dims labels to 60% opacity; on top of this 60% colour
+     that left "Position", "Effect" and others at about 3:1. The colour alone
+     reads at over 4.5:1. */
+  opacity: 1;
 }
 
 /* A switch's label reads as text, not a caption: 12 px gray at 90%. */
@@ -261,7 +265,7 @@
   line-height: 16px;
 }
 
-/* Footer: "Export as ..." on a light key, its chevron raised at the end. */
+/* Footer: "Export as…" on a light key, its chevron raised at the end. */
 [data-panel-id="properties"] [data-slot="toolcraft-panel-sticky-actions"] > section {
   padding-bottom: 12px;
   padding-top: 12px;
@@ -460,3 +464,25 @@
 .posta-anchor-cell:disabled {
   cursor: default;
 }
+
+/* Hit areas of at least 24 × 24 px for small controls, drawn as before: an
+   invisible ::after reaches past each one (insets count from inside their
+   1 px border). The Position cells sit 22 px apart, so theirs fills the gaps
+   (22 × 22) without overlapping. */
+[data-panel-id="properties"] [data-slot="tooltip-trigger"][aria-label$=" help"],
+[data-posta-layers] li > [data-slot="button"],
+.posta-anchor-cell {
+  position: relative;
+}
+[data-panel-id="properties"] [data-slot="tooltip-trigger"][aria-label$=" help"]::after,
+[data-posta-layers] li > [data-slot="button"]::after,
+.posta-anchor-cell::after {
+  content: "";
+  inset: -3px;
+  position: absolute;
+}
+/* Layer rows are 22 px tall, 1 px apart, in a scrolling list: the hide and
+   lock buttons gain 1 px each way (the list clips the first and last row). */
+[data-posta-layers] li > [data-slot="button"]::after { inset: -2px; }
+[data-panel-id="properties"] [data-slot="tooltip-trigger"][aria-label$=" help"]::after { inset: -4px; }
+.posta-anchor-cell::after { inset: -3px; }

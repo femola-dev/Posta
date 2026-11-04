@@ -57,17 +57,19 @@ export const PanelHoverSurface = React.forwardRef<
   );
 });
 
+// Posta: `inert` keeps keyboard focus out of a collapsed (invisible) section.
 type PanelCollapsibleBodySurfaceProps = SafeComposedHostElementProps<"div"> &
-  Pick<React.ComponentProps<"div">, "onTransitionEnd">;
+  Pick<React.ComponentProps<"div">, "onTransitionEnd" | "inert">;
 
 export const PanelCollapsibleBodySurface = React.forwardRef<
   HTMLDivElement,
   PanelCollapsibleBodySurfaceProps
->(function PanelCollapsibleBodySurface({ children, className, ...props }, ref) {
+>(function PanelCollapsibleBodySurface({ children, className, inert, ...props }, ref) {
   return (
     <div
       {...sanitizeInteractionHostProps(props)}
       className={className}
+      inert={inert}
       data-slot="panel-section-collapsible-body"
       ref={ref}
       role={undefined}

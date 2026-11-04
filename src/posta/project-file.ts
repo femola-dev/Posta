@@ -1,7 +1,10 @@
 // A .posta file is a ZIP: a deflated manifest and uncompressed media Blobs.
 // The ZIP headers are small byte arrays; media stays backed by IndexedDB / the
 // chosen File. Saving and opening a video must not make a second video buffer.
-import { deflateSync, strFromU8, strToU8 } from "fflate";
+// fflate's deflate loads only when a project is saved.
+const encoder = new TextEncoder(), decoder = new TextDecoder();
+const strToU8 = (text: string): Uint8Array<ArrayBuffer> => encoder.encode(text) as Uint8Array<ArrayBuffer>;
+const strFromU8 = (bytes: Uint8Array): string => decoder.decode(bytes);
 import { inflateProjectEntry } from "./inflate-project-worker";
 import { collectToolcraftMediaResourceRefs } from "@/toolcraft/runtime/source-assets/repository/resource-reachability";
 import { exceedsProjectLimit, projectLimitMessage } from "./project-limits";
@@ -52,9 +55,26 @@ const crcTable = Uint32Array.from({ length: 256 }, (_, index) => {
 });
 /** An unfinished CRC can be fed another chunk. Finalize with xor -1. */
 export function crc32(bytes: Uint8Array, crc = 0xffff_ffff): number {
-  for (const byte of bytes) crc = (crc >>> 8) ^ crcTable[(crc ^ byte) & 255]!;
+  // An index loop: the byte iterator was several times slower on big media.
+  for (let index = 0, length = bytes.length; index < length; index++) crc = (crc >>> 8) ^ crcTable[(crc ^ bytes[index]!) & 255]!;
   return crc >>> 0;
 }
+
+// Resource refs name their content (a hash), so a file's CRC never changes:
+// later saves, and saves after opening a project, reuse it instead of
+// re-reading every photo and video. Keyed with the size as a cheap guard.
+const resourceCrcs = new Map<string, number>();
+const crcKey = (ref: string, size: number) => `${ref}:${size}`;
+async function resourceCrc32(ref: string, blob: Blob): Promise<number> {
+  const key = crcKey(ref, blob.size);
+  const known = resourceCrcs.get(key);
+  if (known !== undefined) return known;
+  const crc = await blobCrc32(blob);
+  resourceCrcs.set(key, crc);
+  return crc;
+}
+/** Tests: forget the CRCs learned so far. */
+export function clearResourceCrcCache(): void { resourceCrcs.clear(); }
 export async function blobCrc32(blob: Blob): Promise<number> {
   const chunkSize = 256 * 1024;
   const readSize = 4 * 1024 * 1024;
@@ -103,6 +123,7 @@ export async function writeProjectArchive(project: PostaProject): Promise<Blob> 
   const resources = unique.map(({ blob, ...resource }) => ({ ...resource, path: `media/${resource.ref}`, size: blob.size }));
   const manifest = strToU8(JSON.stringify({ ...project, format: "posta-project", formatVersion: 2, resources }));
   if (exceedsProjectLimit(manifest.length + unique.reduce((sum, resource) => sum + resource.blob.size, 0))) throw new ProjectFileError(projectLimitMessage);
+  const { deflateSync } = await import("fflate");
   const compressed = deflateSync(manifest);
   const expectedSize = unique.reduce((sum, resource) => sum + resource.blob.size + 76 + 2 * strToU8(`media/${resource.ref}`).length, 0)
     + compressed.length + 76 + 2 * "project.json".length + 22;
@@ -119,7 +140,7 @@ export async function writeProjectArchive(project: PostaProject): Promise<Blob> 
     directory.push(zipHeader(entry, true));
     offset += local.length + blob.size;
   };
-  for (const resource of unique) await add(`media/${resource.ref}`, resource.blob, 0);
+  for (const resource of unique) await add(`media/${resource.ref}`, resource.blob, 0, resource.blob.size, await resourceCrc32(resource.ref, resource.blob));
   await add("project.json", new Blob([compressed]), 8, manifest.length, (crc32(manifest) ^ 0xffff_ffff) >>> 0);
   const central = new Blob(directory);
   if (offset + central.size + 22 > maxZip) throw new ProjectFileError(tooLarge);
@@ -195,6 +216,8 @@ export async function readProjectArchive(file: Blob): Promise<PostaProject> {
       const entry = entries.get(resource.path);
       if (!entry) throw new ProjectFileError(missing);
       const blob = await readEntry(file, entry);
+      // Verified against the file's CRC above; the next save can reuse it.
+      if (entry.method === 0) resourceCrcs.set(crcKey(resource.ref, blob.size), entry.crc);
       consumed.add(resource.path);
       if (manifest.formatVersion === 2 && resource.size !== blob.size) throw new ProjectFileError(damaged);
       resources.push({ ref: resource.ref, blob: blob.slice(0, blob.size, resource.contentType), contentType: resource.contentType, dependencies: resource.dependencies });

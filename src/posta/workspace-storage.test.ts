@@ -46,8 +46,11 @@ function legacyStorage(initial: Record<string, string> = {}) {
   };
 }
 
+/** Lets the other tab re-read what it heard about. */
+const heard = () => new Promise((resolve) => setTimeout(resolve, 0));
+
 function channelPair(): [WorkspaceChannel, WorkspaceChannel] {
-  const listeners: ((message: { key: string; value: string | null }) => void)[] = [];
+  const listeners: ((message: { key: string; value?: string | null }) => void)[] = [];
   const make = (index: number): WorkspaceChannel => ({
     close: () => undefined,
     onMessage: (listener) => { listeners[index] = listener; },
@@ -98,6 +101,7 @@ describe("workspace storage", () => {
     let notices = 0;
     const unsubscribe = second.subscribe!(() => { notices++; });
     await first.replaceItem(key, "incoming");
+    await heard();
     expect(second.getItem(key)).toBe("incoming");
     expect(notices).toBe(1);
     unsubscribe();
@@ -186,9 +190,24 @@ describe("workspace storage", () => {
     const tabOne = await loadWorkspaceStorage({ backend: shared.backend, channel: one, keys: [key] });
     const tabTwo = await loadWorkspaceStorage({ backend: shared.backend, channel: two, keys: [key] });
     await tabOne.setItem(key, "from tab one");
+    await heard();
     expect(tabTwo.getItem(key)).toBe("from tab one");
     await tabOne.removeItem(key);
+    await heard();
     expect(tabTwo.getItem(key)).toBeNull();
     expect(shared.values.has(key)).toBe(false);
+  });
+
+  it("broadcasts only the key, and the other tab reads the stored value", async () => {
+    const [one, two] = channelPair();
+    const posted: unknown[] = [];
+    const spy: WorkspaceChannel = { ...one, post: (message) => { posted.push(message); one.post(message); } };
+    const shared = memoryBackend({ [key]: "start" });
+    const tabOne = await loadWorkspaceStorage({ backend: shared.backend, channel: spy, keys: [key] });
+    const tabTwo = await loadWorkspaceStorage({ backend: shared.backend, channel: two, keys: [key] });
+    await tabOne.setItem(key, "x".repeat(1_000));
+    expect(posted).toEqual([{ key }]);
+    await heard();
+    expect(tabTwo.getItem(key)).toBe("x".repeat(1_000));
   });
 });

@@ -31,10 +31,19 @@ export function ProjectHost() {
       event.preventDefault(); event.stopPropagation();
       if (!document.querySelector('[aria-modal="true"]:not([data-closed])')) void requestOpenProject(file);
     };
+    // Every file drag is accepted above, so a file dropped anywhere no slide or
+    // upload area took (bubble phase, after them) would make the browser open
+    // it and leave Posta. Keep the page and say where files go.
+    const strayDrop = (event: DragEvent) => {
+      if (event.defaultPrevented || !Array.from(event.dataTransfer?.items ?? []).some((item) => item.kind === "file")) return;
+      event.preventDefault();
+      updateProjectUI({ message: "Drop photos or videos onto a slide to add them." });
+    };
     window.addEventListener("keydown", key, true);
     window.addEventListener("dragover", drag, true);
     window.addEventListener("drop", drop, true);
-    return () => { window.removeEventListener("keydown", key, true); window.removeEventListener("dragover", drag, true); window.removeEventListener("drop", drop, true); };
+    window.addEventListener("drop", strayDrop);
+    return () => { window.removeEventListener("keydown", key, true); window.removeEventListener("dragover", drag, true); window.removeEventListener("drop", drop, true); window.removeEventListener("drop", strayDrop); };
   }, []);
   const modal = !!ui.error || !!ui.pending;
   return <>

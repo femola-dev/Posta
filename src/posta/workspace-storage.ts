@@ -8,7 +8,9 @@
 // it is read once before the app renders and kept in memory here; each write
 // updates that copy at once and is stored in the background. Other tabs hear
 // about every stored write (BroadcastChannel), so "Saving paused" still
-// notices when another tab changed the workspace.
+// notices when another tab changed the workspace. The message carries only
+// the key: copying megabytes into every tab after each save cost more than
+// the other tabs re-reading the stored value.
 //
 // Framework-independent: the IndexedDB side is `openIndexedDbWorkspaceBackend`.
 
@@ -21,11 +23,15 @@ export type WorkspaceBackend = {
   write(key: string, value: string): Promise<void>;
 };
 
-/** Tells other tabs about stored writes. */
+/**
+ * Tells other tabs about stored writes. Without `value` the receiver re-reads
+ * the key from the backend (older senders and tests still send the value).
+ */
+export type WorkspaceMessage = { key: string; value?: string | null };
 export type WorkspaceChannel = {
   close(): void;
-  onMessage(listener: (message: { key: string; value: string | null }) => void): void;
-  post(message: { key: string; value: string | null }): void;
+  onMessage(listener: (message: WorkspaceMessage) => void): void;
+  post(message: WorkspaceMessage): void;
 };
 
 export type WorkspaceStorage = ToolcraftWorkspaceStorage & {
@@ -100,12 +106,20 @@ export async function loadWorkspaceStorage({
     if (value !== null) { values.set(key, value); durable.set(key, value); }
   }
 
-  channel?.onMessage(({ key, value }) => {
+  const heard = (key: string, value: string | null) => {
     if (value === null) values.delete(key);
     else values.set(key, value);
     if (value === null) durable.delete(key);
     else durable.set(key, value);
     for (const listener of listeners) listener();
+  };
+  // Re-reads run one after another, so the newest stored value lands last.
+  let rereads: Promise<void> = Promise.resolve();
+  channel?.onMessage(({ key, value }) => {
+    if (value !== undefined) { heard(key, value); return; }
+    if (backend instanceof Error) return;
+    const source = backend;
+    rereads = rereads.then(() => source.read(key)).then((stored) => heard(key, stored), () => undefined);
   });
 
   // One write at a time per storage; a newer value for a key replaces one
@@ -128,7 +142,7 @@ export async function loadWorkspaceStorage({
       else await target.write(key, entry.value);
       if (entry.value === null) durable.delete(key);
       else durable.set(key, entry.value);
-      channel?.post({ key, value: entry.value });
+      channel?.post({ key });
     });
     latest.set(key, entry);
     queue = entry.done.catch(() => undefined);
@@ -241,9 +255,9 @@ export function openWorkspaceChannel(): WorkspaceChannel | undefined {
     onMessage(listener) {
       channel.onmessage = (event: MessageEvent) => {
         const data = event.data as { key?: unknown; value?: unknown } | null;
-        if (typeof data?.key === "string" && (typeof data.value === "string" || data.value === null)) {
-          listener({ key: data.key, value: data.value });
-        }
+        if (typeof data?.key !== "string") return;
+        if (typeof data.value === "string" || data.value === null) listener({ key: data.key, value: data.value });
+        else if (data.value === undefined) listener({ key: data.key });
       };
     },
     post: (message) => channel.postMessage(message),

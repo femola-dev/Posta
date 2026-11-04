@@ -312,6 +312,9 @@ export function PostaCanvas() {
   const desiredScale = (settledZoom / 100) * dpr;
   const budgetScale = Math.sqrt(backingPixelBudget / Math.max(1, slides.length * size.width * size.height));
   const backingScale = Math.max(0.1, Math.min(desiredScale, budgetScale));
+  // Labels are 22 slide px; below 50% zoom they'd be under 11 screen px.
+  // Settled zoom and quarter steps, so zooming doesn't redraw every frame.
+  const guideLabelScale = Math.ceil(Math.max(1, 11 / (22 * Math.max(1, settledZoom) / 100)) * 4) / 4;
 
   return (
     <div className={styles.stage} onKeyDown={event => {
@@ -340,6 +343,7 @@ export function PostaCanvas() {
           editingId={editingId}
           format={deck.format}
           guides={values[postaTargets.guides] !== false}
+          guideLabelScale={guideLabelScale}
           key={slide.id}
           layoutEntry={layoutEntry(layoutValue, slide.id)}
           left={slide.index * slideStride(size.width)}
@@ -379,6 +383,8 @@ type SlideViewProps = Readonly<{
   editingId: string | null;
   format: SlideFormat;
   guides: boolean;
+  // Guide labels grow when zoomed out (about 11 screen px at least).
+  guideLabelScale: number;
   layoutEntry: unknown;
   left: number;
   logoUrl: string | undefined;
@@ -403,7 +409,7 @@ type SlideViewProps = Readonly<{
  * only when something it draws changes.
  */
 const SlideView = memo(function SlideView(props: SlideViewProps) {
-  const { backingScale, brand, dispatch, format, guides, layoutEntry, logoUrl, logoUrls, pipeline, resources, size, slide, url } = props;
+  const { backingScale, brand, dispatch, format, guideLabelScale, guides, layoutEntry, logoUrl, logoUrls, pipeline, resources, size, slide, url } = props;
   const store = useToolcraftStore();
   // Bumped when a decoded image, video frame, media frame or vector arrives.
   const [mediaVersion, redraw] = useReducer((n: number) => n + 1, 0);
@@ -489,6 +495,7 @@ const SlideView = memo(function SlideView(props: SlideViewProps) {
         {
           brand,
           guides: guides ? format : null,
+          guideLabelScale,
           hiddenTextId,
           framedMedia: (layout.mediaFrames ?? []).flatMap((item) => {
             const source = framedSources.current.get(item.id);
@@ -508,7 +515,7 @@ const SlideView = memo(function SlideView(props: SlideViewProps) {
     } else {
       draw();
     }
-  }, [backingHeight, backingWidth, brand, format, guides, hiddenTextId, imageUrl, layout, logoUrl, logoUrls, mediaVersion, pipeline, resources, size, slide, videoFrame, videoUrl]);
+  }, [backingHeight, backingWidth, brand, format, guideLabelScale, guides, hiddenTextId, imageUrl, layout, logoUrl, logoUrls, mediaVersion, pipeline, resources, size, slide, videoFrame, videoUrl]);
 
   const slideId = slide.id;
   const onSelectSlide = props.onSelectSlide;
@@ -534,6 +541,9 @@ const SlideView = memo(function SlideView(props: SlideViewProps) {
         return <FrameSource key={`${item.id}:${item.assetId}`} item={item} url={props.urls.get(item.assetId)}
           kind={asset ? getMediaKind(asset) : "image"} time={props.timeSeconds} onSource={onSource} />;
       })}
+      {/* A first step on an empty working slide. HTML over the canvas, so it
+          never reaches renderSlide (preview = export). */}
+      {props.selected && slideIsBlank(slide, layout) && <p className={styles.emptyHint} data-posta-empty-hint="">Add text or media to start</p>}
       <SlideLabel count={props.slideCount} index={slide.index} missingFonts={missingFonts}
         onSelect={(additive) => props.onSelectSlide(slide.id, additive)} pressed={props.wholeSelected}
         slideId={slide.id} stride={slideStride(size.width) / size.width} />
@@ -566,6 +576,12 @@ const SlideView = memo(function SlideView(props: SlideViewProps) {
     </div>
   );
 });
+
+/** Nothing placed yet: no media, background, text box, shape, frame or logo. */
+function slideIsBlank(slide: Slide, layout: ReturnType<typeof readSlideLayout>): boolean {
+  return !slide.asset && slide.settings.background === null && !layout.texts.length
+    && !layout.vectors?.length && !layout.mediaFrames?.length && !layout.logos?.length;
+}
 
 /** Decode each media object independently, then feed the shared slide renderer. */
 function FrameSource({ item, url, kind, time, onSource }: {

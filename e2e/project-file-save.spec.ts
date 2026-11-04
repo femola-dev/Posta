@@ -55,13 +55,13 @@ async function savedManifest(page: Page) {
 
 test("cancelled Save dialog leaves the saved status and toast unchanged", async ({ page }) => {
   await installPicker(page); await openPosta(page); await chooseFormat(page, "Carousel");
-  await expect(status(page)).toHaveText("Only in this browser");
+  await expect(status(page)).toContainText("Only in this browser");
   await page.keyboard.press("ControlOrMeta+s");
   await expect(status(page)).toHaveText("Saving…");
   expect(await history(page)).toBeNull();
   expect(await page.evaluate(() => (window as unknown as SaveWindow).saveHarness.writes)).toBe(0);
   await page.evaluate(() => (window as unknown as SaveWindow).saveHarness.cancel());
-  await expect(status(page)).toHaveText("Only in this browser");
+  await expect(status(page)).toContainText("Only in this browser");
   expect(await history(page)).toBeNull();
   await expect(page.getByRole("status")).toHaveCount(0);
 });
@@ -128,7 +128,7 @@ test("failed writes and cancelled Save as preserve the last confirmed save", asy
   expect(await history(page)).toBe(firstHistory);
   expect(await savedManifest(page)).toEqual(first);
   await error.getByRole("button", { name: "OK", exact: true }).click();
-  await page.getByRole("button", { name: "App version" }).click();
+  await page.getByRole("button", { name: /^File menu/u }).click();
   await page.getByRole("menuitem", { name: "Save as…", exact: true }).click();
   await page.evaluate(() => (window as unknown as SaveWindow).saveHarness.cancel());
   await expect(status(page)).toContainText("Changed since last save");
@@ -144,7 +144,7 @@ test("a download is never recorded as a confirmed file save", async ({ page }) =
   await openPosta(page); await chooseFormat(page, "Carousel");
   const downloading = page.waitForEvent("download");
   await page.keyboard.press("ControlOrMeta+s"); await downloading;
-  await expect(status(page)).toHaveText("Only in this browser");
+  await expect(status(page)).toContainText("Only in this browser");
   await expect(page.getByRole("status")).toHaveText("Download started. Posta can't confirm whether you saved the file.");
   expect(await history(page)).toBeNull();
 });

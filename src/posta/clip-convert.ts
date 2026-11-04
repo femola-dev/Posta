@@ -148,7 +148,8 @@ async function convertWith(ffmpeg: FFmpeg, file: File, onProgress: (progress: Co
     await ffmpeg.mount(FFFSType.WORKERFS, { files: [file] }, mountPoint);
     mounted = true;
     const code = await ffmpeg.exec(convertArgs(input, output));
-    if (code !== 0) throw new Error(`"${file.name}" couldn't be converted (ffmpeg exit ${code}).`);
+    // The exit code means nothing to people; say what to try instead.
+    if (code !== 0) throw new Error(`"${file.name}" couldn't be converted. Export it again as an H.264 MP4 from your video app, then upload that.`);
     const data = await ffmpeg.readFile(output);
     if (typeof data === "string" || data.byteLength === 0) throw new Error(`"${file.name}" couldn't be converted.`);
     return new File([new Uint8Array(data)], convertedName(file.name), { type: "video/mp4" });

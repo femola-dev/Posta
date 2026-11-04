@@ -5,7 +5,7 @@
 // just added or picked, and asking the browser to keep storage once something
 // is uploaded. Mounted in the top-left chrome slot.
 
-import { useEffect } from "react";
+import { useEffect, useLayoutEffect } from "react";
 
 import { useToolcraftDispatch, useToolcraftSelector } from "@/toolcraft/runtime/react";
 import { useToolcraftStore } from "@/toolcraft/runtime/react/app-shell/toolcraft-store-context";
@@ -42,7 +42,9 @@ let sectionsCollapsedOnOpen = false;
 function CollapseSectionsOnOpenHost() {
   const store = useToolcraftStore();
   const dispatch = useToolcraftDispatch();
-  useEffect(() => {
+  // Before the first paint: sections never flash open, and nothing (a click,
+  // a test expanding sections) can land before the collapse.
+  useLayoutEffect(() => {
     if (sectionsCollapsedOnOpen) return;
     sectionsCollapsedOnOpen = true;
     for (const section of store.getState().schema.panels.controls?.sections ?? []) {

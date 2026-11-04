@@ -50,7 +50,9 @@ const targetStore: ProjectSaveTargetStore = {
 };
 
 function download(blob: Blob, name: string): void {
-  const url = URL.createObjectURL(blob), link = document.createElement("a");
+  // Not application/zip: Safari unzips a downloaded zip into a folder,
+  // which can't be opened as a project.
+  const url = URL.createObjectURL(blob.slice(0, blob.size, "application/octet-stream")), link = document.createElement("a");
   link.href = url; link.download = name; link.hidden = true;
   document.body.append(link);
   try { link.click(); } finally { link.remove(); window.setTimeout(() => URL.revokeObjectURL(url), 60_000); }

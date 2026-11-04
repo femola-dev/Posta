@@ -32,7 +32,7 @@ async function deleteFile(page: Page, name: string) {
   await expect.poll(async () => (await assets(page)).some((asset) => asset.fileName === name)).toBe(false);
 }
 async function storagePanel(page: Page) {
-  await page.getByRole("button", { name: "App version" }).click();
+  await page.getByRole("button", { name: /^File menu/u }).click();
   await page.getByRole("menuitem", { name: "Storage…", exact: true }).click();
   return page.getByRole("dialog", { name: "Storage", exact: true });
 }

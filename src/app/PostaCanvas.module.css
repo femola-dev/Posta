@@ -46,6 +46,17 @@
 
 .slideLabel:hover { color: var(--posta-text, #fff); }
 
+/* 24 screen px tall hit areas for the label and its ··· button, drawn as before. */
+.slideLabel,
+.slideMenuButton { position: relative; }
+.slideLabel::after,
+.slideMenuButton::after {
+  content: "";
+  inset: calc(-6px * var(--posta-ui, 1)) 0;
+  position: absolute;
+}
+.slideMenuButton::after { inset: calc(-4px * var(--posta-ui, 1)) calc(-2px * var(--posta-ui, 1)); }
+
 .slideLabel:focus-visible,
 .slideMenuButton:focus-visible { outline: calc(2px * var(--posta-ui, 1)) solid var(--ring, #4c9dff); outline-offset: 2px; }
 
@@ -84,3 +95,22 @@
 }
 
 .slideLabel[aria-pressed="true"] { color: #4c9dff; }
+
+/* "Add text or media to start" on an empty working slide, at screen size
+   (--posta-ui undoes the zoom) and below the guides' centre label. */
+.emptyHint {
+  position: absolute;
+  top: 60%;
+  left: 50%;
+  margin: 0;
+  padding: calc(6px * var(--posta-ui, 1)) calc(12px * var(--posta-ui, 1));
+  border-radius: calc(999px * var(--posta-ui, 1));
+  background: rgb(10 10 14 / 0.72);
+  color: #fafafa;
+  font-size: calc(13px * var(--posta-ui, 1));
+  line-height: 1.4;
+  white-space: nowrap;
+  pointer-events: none;
+  transform: translate(-50%, -50%);
+  z-index: 1;
+}

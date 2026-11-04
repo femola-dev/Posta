@@ -10,9 +10,21 @@ export function vectorRecolors(vector: VectorElement): boolean {
   return !!vector.svg && vector.svg.includes("currentColor") && !ownPaint.test(vector.svg);
 }
 
+// Video and GIF export ask for every vector's URL on every frame; the same
+// markup and colour always give the same URL, so build it once.
+const urls = new Map<string, string>();
+const maxUrls = 256;
+
 /** Icons are saved as library SVG markup, then tinted at render time. */
 export function vectorImageUrl(vector: VectorElement): string | null {
   if (!vector.svg) return null;
-  const svg = vector.svg.replaceAll("currentColor", vectorRecolors(vector) ? "#000" : vector.color);
-  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+  const color = vectorRecolors(vector) ? "#000" : vector.color;
+  const key = `${color}\n${vector.svg}`;
+  let url = urls.get(key);
+  if (url === undefined) {
+    url = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(vector.svg.replaceAll("currentColor", color))}`;
+    if (urls.size >= maxUrls) urls.delete(urls.keys().next().value!);
+    urls.set(key, url);
+  }
+  return url;
 }

@@ -82,7 +82,12 @@ function colored(media: DrawableSource, color: string, mode: "recolor" | "tint",
     if (surface.width !== w) surface.width = w;
     if (surface.height !== h) surface.height = h;
   } else {
-    surface = createSurface(w, h);
+    // Reuse this source's surface at its new size (zooming changes it every
+    // step) instead of allocating another canvas.
+    const reused = tintedSourceCache.get(media.source as object)?.surface;
+    surface = reused ?? createSurface(w, h);
+    if (surface.width !== w) surface.width = w;
+    if (surface.height !== h) surface.height = h;
   }
   const surfaceContext = surface.getContext("2d") as CanvasRenderingContext2D | null;
   if (!surfaceContext) return null;
@@ -144,6 +149,8 @@ export type SlideRenderInput = Readonly<{
   vectorSources?: ReadonlyMap<string, DrawableSource>;
   // Editor-only Instagram crop and safe-zone guides; never passed by export.
   guides?: SlideFormat | null;
+  // Editor-only: grows the guide labels when zoomed out so they stay readable.
+  guideLabelScale?: number;
   slide: Slide | null;
 }>;
 
@@ -508,7 +515,7 @@ export function renderSlide(
         drawSource(ctx, input.logo, placed.x, placed.y, placed.width, placed.height, input.layout.logoTint);
       }
     }
-    if (input.guides && input.guides !== "custom") drawGuides(ctx, width, height, input.guides);
+    if (input.guides && input.guides !== "custom") drawGuides(ctx, width, height, input.guides, input.guideLabelScale);
   } finally {
     ctx.restore();
   }

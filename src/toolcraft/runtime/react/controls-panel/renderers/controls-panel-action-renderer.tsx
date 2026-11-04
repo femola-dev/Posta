@@ -145,17 +145,21 @@ function RuntimePanelActions({
         <DropdownMenuTrigger
           render={<button className="posta-export-as" data-slot="panel-export-as" type="button" />}
         >
-          <span>Export as ...</span>
+          <span>Export as…</span>
           <span className="posta-raised-key" aria-hidden="true">
             <PanelAssetIcon size={16} src={panelIcons.chevronBottom} />
           </span>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="start" side="top" sideOffset={6}>
-          {visibleActions.map((action, index) => (
-            <DropdownMenuItem key={action.value} onClick={() => run(action.value)}>
-              {menuLabel(labels[index]!)}
-            </DropdownMenuItem>
-          ))}
+          {visibleActions.map((action, index) => {
+            const detail = exportMenuDetail?.(action, store.getState()) ?? null;
+            return (
+              <DropdownMenuItem aria-label={detail ? `${menuLabel(labels[index]!)}: ${detail}` : undefined} key={action.value} onClick={() => run(action.value)}>
+                {menuLabel(labels[index]!)}
+                {detail ? <span className="posta-export-detail">{detail}</span> : null}
+              </DropdownMenuItem>
+            );
+          })}
           {extra ? (
             <>
               <DropdownMenuSeparator />
@@ -177,7 +181,14 @@ export function installToolcraftExportMenuExtra(extra: (() => ToolcraftExportMen
   exportMenuExtra = extra;
 }
 
-// Posta: under "Export as ...", each item names only its output ("PNG",
+// Posta: a note beside an export item saying what it covers ("Slide 2",
+// "Every slide, in one .zip"); read when the menu opens.
+let exportMenuDetail: ((action: ToolcraftActionSchema, state: ReadonlyToolcraftState) => string | null) | undefined;
+export function installToolcraftExportMenuDetail(detail: typeof exportMenuDetail): void {
+  exportMenuDetail = detail;
+}
+
+// Posta: under "Export as…", each item names only its output ("PNG",
 // "MP4", "All slides"), not "Export PNG".
 function menuLabel(label: string): string {
   const short = label.replace(/^Export\s+/iu, "");

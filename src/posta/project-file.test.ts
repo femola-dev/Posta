@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
-import { describe, expect, it, vi } from "vitest";
-import { blobCrc32, crc32, gatherProjectResources, projectFileName, readProjectArchive, workspaceResourceRefs, writeProjectArchive, type PostaProject } from "./project-file";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { blobCrc32, clearResourceCrcCache, crc32, gatherProjectResources, projectFileName, readProjectArchive, workspaceResourceRefs, writeProjectArchive, type PostaProject } from "./project-file";
 import { maxProjectBytes } from "./project-limits";
 
 const resource = { ref: "image-ref", blob: new Blob(["image bytes"]), contentType: "image/png", dependencies: ["font-ref"] };
@@ -14,6 +14,19 @@ async function altered(edit: (manifest: Record<string, unknown>, files: Record<s
   return new Blob([zipSync(files, { level: deflate ? 6 : 0 })]);
 }
 describe("project archives", () => {
+  // Refs are content hashes in Posta; these tests reuse one ref for different bytes.
+  beforeEach(() => clearResourceCrcCache());
+  it("reads each resource's bytes for its CRC once, then reuses it on later saves", async () => {
+    const blob = new Blob(["image bytes"]);
+    const slice = vi.spyOn(blob, "slice");
+    const media = { ...project, resources: [{ ...resource, blob, dependencies: [] }] };
+    await writeProjectArchive(media);
+    const reads = slice.mock.calls.length;
+    expect(reads).toBeGreaterThan(0);
+    const again = await writeProjectArchive(media);
+    expect(slice.mock.calls.length).toBe(reads);
+    expect(await (await readProjectArchive(again)).resources[0]!.blob.text()).toBe("image bytes");
+  });
   it("rejects forged expanded sizes before building a large output Blob", async () => {
     const bytes = zipSync({ "project.json": new Uint8Array(32 * 1024 * 1024).fill(32) }, { level: 6 });
     const view = new DataView(bytes.buffer);

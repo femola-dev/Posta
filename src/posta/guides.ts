@@ -118,7 +118,12 @@ function tracePolygon(ctx: CanvasRenderingContext2D, points: readonly Point[]): 
   ctx.closePath();
 }
 
-function drawPill(ctx: CanvasRenderingContext2D, label: GuideLabel, unit: number): void {
+function drawPill(ctx: CanvasRenderingContext2D, label: GuideLabel, baseUnit: number, labelScale: number, frameWidth: number): void {
+  // Zoomed out, a 22 px label is a few screen pixels: scale it up, but keep
+  // the pill inside the slide.
+  ctx.font = `500 ${22 * baseUnit}px system-ui, -apple-system, sans-serif`;
+  const baseWidth = ctx.measureText(label.text).width + 40 * baseUnit;
+  const unit = baseUnit * Math.max(1, Math.min(labelScale, (frameWidth * 0.92) / baseWidth));
   ctx.font = `500 ${22 * unit}px system-ui, -apple-system, sans-serif`;
   const textWidth = ctx.measureText(label.text).width;
   const height = 46 * unit;
@@ -150,7 +155,7 @@ function drawPill(ctx: CanvasRenderingContext2D, label: GuideLabel, unit: number
   ctx.fillText(label.text, label.x, label.y + unit);
 }
 
-export function drawGuides(ctx: CanvasRenderingContext2D, width: number, height: number, format: SlideFormat): void {
+export function drawGuides(ctx: CanvasRenderingContext2D, width: number, height: number, format: SlideFormat, labelScale = 1): void {
   const unit = width / 1080;
   const geometry = guideGeometry(format, width, height);
   ctx.save();
@@ -178,6 +183,6 @@ export function drawGuides(ctx: CanvasRenderingContext2D, width: number, height:
   ctx.beginPath();
   tracePolygon(ctx, geometry.safeZone);
   ctx.stroke();
-  for (const label of geometry.labels) drawPill(ctx, label, unit);
+  for (const label of geometry.labels) drawPill(ctx, label, unit, labelScale, width);
   ctx.restore();
 }

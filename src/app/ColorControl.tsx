@@ -42,7 +42,7 @@ export function ColorControl({ dispatch, state }: ToolcraftCustomControlRenderer
   if (refs.length === 0 && !backgroundMedia) {
     return <fieldset aria-label="Color (select something on the slide to use it)" className={`${styles.placeholderSet} ${styles.colorBlock}`} data-posta-color="placeholder" disabled>
       <div className={styles.colorRow}>
-        <div className={styles.grow}><ColorOpacity hex="#FFFFFF" name="Color Picker" onValueChange={() => undefined} opacity={100} /></div>
+        <div className={styles.grow}><ColorOpacity hex="#FFFFFF" name="Color" onValueChange={() => undefined} opacity={100} /></div>
         <span className={styles.eyedropperTrack}>
           <button aria-label="Pick a color from the screen" className={styles.eyedropper} type="button"><PanelAssetIcon size={16} src={eyedropperIcon} /></button>
         </span>
@@ -105,7 +105,7 @@ export function ColorControl({ dispatch, state }: ToolcraftCustomControlRenderer
       <div className={styles.grow}>
         <ColorOpacity
           hex={hex}
-          name={isTint ? "Tint" : "Color Picker"}
+          name={isTint ? "Tint" : "Color"}
           onValueChange={(value, meta) => {
             const group = gestureGroup(meta, "posta-color");
             if (value.opacity !== opacity) {

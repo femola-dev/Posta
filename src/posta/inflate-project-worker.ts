@@ -1,4 +1,5 @@
-import { inflateEntrySlices } from "./inflate-project-entry";
+// The decoder (fflate) loads only when a compressed entry is opened here.
+const inflateEntrySlices = (blob: Blob, limit: number) => import("./inflate-project-entry").then((module) => module.inflateEntrySlices(blob, limit));
 
 export function inflateProjectEntry(blob: Blob, limit: number): Promise<Blob> {
   if (blob.size <= 64 * 1024 && limit <= 256 * 1024) return inflateEntrySlices(blob, limit);

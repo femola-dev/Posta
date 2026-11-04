@@ -1,14 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import {
-  archivedBuildHost,
-  compareVersions,
-  latestPostaVersion,
-  postaVersions,
-  readArchivedBuildRedirect,
-  readRunningBuild,
-  resolveBuildUrl,
-} from "./versions";
+import { archivedBuildHost, compareVersions, latestPostaVersion, postaVersions, readArchivedBuildRedirect, readRunningBuild, resolveBuildUrl, publicReleaseNotes } from "./versions";
 
 const latestHost = { hostname: "localhost", port: "3002", protocol: "http:" };
 const archiveHost = { hostname: "v0-1-0-0.localhost", port: "3002", protocol: "http:" };
@@ -63,5 +55,14 @@ describe("posta versions", () => {
     expect(readArchivedBuildRedirect("/", "/builds/v0.3.10.0/")).toBe("/builds/v0.3.10.0/index.html");
     expect(readArchivedBuildRedirect("/", "/")).toBeNull();
     expect(readArchivedBuildRedirect("/builds/v0.0.0.0/", "/builds/v0.0.0.0/")).toBeNull();
+  });
+});
+
+describe("public release notes", () => {
+  it("lists only the newest releases, newest first, without developer names", () => {
+    const notes = publicReleaseNotes();
+    expect(notes).toHaveLength(5);
+    expect(notes[0]!.version).toBe(latestPostaVersion);
+    for (const note of notes) expect(note.summary).not.toMatch(/Toolcraft|Iconify|Mediabunny|IndexedDB|Figma|Phosphor|\/app\//u);
   });
 });

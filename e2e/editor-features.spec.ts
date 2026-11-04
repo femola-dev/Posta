@@ -43,7 +43,7 @@ test("layer arrangement, opacity and temporary spacing rulers", async ({page}) =
   await expect(page.locator('[data-posta-spacing] text')).toHaveCount(4);
   await page.keyboard.up('Shift');
   await expect(page.locator('[data-posta-spacing]')).toHaveCount(0);
-  const opacity = selectionPanel(page).getByRole('textbox', {name:'Color Picker opacity', exact:true});
+  const opacity = selectionPanel(page).getByRole('textbox', {name:'Color opacity', exact:true});
   await opacity.fill('0'); await opacity.press('Enter');
   await expect(opacity).toHaveValue('0');
   await reloadPosta(page);
@@ -86,4 +86,10 @@ test("clicking empty slide space selects that slide for GIF export and deletion"
   await selectSlide(page, 2);
   await page.keyboard.press('Delete');
   await expect(page.locator('[data-posta-slide]')).toHaveCount(2);
+});
+
+test("a HEIC photo the browser can't open is named, with what to do instead", async ({ page }) => {
+  await openPosta(page);
+  await page.locator("input[data-posta-media-input]").setInputFiles({ buffer: Buffer.from("not really a photo"), mimeType: "image/heic", name: "IMG_0001.HEIC" });
+  await expect(page.getByText('"IMG_0001.HEIC" is a HEIC photo, which this browser can\'t open. Save it as JPEG or PNG, then upload it again.')).toBeVisible();
 });

@@ -105,8 +105,8 @@ export function SlidesControl({ dispatch, state }: ToolcraftCustomControlRendere
       </div> : null}
       <p className={styles.hint}>
         {deck.format !== "custom" && sizeMatches(deck.format)
-          ? `Instagram ${slideFormats[deck.format].label.toLowerCase()} : ${size.width} × ${size.height} px`
-          : `Custom : ${size.width} × ${size.height} px`}
+          ? `Instagram ${slideFormats[deck.format].label.toLowerCase()}: ${size.width} × ${size.height} px`
+          : `Custom: ${size.width} × ${size.height} px`}
       </p>
 
       {pending !== null ? (

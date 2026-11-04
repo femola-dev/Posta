@@ -66,6 +66,16 @@ function thumbnailFor(asset: MediaAsset & { resourceRef?: string }, resolve: Res
   return pending;
 }
 
+/** Releases the thumbnails of files no longer in the library (their object URLs). */
+export function pruneMediaThumbnails(assets: readonly (MediaAsset & { resourceRef?: string })[]): void {
+  const keep = new Set(assets.map((asset) => asset.resourceRef ?? asset.id));
+  for (const [key, pending] of thumbnails) {
+    if (keep.has(key)) continue;
+    thumbnails.delete(key);
+    void pending.then((url) => { if (url) URL.revokeObjectURL(url); });
+  }
+}
+
 export function MediaThumbnail({ asset }: Readonly<{ asset: MediaAsset }>) {
   const coordinator = useToolcraftSourceAssetCoordinator();
   const [url, setUrl] = useState<string | null>(null);

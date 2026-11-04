@@ -1,7 +1,7 @@
 // The version chip in the top-left corner of the canvas (Figma, Personal
 // Brand 113:8220): "Posta v…" on a dark chip whose key rises on hover. It
-// opens the release menu: every release with its date and summary, newest
-// first. Locally, picking one opens its frozen copy (or the latest build);
+// opens the File menu (Save, Open project, Storage) and the release list:
+// every release with its date and summary, newest first. Locally, picking one opens its frozen copy (or the latest build);
 // the deployed site (npm run build:deploy) ships only the latest build, so
 // there the list is a read-only release history.
 
@@ -20,7 +20,7 @@ import {
 } from "@/toolcraft/ui";
 
 import { openPostaBuild } from "../posta/build-navigation";
-import { compareVersions, latestPostaVersion, postaVersions, readRunningBuild } from "../posta/versions";
+import { compareVersions, latestPostaVersion, postaVersions, publicReleaseNotes, readRunningBuild } from "../posta/versions";
 import styles from "./VersionMenu.module.css";
 import { chooseProject, projectShortcut, requestSave, showStorage, useProjectUI } from "./project-ui";
 import safetyStyles from "./ProjectSafety.module.css";
@@ -40,12 +40,15 @@ export function VersionMenu() {
   const { saving, reading, opening } = useProjectUI();
   const running = readRunningBuild(import.meta.env.BASE_URL);
   const runningVersion = running === "latest" ? latestPostaVersion : running;
-  const newestFirst = [...postaVersions].sort((a, b) => compareVersions(b.version, a.version));
+  // Locally every frozen build can be opened; the deployed site lists only
+  // the newest releases, in plain words (versions.ts).
+  const newestFirst = frozenBuildsShipped ? [...postaVersions].sort((a, b) => compareVersions(b.version, a.version)) : publicReleaseNotes();
 
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
-        render={<button aria-label="App version" className={`posta-chip ${styles.chip}`} data-posta-version-menu="" type="button" />}
+        // Save, Open and Storage live here too: name the menu for them, not only the version.
+        render={<button aria-label={`File menu: save, open, storage and versions (Posta v${runningVersion})`} className={`posta-chip ${styles.chip}`} data-posta-version-menu="" title="Save, open, storage and versions" type="button" />}
       >
         <span className={`posta-key ${styles.key}`} data-posta-version-pill="">
           <span className={styles.name}>Posta</span>{" "}
@@ -56,6 +59,7 @@ export function VersionMenu() {
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className={styles.menu} sideOffset={6}>
         <DropdownMenuGroup>
+          <DropdownMenuLabel>File</DropdownMenuLabel>
           <DropdownMenuItem disabled={saving || opening} onClick={() => void requestSave()}>{projectFileSaveSupported() ? "Save" : "Download a copy"} <span className={safetyStyles.shortcut}>{projectShortcut}S</span></DropdownMenuItem>
           {projectFileSaveSupported() && <>
             <DropdownMenuItem disabled={saving || opening} onClick={() => void requestSave({ saveAs: true })}>Save as…</DropdownMenuItem>
@@ -66,7 +70,7 @@ export function VersionMenu() {
         </DropdownMenuGroup>
         <DropdownMenuSeparator />
         <DropdownMenuGroup>
-          <DropdownMenuLabel>{frozenBuildsShipped ? "Versions" : "Release history"}</DropdownMenuLabel>
+          <DropdownMenuLabel>{frozenBuildsShipped ? "Versions" : "What's new"}</DropdownMenuLabel>
           {running === "latest" ? null : (
             <>
               <DropdownMenuItem onClick={() => openPostaBuild("latest")}>

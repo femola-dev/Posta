@@ -15,6 +15,8 @@ export const ToolcraftPersistenceBackupContext = React.createContext<{
   isOpening: () => boolean;
   subscribeOpening: (listener: () => void) => () => void;
   saveLabel?: string;
+  /** Posta: replaces the "Site data is blocked" text when storage didn't answer in time. */
+  unavailableDescription?: () => string | undefined;
 } | null>(null);
 const noOpeningSubscription = () => () => undefined;
 const notOpening = () => false;
@@ -53,6 +55,12 @@ export function ToolcraftPersistenceConflictNotice() {
     else if (status.status !== "pending") setFailure(null);
   }, [status]);
 
+  const saveCopy = () => {
+    if (!backup) return;
+    setSaving(true); setMessage("");
+    void backup.save().then(setMessage, (error: unknown) => setMessage(error instanceof Error ? error.message : "Couldn't save a copy. Please try again.")).finally(() => setSaving(false));
+  };
+
   if (opening) return null;
   if (failure === "stale-snapshot") {
     return (
@@ -65,9 +73,17 @@ export function ToolcraftPersistenceConflictNotice() {
       >
         <AlertTitle>Saving paused</AlertTitle>
         <AlertDescription>
-          Another tab changed this workspace. Reload to open it; this tab's changes are lost.
+          {backup
+            ? "Another tab changed this workspace. Save this tab's work to a file to keep it, then reload to open the newer work."
+            : "Another tab changed this workspace. Reload to open it; this tab's changes are lost."}
         </AlertDescription>
-        <Button onClick={() => window.location.reload()} size="sm">Reload</Button>
+        {/* Posta fork: Reload alone threw this tab's edits away; the other
+            failure notices already offered a copy. */}
+        <div className="flex gap-2">
+          {backup && <Button disabled={saving} onClick={saveCopy} size="sm">{saving ? "Saving…" : backup.saveLabel ?? "Save a copy"}</Button>}
+          <Button onClick={() => window.location.reload()} size="sm" variant={backup ? "outline" : "default"}>Reload</Button>
+        </div>
+        {message && <p role="status">{message}</p>}
       </Alert>
     );
   }
@@ -83,11 +99,8 @@ export function ToolcraftPersistenceConflictNotice() {
       variant="destructive"
     >
       <AlertTitle>{copy.title}</AlertTitle>
-      <AlertDescription>{copy.description}</AlertDescription>
-      {backup && <Button disabled={saving} onClick={() => {
-        setSaving(true); setMessage("");
-        void backup.save().then(setMessage, (error: unknown) => setMessage(error instanceof Error ? error.message : "Couldn't save a copy. Please try again.")).finally(() => setSaving(false));
-      }} size="sm">{saving ? "Saving…" : backup.saveLabel ?? "Save a copy"}</Button>}
+      <AlertDescription>{(failure === "unavailable" && backup?.unavailableDescription?.()) || copy.description}</AlertDescription>
+      {backup && <Button disabled={saving} onClick={saveCopy} size="sm">{saving ? "Saving…" : backup.saveLabel ?? "Save a copy"}</Button>}
       {message && <p role="status">{message}</p>}
     </Alert>
   );

@@ -75,7 +75,7 @@ test("Selection follows what is selected: one Position & size, one Color, a Dele
   await settledCanvasHash(page);
   let hash = await readSlideHash(page, 1);
   // Toolcraft's own color control.
-  const hex = selection.getByRole("textbox", { exact: true, name: "Color Picker hex" });
+  const hex = selection.getByRole("textbox", { exact: true, name: "Color hex" });
   await hex.fill("#00ff00");
   await hex.press("Enter");
   await expect.poll(() => readSlideHash(page, 1)).not.toBe(hash);
@@ -138,7 +138,7 @@ test("Shapes and Icons are separate popovers, and inserting opens a collapsed Se
   expect(offsite).toEqual([]);
   // A square icon stays square.
   await expect(selectionPanel(page).getByRole("textbox", { exact: true, name: "Height" })).toHaveValue("240");
-  await expect(selectionPanel(page).getByRole("textbox", { exact: true, name: "Color Picker hex" })).toBeVisible();
+  await expect(selectionPanel(page).getByRole("textbox", { exact: true, name: "Color hex" })).toBeVisible();
 });
 
 test("Shapes > Upload SVG inserts an uploaded SVG, cleaned and in its own proportions", async ({ page }) => {
@@ -161,7 +161,7 @@ test("Brand holds the logos and fonts", async ({ page }) => {
   await openPosta(page);
   const brand = await openBrand(page);
   await expect(brand.getByRole("button", { exact: true, name: "Upload Logo" })).toBeVisible();
-  await expect(brand.getByRole("button", { exact: true, name: "Upload Font file" })).toBeVisible();
+  await expect(brand.getByRole("button", { exact: true, name: "Upload Font File" })).toBeVisible();
 });
 
 test("Icons: Phosphor only, 50 to start in categories, six styles, one category at a time, and search", async ({ page }) => {
@@ -215,7 +215,7 @@ test("Selection's color swatch opens the picker just outside the panel", async (
   const selection = selectionPanel(page);
   // Let the panel finish scrolling to Selection before clicking in it.
   await waitForSelectionReveal(page);
-  await selection.getByRole("button", { exact: true, name: "Pick Color Picker" }).click();
+  await selection.getByRole("button", { exact: true, name: "Pick Color" }).click();
   const popup = page.locator(".posta-color-popup");
   await expect(popup).toContainText("Colour Picker");
   // 8 px left of the panel, opening in HEX with the opacity beside it.
@@ -225,7 +225,7 @@ test("Selection's color swatch opens the picker just outside the panel", async (
     return Math.round(panel.x - (box.x + box.width));
   }).toBe(8);
   await expect(popup.getByRole("textbox", { exact: true, name: "Hex color" })).toBeVisible();
-  await expect(popup.getByRole("textbox", { exact: true, name: "Color Picker opacity" })).toBeVisible();
+  await expect(popup.getByRole("textbox", { exact: true, name: "Color opacity" })).toBeVisible();
   await settledCanvasHash(page);
   const before = await readSlideHash(page, 1);
   // Clicking in the color area recolors the shape.
@@ -311,7 +311,7 @@ test("Color is one row, swatch, hex and opacity, with the eyedropper beside it",
   await insertVector(page, "Shapes", "Rectangle");
   const color = page.locator("[data-posta-color]");
   await expect(color).not.toContainText("Color Picker");
-  const hex = color.getByRole("textbox", { exact: true, name: "Color Picker hex" });
+  const hex = color.getByRole("textbox", { exact: true, name: "Color hex" });
   await expect(hex).not.toHaveValue(/12AB34/iu);
   const before = await readSlideHash(page, 1);
   await color.getByRole("button", { exact: true, name: "Pick a color from the screen" }).click();
@@ -327,8 +327,8 @@ test("without the browser's eyedropper (Safari, Firefox), the eyedropper picks a
   await setGuides(page, false);
   await insertVector(page, "Shapes", "Rectangle");
   const color = page.locator("[data-posta-color]");
-  const hex = color.getByRole("textbox", { exact: true, name: "Color Picker hex" });
-  await commitField(page, color, "Color Picker hex", "12AB34");
+  const hex = color.getByRole("textbox", { exact: true, name: "Color hex" });
+  await commitField(page, color, "Color hex", "12AB34");
   await expect(hex).toHaveValue(/12AB34/iu);
   const rectangle = (await page.locator("[data-posta-vector]").first().boundingBox())!;
   await insertVector(page, "Shapes", "Ellipse");
@@ -366,4 +366,94 @@ test("a toolbar or playback tooltip shows outside its chip, drawn above every fr
     expect(onTop).toBe(true);
     await page.mouse.move(0, 400);
   }
+});
+
+test("Tab never lands on controls hidden in a collapsed section", async ({ browser }) => {
+  // Without motion the collapse has no transition, so the hidden body stays mounted.
+  const page = await browser.newPage({ reducedMotion: "reduce" });
+  await openPosta(page);
+  const panel = page.locator("[data-toolcraft-controls-panel-shell]");
+  await panel.getByRole("button", { exact: true, name: "Collapse Slides section" }).click();
+  await expect(panel.locator('[data-slot="panel-section-collapsible-body"][data-collapsed="true"]').first()).toBeAttached();
+  await panel.getByRole("button", { exact: true, name: "Expand Slides section" }).focus();
+  const landedInHidden: string[] = [];
+  for (let i = 0; i < 40; i += 1) {
+    await page.keyboard.press("Tab");
+    const hidden = await page.evaluate(() => document.activeElement?.closest('[data-slot="panel-section-collapsible-body"][data-collapsed="true"]') ? document.activeElement.outerHTML.slice(0, 80) : null);
+    if (hidden) landedInHidden.push(hidden);
+  }
+  expect(landedInHidden).toEqual([]);
+  await page.close();
+});
+
+test("an empty working slide says how to start, until something is on it", async ({ page }) => {
+  await openPosta(page);
+  const hint = page.locator("[data-posta-slide='1'] [data-posta-empty-hint]");
+  await expect(hint).toHaveText("Add text or media to start");
+  // Screen-size text at any zoom, and never part of the slide canvas.
+  expect(await hint.evaluate((node) => parseFloat(getComputedStyle(node).fontSize) * node.getBoundingClientRect().width / (node as HTMLElement).offsetWidth)).toBeGreaterThanOrEqual(12);
+  await insertPanel(page).getByRole("button", { exact: true, name: "Add text" }).click();
+  await expect(hint).toHaveCount(0);
+});
+
+test("field labels such as Position and Effect read at 4.5:1 or more", async ({ page }) => {
+  await openPosta(page);
+  await insertPanel(page).getByRole("button", { exact: true, name: "Add text" }).click();
+  await page.keyboard.type("Hi");
+  await page.keyboard.press("Escape");
+  const ratios = await page.evaluate(() => {
+    const luminance = ([r, g, b]: number[]) => [r, g, b].map((v) => { const c = v! / 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; }).reduce((sum, c, i) => sum + c * [0.2126, 0.7152, 0.0722][i]!, 0);
+    const result: Record<string, number> = {};
+    for (const label of document.querySelectorAll<HTMLElement>('[data-slot="template-field-label-text"]')) {
+      const name = label.textContent?.trim() ?? "";
+      if (name !== "Position" && name !== "Effect") continue;
+      let alpha = 1;
+      for (let node: HTMLElement | null = label; node; node = node.parentElement) alpha *= Number(getComputedStyle(node).opacity);
+      const probe = document.createElement("canvas").getContext("2d")!;
+      probe.fillStyle = getComputedStyle(label).color;
+      probe.fillRect(0, 0, 1, 1);
+      const [r, g, b, a] = probe.getImageData(0, 0, 1, 1).data;
+      alpha *= a! / 255;
+      // The panel surface is #0a0a0e.
+      const mixed = [r!, g!, b!].map((v, i) => v * alpha + [10, 10, 14][i]! * (1 - alpha));
+      result[name] = (luminance(mixed) + 0.05) / (luminance([10, 10, 14]) + 0.05);
+    }
+    return result;
+  });
+  expect(Object.keys(ratios).sort()).toEqual(["Effect", "Position"]);
+  for (const ratio of Object.values(ratios)) expect(ratio).toBeGreaterThanOrEqual(4.5);
+});
+
+test("small controls take clicks across a 24 px area (Position cells across their full 22 px pitch)", async ({ page }) => {
+  await openPosta(page);
+  await insertPanel(page).getByRole("button", { exact: true, name: "Add text" }).click();
+  await page.keyboard.type("Hi");
+  await page.keyboard.press("Escape");
+  // Whether presses `size / 2 - 1` px above and below the centre still land on the control.
+  const reaches = (selector: string, size: number) => page.locator(selector).first().evaluate((element, size) => {
+    element.scrollIntoView({ block: "center" });
+    const box = element.getBoundingClientRect();
+    const cx = box.x + box.width / 2, cy = box.y + box.height / 2, reach = size / 2 - 1;
+    return [-reach, reach].every((dy) => { const hit = document.elementFromPoint(cx, cy + dy); return !!hit && (hit === element || element.contains(hit)); });
+  }, size);
+  expect(await reaches('[data-slot="tooltip-trigger"][aria-label$=" help"]', 24)).toBe(true);
+  expect(await reaches("[data-posta-slide='1'] [aria-label='Select slide 1']", 24)).toBe(true);
+  expect(await reaches("[data-posta-slide='1'] [aria-label='Slide 1 options']", 24)).toBe(true);
+  expect(await reaches(".posta-anchor-cell", 22)).toBe(true);
+});
+
+test("the Icons list never ends on a category title without its icons", async ({ page }) => {
+  await openPosta(page);
+  await insertPanel(page).getByRole("button", { exact: true, name: "Icons" }).click();
+  const results = page.getByRole("group", { exact: true, name: "Icons" });
+  await expect(results.locator("[data-posta-icon-cluster]").first().getByRole("button").first()).toBeVisible();
+  const cut = await results.evaluate((list) => {
+    const bottom = list.getBoundingClientRect().bottom;
+    return [...list.querySelectorAll("[data-posta-icon-cluster]")].filter((cluster) => {
+      const title = cluster.firstElementChild!.getBoundingClientRect();
+      const firstTile = cluster.querySelector("button")!.getBoundingClientRect();
+      return title.top < bottom && firstTile.bottom > bottom + 0.5;
+    }).map((cluster) => cluster.getAttribute("aria-label"));
+  });
+  expect(cut).toEqual([]);
 });

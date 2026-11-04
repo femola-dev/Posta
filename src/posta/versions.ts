@@ -10,9 +10,21 @@
 // See "Versioning" in CHANGELOG.md.
 export type PostaVersion = Readonly<{
   date: string;
+  // For the team: may name libraries and storage. The deployed site shows
+  // `notes` instead when a summary needs plain words.
+  notes?: string;
   summary: string;
   version: string;
 }>;
+
+/** The deployed site lists only the newest releases, in plain words. */
+export const publicReleaseCount = 5;
+export function publicReleaseNotes(versions: readonly PostaVersion[] = postaVersions): { date: string; summary: string; version: string }[] {
+  return [...versions]
+    .sort((a, b) => compareVersions(b.version, a.version))
+    .slice(0, publicReleaseCount)
+    .map(({ date, notes, summary, version }) => ({ date, summary: notes ?? summary, version }));
+}
 
 export const postaVersions: readonly PostaVersion[] = [
   {
@@ -167,6 +179,7 @@ export const postaVersions: readonly PostaVersion[] = [
   },
   {
     date: "2026-10-28",
+    notes: "A new home page with a liquid Posta wordmark and a turning ring of cards, and tooltips that no longer cover their buttons.",
     summary: "A landing page at / with a gooey Posta wordmark and a turning ring of cards; the editor moves to /app/, and toolbar and playback tooltips show clear of their chips.",
     version: "0.4.7.0",
   },
@@ -177,13 +190,21 @@ export const postaVersions: readonly PostaVersion[] = [
   },
   {
     date: "2026-10-28",
+    notes: "Icons come with Posta: Insert > Icons searches on your device, works offline and sends nothing to another site.",
     summary: "Phosphor icons come with the app: Insert > Icons searches Phosphor's names and tags on your device and works offline, with no calls to Iconify.",
     version: "0.4.8.0",
   },
   {
     date: "2026-11-03",
+    notes: "Save your project to a file and open it again later, a 500 MB project limit, a way to free space from deleted files, and smoother large uploads.",
     summary: "Editable project files with confirmed same-file saves, a 500 MB project limit, safe storage cleanup and smoother large uploads.",
     version: "0.4.9.0",
+  },
+  {
+    date: "2026-11-04",
+    notes: "A second tab no longer pauses saving, a liquid homepage wordmark, a File menu and clearer Export choices, a phone screen that offers to share the link, and smoother editing in big projects.",
+    summary: "Second tabs only pause saving when they change the work, a liquid wordmark with a Cleanness setting, a File menu and labelled exports, a phone gate with Share link, and fewer redraws and lighter saves.",
+    version: "0.4.10.0",
   },
 ];
 

@@ -48,7 +48,7 @@ export async function exportAllSlides(context: ToolcraftPanelActionContext): Pro
       session.signal.throwIfAborted();
     }
     session.reportProgress(0.97, "Zipping");
-    const zip = zipFiles(entries);
+    const zip = await zipFiles(entries);
     session.signal.throwIfAborted();
     downloadToolcraftArtifact({
       blob: new Blob([zip as BlobPart], { type: "application/zip" }),

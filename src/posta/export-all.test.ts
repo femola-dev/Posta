@@ -44,8 +44,8 @@ describe("Export all slides", () => {
     expect(selectedSlideBaseFileName(deck({}, {}), [])).toBe("posta-01");
   });
 
-  it("zips the files in slide order", () => {
-    const zip = zipFiles([
+  it("zips the files in slide order", async () => {
+    const zip = await zipFiles([
       { bytes: new Uint8Array([1]), name: "posta-01.png" },
       { bytes: new Uint8Array([2, 2]), name: "posta-02.mp4" },
       { bytes: new Uint8Array([3]), name: "posta-03.png" },

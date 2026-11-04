@@ -126,14 +126,20 @@ async function readSiteHeaders(): Promise<[string, string][]> {
 
 /**
  * The deploy build copies only public/_headers (Cloudflare's response
- * headers), not the 90+ MB of frozen builds; `vite preview` sends the same
+ * headers) and writes _redirects, not the 90+ MB of frozen builds; `vite preview` sends the same
  * headers, so the CSP can be checked locally before deploying.
  */
 function postaSiteHeadersPlugin(): Plugin {
   return {
     name: "posta-site-headers",
     async generateBundle() {
-      if (deployBuild) this.emitFile({ fileName: "_headers", source: await fs.readFile(headersFile, "utf8"), type: "asset" });
+      if (!deployBuild) return;
+      this.emitFile({ fileName: "_headers", source: await fs.readFile(headersFile, "utf8"), type: "asset" });
+      // The deployed site has no frozen copies, so an old /builds/v<N>/ link
+      // would get the landing page from the single-page fallback (and Get
+      // Started would loop back to it). Cloudflare's _redirects sends it to the
+      // current editor instead; landing.ts does the same if it is ever missed.
+      this.emitFile({ fileName: "_redirects", source: "/builds/* /app/ 302\n", type: "asset" });
     },
     async configurePreviewServer(server) {
       const headers = await readSiteHeaders();

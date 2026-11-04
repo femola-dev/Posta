@@ -1,12 +1,16 @@
 // The landing page's two motions (index.html):
 // - the card ring turns slowly; scrolling (the page itself never moves) spins
 //   it forwards or backwards with the scroll;
-// - blobs drift through the wordmark in a loop and a gooey SVG filter (blur,
-//   then a hard alpha threshold) melts them together; pointing at the word
-//   turns the melt up.
-// Both animate one transform or a few SVG attributes per frame, and stop
-// entirely for prefers-reduced-motion.
+// - a moving displacement field makes the actual letter outlines flow;
+//   optional blobs merge into the edges through blur and an alpha threshold.
+//   Pointing at the word turns the melt up.
+// The ring turns one composited transform every frame. The melt re-rasterises
+// two SVG filters whenever an attribute changes, so it updates at most
+// meltFps times a second (fewer on phones), writes only attributes whose
+// value changed, and pauses while the wordmark is off screen (browsers already
+// stop frames in hidden tabs). Both stop entirely for prefers-reduced-motion.
 import "./landing.css";
+import { defaultGooSettings, gooPresets, gooSettingsKey, maxGooBlobs, readGooSettings, type GooSettings } from "./goo-settings";
 
 // Ring: one turn in 90 s, clockwise. Scrolling down spins it on clockwise and
 // scrolling up spins it back, up to 90°/s either way, which eases away; it
@@ -19,11 +23,12 @@ const ringTurnaroundSeconds = 0.8;
 
 // Wordmark: a gentle melt all the time, a strong one while pointed at. The
 // hover amount eases in quickly and back out slowly, like thick liquid.
-const restLook = { blobScale: 0.7, blur: 1.8, speed: 1, wobble: 3 };
-// Above ~4.5 the blur eats the t's thin crossbar and Chrome draws seams there.
-const hoverLook = { blobScale: 1.15, blur: 4.5, speed: 1.8, wobble: 10 };
 const hoverInSeconds = 0.45;
 const hoverOutSeconds = 0.9;
+// The flow moves under a pixel per update at these rates, so the look holds;
+// each skipped update saves a full filter repaint.
+const meltFps = 30;
+const lightMeltFps = 20;
 
 /** [time 0–1, x, y, radius] in the wordmark's 686 × 238 glyph box. */
 type BlobKey = readonly [number, number, number, number];
@@ -32,11 +37,11 @@ type BlobKey = readonly [number, number, number, number];
 type BlobLoop = Readonly<{ keys: readonly BlobKey[]; seconds: number }>;
 
 // Each loop goes back through a stroke with a small radius, so a blob never
-// leaves a speck. The periods differ, so the three never repeat together.
+// leaves a speck. The periods differ, so they never repeat together.
 const blobLoops: readonly BlobLoop[] = [
   {
     // Swells out of the P's shoulder, bridges over to the o and sinks into its top.
-    keys: [[0, 200, 110, 4], [0.2, 150, 70, 10], [0.4, 175, 40, 20], [0.65, 235, 55, 18], [0.85, 250, 80, 8], [1, 200, 110, 4]],
+    keys: [[0, 200, 110, 4], [0.2, 174, 60, 10], [0.4, 175, 40, 20], [0.65, 235, 55, 18], [0.85, 250, 80, 8], [1, 200, 110, 4]],
     seconds: 9,
   },
   {
@@ -49,9 +54,15 @@ const blobLoops: readonly BlobLoop[] = [
     keys: [[0, 560, 120, 4], [0.15, 484, 40, 8], [0.4, 484, -10, 18], [0.6, 540, -30, 16], [0.85, 645, 140, 8], [1, 560, 120, 4]],
     seconds: 13,
   },
+  {
+    keys: [[0, 60, 185, 3], [0.25, 38, 220, 15], [0.5, 85, 247, 19], [0.75, 100, 219, 11], [1, 60, 185, 3]],
+    seconds: 12,
+  },
+  {
+    keys: [[0, 587, 88, 3], [0.25, 610, 62, 13], [0.5, 649, 83, 18], [0.75, 660, 126, 10], [1, 587, 88, 3]],
+    seconds: 10,
+  },
 ];
-
-const mix = (from: number, to: number, amount: number) => from + (to - from) * amount;
 
 /** A smooth closed curve through the keys (cubic Hermite, tangents from the neighbours). */
 function sampleBlob(keys: readonly BlobKey[], time: number): [number, number, number] {
@@ -79,16 +90,91 @@ function sampleBlob(keys: readonly BlobKey[], time: number): [number, number, nu
   return [value(1), value(2), Math.max(0, value(3))];
 }
 
+/**
+ * The deployed site has no frozen copies: an old /builds/v<N>/… link falls
+ * back to this page. Send it to the current editor (dist/_redirects does the
+ * same on Cloudflare; this covers any host that doesn't read it).
+ */
+function leaveMissingBuild(): boolean {
+  if (!/^\/builds\//u.test(window.location.pathname)) return false;
+  window.location.replace(`/app/${window.location.search}`);
+  return true;
+}
+
 function startLanding(): void {
   const ring = document.querySelector<HTMLElement>(".landing-ring");
   const wordmark = document.querySelector<HTMLElement>(".landing-wordmark");
   const goo = document.querySelector<SVGGElement>(".landing-goo");
   const blur = document.querySelector<SVGFEGaussianBlurElement>("#landing-goo-blur");
-  const wobble = document.querySelector<SVGFEDisplacementMapElement>("#landing-goo feDisplacementMap");
+  const surface = document.querySelector<SVGGElement>(".landing-wordmark-surface");
+  const wobble = document.querySelector<SVGFEDisplacementMapElement>("#landing-frame-displacement");
+  const flowField = document.querySelector<SVGFETurbulenceElement>("#landing-flow-field");
+  const flowOffset = document.querySelector<SVGFEOffsetElement>("#landing-flow-offset");
+  const flowSmooth = document.querySelector<SVGFEGaussianBlurElement>("#landing-flow-smooth");
+  const edgeBlur = document.querySelector<SVGFEGaussianBlurElement>("#landing-edge-blur");
+  const edgeThreshold = document.querySelector<SVGFEColorMatrixElement>("#landing-edge-threshold");
   const blobs = [...document.querySelectorAll<SVGCircleElement>(".landing-blob")];
-  if (!ring || !wordmark || !goo || !blur || !wobble) return;
+  if (!ring || !wordmark || !goo || !blur || !wobble || !surface || !flowField || !flowOffset || !flowSmooth || !edgeBlur || !edgeThreshold) return;
+  while (blobs.length < maxGooBlobs) {
+    const blob = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+    blob.classList.add("landing-blob"); blob.setAttribute("r", "0");
+    goo.append(blob); blobs.push(blob);
+  }
 
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+  // Phones and small touch screens get the same look at a lower update rate.
+  const lightMelt = window.matchMedia("(pointer: coarse), (max-width: 640px)");
+  // Each filter attribute change repaints both filters: write only real changes.
+  const written = new WeakMap<Element, Map<string, string>>();
+  const setAttr = (element: Element, name: string, value: string) => {
+    let values = written.get(element);
+    if (!values) written.set(element, (values = new Map()));
+    if (values.get(name) === value) return;
+    values.set(name, value);
+    element.setAttribute(name, value);
+  };
+  const clearAttr = (element: Element, name: string) => {
+    if (!element.hasAttribute(name)) return;
+    written.get(element)?.delete(name);
+    element.removeAttribute(name);
+  };
+  let settings = import.meta.env.DEV ? readGooSettings() : { ...defaultGooSettings };
+  const panel = document.querySelector<HTMLDetailsElement>(".goo-panel");
+  const controls = [...document.querySelectorAll<HTMLInputElement>("[data-goo-setting]")];
+  if (panel) {
+    if (import.meta.env.DEV) panel.hidden = false;
+    else panel.remove();
+  }
+  if (panel && window.matchMedia("(max-width: 640px)").matches) panel.open = false;
+  function updateControls() {
+    for (const control of controls) {
+      const key = control.dataset.gooSetting as keyof GooSettings;
+      control.value = String(settings[key]);
+      control.closest("label")!.querySelector("output")!.value = key === "blobCount" ? String(settings[key]) : `${settings[key]}%`;
+    }
+    document.querySelectorAll<HTMLButtonElement>("[data-goo-preset]").forEach((button) => {
+      const preset = gooPresets[button.dataset.gooPreset!];
+      button.setAttribute("aria-pressed", String(!!preset && (Object.keys(settings) as (keyof GooSettings)[]).every((key) => preset[key] === settings[key])));
+    });
+  }
+  function applySettings(next: GooSettings) {
+    settings = next;
+    updateControls();
+    const note = document.querySelector("[data-goo-save-note]");
+    try {
+      localStorage.setItem(gooSettingsKey, JSON.stringify(settings));
+      if (note) note.textContent = "Saved in this browser";
+    } catch { if (note) note.textContent = "Only for this visit"; }
+    if (!settings.amount) clearMelt();
+  }
+  for (const control of controls) control.addEventListener("input", () => {
+    const key = control.dataset.gooSetting as keyof GooSettings;
+    applySettings({ ...settings, [key]: Math.round(Math.max(0, Math.min(Number(control.max), Number(control.value)))) });
+  });
+  document.querySelectorAll<HTMLButtonElement>("[data-goo-preset]").forEach((button) => button.addEventListener("click", () => applySettings({ ...gooPresets[button.dataset.gooPreset!]! })));
+  document.querySelector("[data-goo-reset]")?.addEventListener("click", () => applySettings({ ...defaultGooSettings }));
+  panel?.addEventListener("keydown", (event) => { if (event.key === "Escape") { panel.open = false; panel.querySelector("summary")?.focus(); } });
+  updateControls();
   let frame = 0;
   let lastFrameAt = 0;
   let ringAngle = 0;
@@ -100,31 +186,67 @@ function startLanding(): void {
   // 0 at rest, 1 while the pointer is on the wordmark (eased).
   let hover = 0;
   let hovering = false;
+  let flowTime = 0;
+  // Time since the melt last updated, and whether it is on screen.
+  let meltDue = Infinity;
+  let wordmarkVisible = true;
   // Where each blob is along its loop, 0–1.
-  const blobPhases = blobLoops.map((_, index) => index / blobLoops.length);
+  const blobPhases = blobs.map((_, index) => index / maxGooBlobs);
 
   function drawMelt(dt: number) {
+    if (!settings.amount) { clearMelt(); return; }
     const easing = hovering ? hoverInSeconds : hoverOutSeconds;
     hover += ((hovering ? 1 : 0) - hover) * (1 - Math.exp(-dt / easing));
-    const speed = mix(restLook.speed, hoverLook.speed, hover);
-    const blobScale = mix(restLook.blobScale, hoverLook.blobScale, hover);
-    goo!.setAttribute("filter", "url(#landing-goo)");
-    blur!.setAttribute("stdDeviation", mix(restLook.blur, hoverLook.blur, hover).toFixed(2));
-    wobble!.setAttribute("scale", mix(restLook.wobble, hoverLook.wobble, hover).toFixed(2));
+    const strength = settings.amount / 100 * (1 + hover * settings.hoverBoost / 100);
+    const speed = settings.speed / 100 * 1.8 * (1 + hover * settings.hoverBoost / 100 * 0.4);
+    const blobScale = Math.min(1.8, 3.2 / Math.sqrt(Math.max(1, settings.blobCount)), (0.7 + settings.blobSize / 100 * 0.75) * (0.5 + strength * 0.8));
+    flowTime += dt * speed;
+    // Advect a smooth noise field across the glyphs themselves. Their edges
+    // swell and recede even with zero blobs; counters move with the strokes.
+    if (settings.frameIntensity) setAttr(surface!, "filter", "url(#landing-liquid-edge)");
+    else clearAttr(surface!, "filter");
+    // Cleanness: a single, lower-frequency octave that is blurred before it
+    // moves the glyphs gives broad waves instead of ripples; the field no longer
+    // "boils" (its frequency stops breathing); and the moved edges are blurred
+    // and re-thresholded so displaced pixels can't fray them.
+    const clean = settings.cleanness / 100;
+    const octaves = clean >= 0.5 ? "1" : "2";
+    setAttr(flowField!, "numOctaves", octaves);
+    setAttr(flowSmooth!, "stdDeviation", (clean * 5).toFixed(2));
+    const edgeSlope = 1 + clean * 6;
+    setAttr(edgeBlur!, "stdDeviation", (clean * 1.4).toFixed(2));
+    // The colour channels get the same curve, so the white counters stay crisp
+    // inside the black ink instead of turning grey (black and white are fixed points).
+    const slope = edgeSlope.toFixed(2);
+    const colourShift = (-(edgeSlope - 1) * 0.5).toFixed(2);
+    setAttr(edgeThreshold!, "values", `${slope} 0 0 0 ${colourShift}  0 ${slope} 0 0 ${colourShift}  0 0 ${slope} 0 ${colourShift}  0 0 0 ${slope} ${(-(edgeSlope - 1) * 0.45).toFixed(2)}`);
+    // Smoothing the field takes some of its swing; give a little back (still capped).
+    setAttr(wobble!, "scale", Math.min(24, settings.frameIntensity / 100 * 24 * Math.sqrt(strength) * (1 + clean * 0.2)).toFixed(2));
+    setAttr(flowOffset!, "dx", (Math.sin(flowTime * 0.7) * 26).toFixed(2));
+    setAttr(flowOffset!, "dy", (Math.cos(flowTime * 0.53) * 30).toFixed(2));
+    // The field "breathes" only below full cleanness; at 100 the frequency is fixed.
+    const breathe = 1 - clean;
+    setAttr(flowField!, "baseFrequency", `${(0.012 - clean * 0.004 + Math.sin(flowTime * 0.31) * 0.002 * breathe).toFixed(4)} ${(0.024 - clean * 0.01 + Math.cos(flowTime * 0.27) * 0.003 * breathe).toFixed(4)}`);
+    if (goo!.style.visibility !== "visible") goo!.style.visibility = "visible";
+    setAttr(goo!, "filter", "url(#landing-goo)");
+    setAttr(blur!, "stdDeviation", Math.min(6.5, 1.6 + strength * 3.6).toFixed(2));
     blobs.forEach((blob, index) => {
-      const loop = blobLoops[index]!;
+      if (index >= settings.blobCount) { setAttr(blob, "r", "0"); return; }
+      const loop = blobLoops[index % blobLoops.length]!;
       blobPhases[index] = (blobPhases[index]! + (dt * speed) / loop.seconds) % 1;
       const [x, y, r] = sampleBlob(loop.keys, blobPhases[index]!);
-      blob.setAttribute("cx", x.toFixed(1));
-      blob.setAttribute("cy", y.toFixed(1));
-      blob.setAttribute("r", (r * blobScale).toFixed(1));
+      setAttr(blob, "cx", x.toFixed(1));
+      setAttr(blob, "cy", y.toFixed(1));
+      setAttr(blob, "r", (r * blobScale).toFixed(1));
     });
   }
 
   function clearMelt() {
     // Still: the plain SVG keeps its anti-aliased edges.
-    goo!.removeAttribute("filter");
-    for (const blob of blobs) blob.setAttribute("r", "0");
+    clearAttr(goo!, "filter");
+    goo!.style.visibility = "hidden";
+    clearAttr(surface!, "filter");
+    for (const blob of blobs) setAttr(blob, "r", "0");
   }
 
   function tick(now: number) {
@@ -136,7 +258,12 @@ function startLanding(): void {
     ringDrift += (ringDriftDirection * ringDriftSpeed - ringDrift) * (1 - Math.exp(-dt / ringTurnaroundSeconds));
     ring!.style.transform = `rotate(${ringAngle.toFixed(3)}deg)`;
 
-    drawMelt(dt);
+    // The melt catches up on the time it skipped, so its speed is unchanged.
+    meltDue += dt;
+    if (wordmarkVisible && meltDue >= 1 / (lightMelt.matches ? lightMeltFps : meltFps) - 0.004) {
+      drawMelt(Number.isFinite(meltDue) ? Math.min(meltDue, 0.1) : 0);
+      meltDue = 0;
+    }
     frame = requestAnimationFrame(tick);
   }
 
@@ -155,6 +282,7 @@ function startLanding(): void {
   window.addEventListener(
     "wheel",
     (event) => {
+      if (event.target instanceof Element && event.target.closest(".goo-panel")) return;
       if (event.ctrlKey) return; // pinch zoom
       const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? window.innerHeight : 1;
       spinRing(event.deltaY * unit);
@@ -165,6 +293,7 @@ function startLanding(): void {
   window.addEventListener(
     "touchmove",
     (event) => {
+      if (event.target instanceof Element && event.target.closest(".goo-panel")) return;
       const y = event.touches[0]?.clientY;
       if (y === undefined || lastTouchY === null) return;
       spinRing(lastTouchY - y);
@@ -177,9 +306,13 @@ function startLanding(): void {
   wordmark.addEventListener("pointerenter", () => (hovering = true));
   wordmark.addEventListener("pointerleave", () => (hovering = false));
 
+  // Off screen (a short landscape phone, a zoomed page) the melt waits.
+  new IntersectionObserver(([entry]) => { wordmarkVisible = entry?.isIntersecting ?? true; }).observe(wordmark);
+
   function play() {
     if (frame) return;
     lastFrameAt = 0;
+    meltDue = Infinity;
     frame = requestAnimationFrame(tick);
   }
 
@@ -194,9 +327,13 @@ function startLanding(): void {
     clearMelt();
   }
 
-  const followMotionSetting = () => (reducedMotion.matches ? stop() : play());
+  const followMotionSetting = () => {
+    const note = document.querySelector<HTMLElement>(".goo-motion-note");
+    if (note) note.hidden = !reducedMotion.matches;
+    if (reducedMotion.matches) stop(); else play();
+  };
   reducedMotion.addEventListener("change", followMotionSetting);
   followMotionSetting();
 }
 
-startLanding();
+if (!leaveMissingBuild()) startLanding();

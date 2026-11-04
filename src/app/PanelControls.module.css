@@ -240,7 +240,10 @@
   flex-direction: column;
   gap: 8px;
   margin: 0 -2px;
-  max-height: 272px;
+  /* Five whole one-row categories (about 2 + 5 × 42 + 4 × 8 px), ending in
+     the gap before the sixth: the list never ends on a category title whose
+     icons are cut off below it; the rest scrolls. */
+  max-height: 248px;
   overflow-y: auto;
   padding: 2px;
 }

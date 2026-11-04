@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
 
 import {
+  downloadImage,
   chooseFormat,
   commitField,
   field,
@@ -50,7 +51,7 @@ test("Settings holds Canvas settings and one Export settings dropdown; the foote
   await expect(field(page, "export.video.format")).toBeVisible();
   // Every export is in the footer's Export as menu: the selected slide's
   // PNG and MP4, then the GIF and every slide in one zip.
-  await expect(await openExportMenu(page)).toHaveText(["PNG", "MP4", "GIF", "All slides"]);
+  await expect(await openExportMenu(page)).toHaveText([/^PNG\s*Slide 1$/u, /^MP4\s*Slide 1$/u, /^GIF\s*All slides, one animated GIF$/u, /^All slides\s*Each slide as its own file, in a \.zip$/u]);
   await page.keyboard.press("Escape");
   // One header collapses everything.
   await page.getByRole("button", { exact: true, name: "Collapse Settings section" }).click();
@@ -158,4 +159,13 @@ test("every slide starts on the pixel grid, at any zoom", async ({ page }) => {
       expect(Math.abs(cellsY - Math.round(cellsY))).toBeLessThan(0.05);
     }
   }
+});
+
+test("a quick PNG export says it finished", async ({ page }) => {
+  await openPosta(page);
+  await expect(await openExportMenu(page)).toContainText(["Slide 1"]);
+  await page.keyboard.press("Escape");
+  const download = await downloadImage(page);
+  expect(download.suggestedFilename()).toMatch(/\.png$/u);
+  await expect(page.locator('[data-slot="panel-export-done"]')).toHaveText("Export finished.");
 });

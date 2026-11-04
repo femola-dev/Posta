@@ -115,7 +115,7 @@ test("work saved in localStorage by an older version moves into IndexedDB", asyn
   await page.evaluate(({ key, workspace }) => localStorage.setItem(key, workspace), { key: workspaceKey, workspace });
   await writeSavedWorkspace(page, null);
   await reloadPosta(page);
-  await expect(slidesPanel(page)).toContainText("Instagram carousel : 1080 × 1350 px");
+  await expect(slidesPanel(page)).toContainText("Instagram carousel: 1080 × 1350 px");
   await expect.poll(() => readSavedWorkspace(page)).toContain('"format":"carousel"');
   // The old copy is gone, freeing localStorage's small quota.
   expect(await page.evaluate((key) => localStorage.getItem(key), workspaceKey)).toBeNull();
@@ -233,21 +233,24 @@ test("download fallback never claims a confirmed save; menu and Storage are disc
   const status = page.locator("[data-posta-save-status]");
   await expect(status).toHaveCount(0);
   await chooseFormat(page, "Carousel");
-  await expect(status).toHaveText("Only in this browser");
+  await expect(status).toContainText("Only in this browser");
+  // The chip says what a click does, and the menu says it holds the file actions.
+  await expect(status).toContainText(/Download (⌘|Ctrl\+)S/u);
+  await expect(page.getByRole("button", { name: /^File menu: save, open, storage and versions/u })).toBeVisible();
   await shot(page, "browser-only");
   await saveCopy(page);
-  await expect(status).toHaveText("Only in this browser");
+  await expect(status).toContainText("Only in this browser");
   await expect(page.getByRole("status")).toContainText("can't confirm");
   expect(await page.evaluate(() => localStorage.getItem("posta:last-copy:v1"))).toBeNull();
   await shot(page, "download-unconfirmed");
   await page.getByRole("button", { name: "Zoom out", exact: true }).click();
   await page.mouse.move(250, 250); await page.mouse.wheel(100, 50);
   await expect(page.locator('[data-slot="toolcraft-runtime-app"]')).toHaveAttribute("data-toolcraft-persistence-status", "success");
-  await expect(status).toHaveText("Only in this browser");
+  await expect(status).toContainText("Only in this browser");
   await setSlideCount(page, 2);
-  await expect(status).toHaveText("Only in this browser");
+  await expect(status).toContainText("Only in this browser");
   await shot(page, "download-still-browser-only");
-  await page.getByRole("button", { name: "App version" }).click();
+  await page.getByRole("button", { name: /^File menu/u }).click();
   await expect(page.getByRole("menuitem", { name: "Storage…", exact: true })).toBeVisible();
   await shot(page, "menu");
   await page.getByRole("menuitem", { name: "Storage…", exact: true }).click();
@@ -294,6 +297,26 @@ test("open confirmation saves current work first, Cancel keeps it, and a project
   await expect.poll(() => readSavedWorkspace(page)).toContain('"format":"carousel"');
 });
 
+test("a file dropped beside the slides stays in Posta and says where files go", async ({ page }) => {
+  await openPosta(page);
+  const prevented = await page.evaluate(async () => {
+    const response = await fetch("/e2e/fixtures/posta-photo.png");
+    const dataTransfer = new DataTransfer();
+    dataTransfer.items.add(new File([await response.blob()], "photo.png", { type: "image/png" }));
+    dataTransfer.items.add(new File(["notes"], "notes.txt", { type: "text/plain" }));
+    // The canvas background, not a slide: the browser would otherwise open the file.
+    const target = document.querySelector('[aria-label="Canvas viewport"]')!;
+    const over = new DragEvent("dragover", { bubbles: true, cancelable: true, dataTransfer });
+    target.dispatchEvent(over);
+    const drop = new DragEvent("drop", { bubbles: true, cancelable: true, dataTransfer });
+    target.dispatchEvent(drop);
+    return { drop: drop.defaultPrevented, over: over.defaultPrevented };
+  });
+  expect(prevented).toEqual({ drop: true, over: true });
+  await expect(page.getByRole("status").filter({ hasText: "Drop photos or videos onto a slide" })).toBeVisible();
+  await expect(page).toHaveURL(/\/app\/$/u);
+});
+
 test("old v1 projects open through the current migrations", async ({ page }) => {
   await openPosta(page);
   const loaded = page.waitForEvent("load");
@@ -312,7 +335,7 @@ test("space is checked before a batch is stored and the status warns at eighty p
   });
   await openPosta(page);
   await chooseFormat(page, "Carousel");
-  await expect(page.locator("[data-posta-save-status]")).toHaveText("Storage almost full");
+  await expect(page.locator("[data-posta-save-status]")).toContainText("Storage almost full");
   await shot(page, "storage-almost-full");
   const before = await readSavedWorkspace(page);
   await page.locator("input[data-posta-media-input]").setInputFiles(fixtures.clip);
@@ -339,6 +362,20 @@ test("opening a project pauses another tab without flashing a notice in the open
   await page.getByRole("dialog", { name: /^Open /u }).getByRole("button", { name: "Open project", exact: true }).click(); await loaded;
   expect(await page.evaluate(() => sessionStorage.getItem("test:notice-flashed"))).toBeNull();
   await expect(other.locator('[data-toolcraft-persistence-notice="stale-snapshot"]')).toBeVisible();
+  // The paused tab can still keep its own changes before it reloads.
+  await expect(other.locator('[data-toolcraft-persistence-notice="stale-snapshot"]').getByRole("button", { name: /^(Save project|Download a copy)$/u })).toBeVisible();
+});
+
+test("opening a second tab doesn't pause saving in the first", async ({ page, context }) => {
+  await openPosta(page); await chooseFormat(page, "Carousel");
+  await expect.poll(() => readSavedWorkspace(page)).toContain('"format":"carousel"');
+  // The new tab collapses its panel sections on open and saves that layout.
+  const other = await context.newPage(); await openPosta(other);
+  await other.waitForTimeout(500);
+  await chooseFormat(page, "Story");
+  await expect.poll(() => readSavedWorkspace(page)).toContain('"format":"story"');
+  await expect(page.locator('[data-toolcraft-persistence-notice="stale-snapshot"]')).toHaveCount(0);
+  expect(await readSavedWorkspace(page)).toContain('"format":"story"');
 });
 
 
@@ -398,4 +435,41 @@ test("500 MB project cap rejects an oversized project and an aggregate upload ba
     await expect(uploadError).toContainText("500 MB limit");
     await uploadError.getByRole("button", { name: "OK", exact: true }).click();
   }
+});
+
+test("a slow IndexedDB shows 'Still opening your work…', then says it couldn't open, not that site data is blocked", async ({ page }) => {
+  allowLeavingPage(page);
+  await page.addInitScript(() => {
+    // Safari sometimes never answers the first open of the workspace database.
+    // (Patched on the prototype: WebKit doesn't see an override on the instance.)
+    const open = IDBFactory.prototype.open;
+    IDBFactory.prototype.open = function (this: IDBFactory, name: string, version?: number) {
+      return name === "posta-workspace" ? ({}) as IDBOpenDBRequest : open.call(this, name, version);
+    };
+  });
+  await page.clock.install();
+  await page.goto("/app/");
+  // The editor's modules load first (real time), then its timers start.
+  const note = page.getByRole("status").filter({ hasText: "Still opening your work…" });
+  await expect.poll(async () => { await page.clock.runFor(1_000); return note.count(); }, { timeout: 30_000 }).toBe(1);
+  await expect(page.locator(postaCanvas)).toHaveCount(0);
+  await expect.poll(async () => { await page.clock.runFor(2_000); return page.locator(postaCanvas).count(); }, { timeout: 30_000 }).toBe(1);
+  await expect(page.getByText("Still opening your work…")).toHaveCount(0);
+  const notice = page.locator('[data-toolcraft-persistence-notice="unavailable"]');
+  await expect.poll(async () => { await page.clock.runFor(500); return notice.count(); }, { timeout: 15_000 }).toBe(1);
+  await expect(notice).toContainText("couldn't open its saved work");
+  await expect(notice).not.toContainText("blocked");
+});
+
+test("a downloaded project isn't typed as a zip, so Safari keeps the .posta file", async ({ page }) => {
+  await page.addInitScript(() => {
+    const create = URL.createObjectURL.bind(URL);
+    const types: string[] = ((window as unknown as { blobTypes: string[] }).blobTypes = []);
+    URL.createObjectURL = (object: Blob | MediaSource) => { if (object instanceof Blob) types.push(object.type); return create(object); };
+  });
+  await openPosta(page); await chooseFormat(page, "Carousel");
+  await saveCopy(page);
+  const types = await page.evaluate(() => (window as unknown as { blobTypes: string[] }).blobTypes);
+  expect(types).toContain("application/octet-stream");
+  expect(types).not.toContain("application/zip");
 });

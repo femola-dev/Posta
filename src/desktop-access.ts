@@ -26,10 +26,34 @@ export function startDesktopApp(loadApp: () => Promise<unknown>): () => void {
   notice.id = "toolcraft-desktop-notice";
   notice.setAttribute("aria-label", "Desktop app required");
   notice.setAttribute("aria-describedby", "toolcraft-desktop-description");
+  // Posta: a phone or small window used to get a bare black screen. Name
+  // Posta, offer a way back to the landing page, and let people send the link
+  // to their computer.
   notice.innerHTML = `
     <div class="toolcraft-desktop-message">
-      <p id="toolcraft-desktop-description" tabindex="-1" autofocus>This app is designed for desktop use. Open it on a desktop or laptop with a window at least 1024px wide.</p>
+      <p class="posta-desktop-name">Posta</p>
+      <p id="toolcraft-desktop-description" tabindex="-1" autofocus>The Posta editor needs a computer. Open this link on a desktop or laptop with a window at least 1024&nbsp;px wide.</p>
+      <div class="posta-desktop-actions">
+        <button type="button" data-posta-share-link>Copy link</button>
+        <a href="/">Back to Posta</a>
+      </div>
+      <p class="posta-desktop-status" role="status" aria-live="polite"></p>
     </div>`;
+  const shareButton = notice.querySelector<HTMLButtonElement>("[data-posta-share-link]")!;
+  const shareStatus = notice.querySelector<HTMLElement>(".posta-desktop-status")!;
+  const canShare = typeof navigator.share === "function";
+  if (canShare) shareButton.textContent = "Share link";
+  shareButton.addEventListener("click", () => {
+    const url = window.location.href;
+    if (canShare) {
+      void navigator.share({ title: "Posta", text: "Open Posta on a computer", url }).catch(() => undefined);
+      return;
+    }
+    void (navigator.clipboard?.writeText(url) ?? Promise.reject(new Error("No clipboard"))).then(
+      () => { shareStatus.textContent = "Link copied. Open it on your computer."; },
+      () => { shareStatus.textContent = url; },
+    );
+  });
   // The modal also blocks focus and interaction with portals outside #root.
   notice.addEventListener("cancel", (event) => event.preventDefault());
   document.body.append(notice);
@@ -65,7 +89,7 @@ export function startDesktopApp(loadApp: () => Promise<unknown>): () => void {
         failed = true;
         console.error("Unable to start Toolcraft app", error);
         notice.setAttribute("aria-label", "Unable to load the app");
-        notice.querySelector("p")!.textContent = "Unable to load the app. Please reload this page to try again.";
+        notice.querySelector("#toolcraft-desktop-description")!.textContent = "Unable to load the app. Please reload this page to try again.";
         update();
       });
     }

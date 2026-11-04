@@ -22,7 +22,7 @@ import { readSlideLayout, withSlideLayout } from "../posta/layout";
 import { postaTargets, readDeck, type MediaAsset, type MediaKind } from "../posta/slide-model";
 import { readEditorContext } from "./editor-context";
 import { writeDeck, writeSelection, writeSlideLayout } from "./layout-commands";
-import { MediaThumbnail, mediaAssetSize } from "./media-thumbnails";
+import { MediaThumbnail, mediaAssetSize, pruneMediaThumbnails } from "./media-thumbnails";
 import { markSelectionIntent } from "./selection-intent";
 import styles from "./PanelControls.module.css";
 import libraryStyles from "./MediaLibrary.module.css";
@@ -143,6 +143,10 @@ async function prepare(file: File, signal: AbortSignal): Promise<{ file: File; w
     const image = new Image(); image.src = url; await image.decode();
     return { file, width: image.naturalWidth, height: image.naturalHeight };
   } catch {
+    // iPhone photos are often HEIC, which most browsers can't decode.
+    if (/\.hei[cf]$/iu.test(file.name) || /^image\/hei[cf]/iu.test(file.type)) {
+      throw new Error(`"${file.name}" is a HEIC photo, which this browser can't open. Save it as JPEG or PNG, then upload it again.`);
+    }
     throw new Error(`"${file.name}" could not be opened as an image.`);
   } finally { URL.revokeObjectURL(url); }
 }
@@ -167,6 +171,8 @@ export function MediaLibraryHost() {
   const currentSlide = useToolcraftSelector((s) => readEditorContext(s).slide?.id ?? null);
   const [portalRoot, setPortalRoot] = useState<Element | null>(null);
   useEffect(() => setPortalRoot(document.querySelector('[data-slot="toolcraft-runtime-app"]') ?? document.body), []);
+  // A removed file's thumbnail is released; Undo makes it again if needed.
+  useEffect(() => pruneMediaThumbnails(mediaAssets as readonly (MediaAsset & { resourceRef?: string })[]), [mediaAssets]);
 
   useEffect(() => {
     chooser = (assetId) => {

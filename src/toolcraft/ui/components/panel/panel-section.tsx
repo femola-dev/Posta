@@ -189,6 +189,9 @@ function PanelSectionCollapsibleBody({
   return (
     <PanelCollapsibleBodySurface
       aria-hidden={collapsed ? "true" : undefined}
+      // Posta: a collapsed body stays mounted until its transition ends (and
+      // never ends under reduced motion); inert keeps Tab off its controls.
+      inert={collapsed || undefined}
       className={cn(
         "grid overflow-hidden transition-[grid-template-rows,opacity] duration-180 ease-out motion-reduce:transition-none",
         isVisuallyCollapsed

@@ -5,6 +5,8 @@
 .status:hover > span { background: var(--posta-sheen), var(--posta-raised); box-shadow: var(--posta-elevation), var(--posta-glow); }
 .status[data-warning="true"] { color: #f5b952; }
 .status[data-warning="false"] { color: var(--posta-text-muted); }
+/* "Save ⌘S" on the chip: what a click does, set off by a hairline. */
+.statusAction { border-left: 1px solid color-mix(in oklab, currentColor 35%, transparent); color: var(--posta-text); margin-left: 8px; padding-left: 8px; }
 .dialog { background: var(--posta-surface); border: 0; border-radius: var(--posta-radius); box-shadow: var(--posta-popover-shadow), var(--posta-elevation), var(--posta-glow); color: var(--posta-text); gap: 16px; padding: 16px; width: 420px; }
 .dialog p { font-size: 12px; line-height: 18px; }
 .actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }

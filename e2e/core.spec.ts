@@ -46,11 +46,11 @@ async function setHexIn(page: Page, scopeName: string, hex: string, scope = slid
 test("format presets size every slide; carousel and margin controls are gone", async ({ page }) => {
   await openPosta(page);
   // A new workspace starts as a Reel.
-  await expect(slidesPanel(page)).toContainText("Instagram reel : 1080 × 1920 px");
+  await expect(slidesPanel(page)).toContainText("Instagram reel: 1080 × 1920 px");
   await chooseFormat(page, "Story");
-  await expect(slidesPanel(page)).toContainText("Instagram story : 1080 × 1920 px");
+  await expect(slidesPanel(page)).toContainText("Instagram story: 1080 × 1920 px");
   await chooseFormat(page, "Reel");
-  await expect(slidesPanel(page)).toContainText("Instagram reel : 1080 × 1920 px");
+  await expect(slidesPanel(page)).toContainText("Instagram reel: 1080 × 1920 px");
   const slide = (await slideEditor(page, 1).boundingBox())!;
   expect(slide.height / slide.width).toBeCloseTo(1920 / 1080, 1);
   await chooseFormat(page, "Carousel");
@@ -87,6 +87,8 @@ test("slide count lays slides out side by side, each with a black default backgr
 
   // Fewer slides removes them from the end; it survives a reload.
   await setSlideCount(page, 2);
+  // Reload only once the new count is saved, or the reload can race the save.
+  await expect.poll(async () => JSON.parse((await readSavedWorkspace(page)) || "{}").state?.values?.["slides.deck"]?.slides?.length).toBe(2);
   await reloadPosta(page);
   await expect(page.locator("[data-posta-slide]")).toHaveCount(2);
 });
@@ -137,7 +139,7 @@ test("top-left version chip opens project actions and the release menu", async (
   await openPosta(page);
   const pill = page.locator('[data-posta-version-pill]');
   await expect(pill).toHaveText(/^Posta v\d+(\.\d+){3}$/u);
-  const chip = (await page.getByRole('button', { name: 'App version' }).boundingBox())!;
+  const chip = (await page.getByRole("button", { name: /^File menu/u }).boundingBox())!;
   expect(Math.round(chip.x)).toBe(36);
   expect(Math.round(chip.y)).toBe(36);
   await pill.click();
@@ -165,7 +167,7 @@ test("work saved before versions were recorded opens in its saved format; a neve
   });
   await page.evaluate(() => localStorage.removeItem("posta:reel-default:v1"));
   await reloadPosta(page);
-  await expect(slidesPanel(page)).toContainText("Instagram carousel : 1080 × 1350 px");
+  await expect(slidesPanel(page)).toContainText("Instagram carousel: 1080 × 1350 px");
   await expect.poll(saved).toContain(`"postaDataVersion":2`);
   // Slides never edited (no deck saved) on an old Carousel-sized canvas: a Reel, like any new workspace.
   await editSavedWorkspace(page, (workspace) => {
@@ -173,6 +175,6 @@ test("work saved before versions were recorded opens in its saved format; a neve
     workspace.state.canvas.size = { height: 1350, unit: "px", width: 1080 };
   });
   await reloadPosta(page);
-  await expect(slidesPanel(page)).toContainText("Instagram reel : 1080 × 1920 px");
+  await expect(slidesPanel(page)).toContainText("Instagram reel: 1080 × 1920 px");
   await expect.poll(saved).toContain('"height":1920');
 });

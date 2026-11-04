@@ -34,7 +34,7 @@ test("Insert's popovers, the slide menu and Export as close on a press on the sl
   await closesOnSlidePress(page, () => insert.getByRole("button", { exact: true, name: "Icons" }).click(), page.getByRole("searchbox").or(page.getByPlaceholder(/search/iu)).first());
   await closesOnSlidePress(page, () => insert.getByRole("button", { exact: true, name: "Brand: logo and fonts" }).click(), page.getByText("Logos", { exact: true }).first());
   await closesOnSlidePress(page, () => page.getByRole("button", { exact: true, name: "Slide 1 options" }).click(), page.getByRole("menuitem", { name: "Duplicate slide" }));
-  await closesOnSlidePress(page, () => page.getByRole("button", { exact: true, name: "Export as ..." }).click(), page.getByRole("menuitem", { exact: true, name: "PNG" }));
+  await closesOnSlidePress(page, () => page.getByRole("button", { exact: true, name: "Export as…" }).click(), page.getByRole("menuitem", { name: /^PNG\b/u }));
 });
 
 test("the color picker, the arrange menu and the media library close on a press on the slide", async ({ page }) => {
@@ -42,7 +42,7 @@ test("the color picker, the arrange menu and the media library close on a press 
   await setGuides(page, false);
   await insertVector(page, "Shapes", "Rectangle");
   await waitForSelectionReveal(page);
-  await closesOnSlidePress(page, () => selectionPanel(page).getByRole("button", { exact: true, name: "Pick Color Picker" }).click(), page.locator(".posta-color-popup"));
+  await closesOnSlidePress(page, () => selectionPanel(page).getByRole("button", { exact: true, name: "Pick Color" }).click(), page.locator(".posta-color-popup"));
   const shape = page.locator("[data-posta-vector]").first();
   await closesOnSlidePress(page, () => shape.click({ button: "right" }), page.getByRole("menu"));
   await page.locator("input[data-posta-media-input]").setInputFiles(fixtures.photo);

@@ -89,6 +89,44 @@ export function cloneToolcraftJsonValue(value: unknown): unknown {
   return value;
 }
 
+/**
+ * Posta: returns `next`, reusing `previous`'s objects and arrays wherever
+ * they are deep-equal (array items with a string `id` are matched by id, so a
+ * slide added or moved keeps the others). Normalization clones every custom
+ * value on each edit; without this, dragging a text box on one slide gave
+ * every slide a new layout entry and redrew them all. Values are JSON and
+ * never mutated in place, so sharing them is safe.
+ */
+export function shareToolcraftJsonStructure(previous: unknown, next: unknown): unknown {
+  if (Object.is(previous, next)) return previous;
+  if (Array.isArray(next)) {
+    if (!Array.isArray(previous)) return next;
+    const byId = new Map<string, unknown>();
+    for (const item of previous) if (isRecord(item) && typeof item.id === "string") byId.set(item.id, item);
+    let same = previous.length === next.length;
+    const shared = next.map((item, index) => {
+      const before = isRecord(item) && typeof item.id === "string" && byId.has(item.id) ? byId.get(item.id) : previous[index];
+      const result = shareToolcraftJsonStructure(before, item);
+      if (result !== previous[index]) same = false;
+      return result;
+    });
+    return same ? previous : shared;
+  }
+  if (isRecord(next)) {
+    if (!isRecord(previous)) return next;
+    const keys = Object.keys(next);
+    let same = keys.length === Object.keys(previous).length;
+    const shared: Record<string, unknown> = {};
+    for (const key of keys) {
+      const result = shareToolcraftJsonStructure(previous[key], next[key]);
+      if (!Object.hasOwn(previous, key) || result !== previous[key]) same = false;
+      shared[key] = result;
+    }
+    return same ? previous : shared;
+  }
+  return next;
+}
+
 export function areToolcraftControlValuesEqual(
   left: unknown,
   right: unknown,

@@ -9,7 +9,8 @@ export type ToolcraftArtifactJobStart<T> =
   | { status: "started"; completion: Promise<ToolcraftArtifactJobOutcome<T>> };
 
 export type ToolcraftArtifactJobStatus =
-  | Readonly<{ phase: "idle" }>
+  // Posta: `completed` after a job that finished (not cancelled or failed), for a short confirmation.
+  | Readonly<{ completed?: boolean; phase: "idle" }>
   // Posta: `detail` says what is being exported ("Slide 2 of 5"), for the footer.
   | Readonly<{ detail?: string; phase: "running" | "cancelling" | "disposing"; progress: number }>
   | Readonly<{ phase: "disposed" }>;
@@ -75,6 +76,7 @@ export function createToolcraftArtifactExportOwner(): ToolcraftArtifactExportOwn
     publish({ phase: "running", progress: 0 });
     const { signal } = job.controller;
 
+    let completed = false;
     const completion = (async (): Promise<ToolcraftArtifactJobOutcome<T>> => {
       try {
         signal.throwIfAborted();
@@ -89,13 +91,14 @@ export function createToolcraftArtifactExportOwner(): ToolcraftArtifactExportOwn
             }
           },
         });
+        if (!signal.aborted) completed = true;
         return signal.aborted ? { status: "cancelled" } : { status: "completed", value };
       } catch (error) {
         if (signal.aborted && error === signal.reason) return { status: "cancelled" };
         throw error;
       } finally {
         activeJob = null;
-        publish({ phase: status.phase === "disposing" ? "disposed" : "idle" });
+        publish(status.phase === "disposing" ? { phase: "disposed" } : { ...(completed ? { completed: true } : {}), phase: "idle" });
         job.finishSettlement();
       }
     })();

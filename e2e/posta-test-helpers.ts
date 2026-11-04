@@ -307,7 +307,7 @@ export function selectedLayers(page: Page): Locator {
 
 /** Opens the footer's Export as menu and returns its items. */
 export async function openExportMenu(page: Page): Promise<Locator> {
-  await page.getByRole("button", { exact: true, name: "Export as ..." }).click();
+  await page.getByRole("button", { exact: true, name: "Export as…" }).click();
   const items = page.getByRole("menuitem");
   await expect(items.first()).toBeVisible();
   return items;
@@ -316,18 +316,19 @@ export async function openExportMenu(page: Page): Promise<Locator> {
 /** Runs one of the footer's exports from its Export as menu. */
 export async function exportFromFooter(page: Page, name: string | RegExp): Promise<void> {
   await openExportMenu(page);
-  await page.getByRole("menuitem", typeof name === "string" ? { exact: true, name } : { name }).click();
+  // Items are named "PNG: Slide 2", "All slides: Each slide as its own file…".
+  await page.getByRole("menuitem", { name: typeof name === "string" ? new RegExp(`^${name.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&")}(?![\\w ])`, "u") : name }).click();
 }
 
 export async function downloadImage(page: Page): Promise<Download> {
   const pending = page.waitForEvent("download");
-  await exportFromFooter(page, /^(PNG|JPG|JPEG)$/u);
+  await exportFromFooter(page, /^(PNG|JPG|JPEG)\b/u);
   return pending;
 }
 
 export async function downloadVideo(page: Page): Promise<Download> {
   const pending = page.waitForEvent("download");
-  await exportFromFooter(page, /^(MP4|WebM)$/u);
+  await exportFromFooter(page, /^(MP4|WebM)\b/u);
   return pending;
 }
 

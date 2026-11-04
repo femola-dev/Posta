@@ -42,6 +42,29 @@ Every release was moved under one first number: the old whole number became the 
 4. Run `npm run version:archive` to freeze the build.
 5. Commit and push to `main`. GitHub keeps every frozen copy; Cloudflare deploys only the latest app (`npm run build:deploy` + `npx wrangler deploy`, see "Deploying" in `AGENTS.md`).
 
+## v0.4.10.0 — 2026-11-04
+
+- **A second tab no longer pauses saving.** Opening Posta in another tab, or only zooming, panning or selecting there, no longer shows "Saving paused" in the first tab. Only a change to the work itself does, and that card now offers to save this tab's work to a file before reloading.
+- **Liquid letter outlines.** The homepage wordmark's edges swell and recede as a smooth field flows across the letters, with optional blobs and a stronger hover response. Letter openings move with the strokes and distortion stays bounded to keep Posta readable; Reduce motion keeps the plain wordmark still.
+- **Final homepage look.** Amount 100%, outline intensity 100%, seven blobs at 58% size, flow speed 90%, hover boost 78% and cleanness 77%. The tweak panel is removed from the production page and remains available for local testing.
+- **Tune the goo locally.** A collapsible local-testing panel offers Amount, Outline intensity, Number of blobs (0–12), Blob size, Flow speed, Hover boost and Cleanness (broad, smooth waves with rounded edges instead of fine ripples), with Subtle / Liquid / Bold presets and Reset. Zero blobs gives flowing letters alone. Preferences stay in this browser. The public build uses the Liquid default without the panel.
+- **Old version links still work.** A link to a frozen version (`/builds/…`) on the public site now opens the current editor instead of looping back to the homepage, and Get Started always goes to the editor.
+- **Dropped files stay in Posta.** A file dropped beside the slides no longer makes the browser open it and leave the editor; Posta says to drop photos and videos onto a slide.
+- **A lighter homepage.** The liquid wordmark looks the same but repaints at most 30 times a second (20 on phones) and pauses while off screen, using far less processor time.
+- **Smoother editing in big projects.** Dragging or typing redraws only the slide you're on, the save chip checks your work once you pause, browser saving waits for a short pause (at least every two seconds while you keep editing) and tells other tabs without copying the whole project, and saving a project file reuses each file's checksum.
+- **Tab skips hidden controls.** Keyboard focus no longer lands on controls inside a collapsed panel section.
+- **A clear phone screen.** Opening the editor on a phone names Posta, links back to the homepage and offers Share link or Copy link, so you can open it on a computer.
+- **Save is easier to find.** The version chip is named File menu (save, open, storage and versions) with a File heading, and the save chip shows what a click does, such as "Save ⌘S".
+- **Patient with slow storage.** If the browser takes a while to open your saved work, Posta shows "Still opening your work…" and keeps waiting; if it never answers, it says it couldn't open your work rather than that site data is blocked.
+- **A smaller first load.** GIF and All slides export code, the zip writer and the project-file compressor load the first time they're used.
+- **A first step on an empty slide.** An empty slide you're working on says "Add text or media to start" (never exported), and the Instagram guide labels stay readable when zoomed out.
+- **Export says what it saves.** Export as… lists PNG and MP4 with the slide they save, GIF as all slides in one animation and All slides as a .zip, and a finished export says so.
+- **Release notes in plain words.** The public site lists the five newest releases in everyday language.
+- **Easier to read and click.** Field labels such as Position and Effect have stronger contrast, and small controls (help buttons, the slide label and its ··· menu, layer buttons, the Position grid) take clicks across a larger area without looking different.
+- **Clearer messages.** A HEIC photo is named with a tip to save it as JPEG or PNG; a video that can't be converted suggests exporting it again as H.264 MP4; Storage's button says it asks the browser to keep Posta's data; "Upload Font File" matches "Upload Logo"; the slide size reads "Instagram reel: 1080 × 1920 px"; screen readers hear "Pick Color".
+- **Safari keeps project downloads whole.** Downloaded `.posta` files are no longer unzipped into a folder by Safari.
+- **Tidier pages.** On a phone held sideways the homepage leaves out the ring of cards behind the text, and the Icons list no longer ends on a category title cut off from its icons.
+
 ## v0.4.9.0 — 2026-11-03
 
 - **Free deleted-file storage.** Storage separates the current project, total browser usage and deleted files that can be reclaimed. Cleanup asks before clearing Undo/Redo, keeps every file still in Uploaded media (including files not on a slide), and protects files needed by other tabs or the last successful browser save. Reloading also collects files whose Undo history has ended.

@@ -279,7 +279,7 @@ export function BrandPanel({ dispatch, state }: Pick<ToolcraftCustomControlRende
           );
         })() : null}
         <button className="posta-upload" onClick={chooseFontFiles} type="button">
-          <span><PanelAssetIcon size={14} src={panelIcons.cloudUpload} />Upload Font file</span>
+          <span><PanelAssetIcon size={14} src={panelIcons.cloudUpload} />Upload Font File</span>
         </button>
         <p className={styles.hint}>TTF, OTF or WOFF</p>
       </div>

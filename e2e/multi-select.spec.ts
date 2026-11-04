@@ -52,7 +52,7 @@ test("shift-click selects several elements, and Selection edits them together", 
   await expect.poll(async () => (await savedVectors(page)).map((vector) => vector.x)).toEqual([0, 320]);
 
   // One color for both.
-  await commitField(page, selection, "Color Picker hex", "#00FF00");
+  await commitField(page, selection, "Color hex", "#00FF00");
   await expect.poll(async () => (await savedVectors(page)).map((vector) => vector.color.toUpperCase())).toEqual(["#00FF00", "#00FF00"]);
 
   // Dragging one drags the group.
@@ -92,7 +92,7 @@ test("a text box and a shape selected together show both text and color controls
   const selection = selectionPanel(page);
   await expect(selectedLayers(page)).toHaveCount(2);
   await expect(selection.getByRole("combobox", { name: "Font" })).toBeVisible();
-  await expect(selection.getByRole("textbox", { exact: true, name: "Color Picker hex" })).toBeVisible();
+  await expect(selection.getByRole("textbox", { exact: true, name: "Color hex" })).toBeVisible();
 });
 
 test("Center canvas frames the slide being worked on", async ({ page }) => {

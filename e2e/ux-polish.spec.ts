@@ -90,11 +90,11 @@ test('with nothing selected on the slide, Selection shows its controls disabled'
   const selection = selectionPanel(page);
   await expect(selection.getByRole('textbox', {exact: true, name: 'X'})).toBeDisabled();
   await expect(selection.getByRole('button', {name: 'Align left edges'})).toBeDisabled();
-  await expect(selection.getByRole('textbox', {exact: true, name: 'Color Picker hex'})).toBeDisabled();
+  await expect(selection.getByRole('textbox', {exact: true, name: 'Color hex'})).toBeDisabled();
   await expect(selection.locator('[data-posta-typography="placeholder"]')).toBeVisible();
   await insertVector(page, 'Shapes', 'Rectangle');
   await expect(selection.getByRole('textbox', {exact: true, name: 'X'})).toBeEnabled();
-  await expect(selection.getByRole('textbox', {exact: true, name: 'Color Picker hex'})).toBeEnabled();
+  await expect(selection.getByRole('textbox', {exact: true, name: 'Color hex'})).toBeEnabled();
   // A shape has no text controls.
   await expect(selection.locator('[data-posta-typography]')).toHaveCount(0);
 });

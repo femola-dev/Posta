@@ -24,7 +24,7 @@ export const panelIcons = {
   chevronBottom,
   /** 16 px: the panel header's collapse button. */
   chevronTop,
-  /** 14 px: an upload button (Upload SVG, Upload Logo, Upload Font file). */
+  /** 14 px: an upload button (Upload SVG, Upload Logo, Upload Font File). */
   cloudUpload,
   /** 12 px: closes the color picker. */
   crossMedium,

@@ -5,7 +5,6 @@
 // exported alone is the same posta-02.png as in the zip. Pure functions; the
 // app wiring is src/app/export-all.ts.
 
-import { zipSync } from "fflate";
 
 import { readSlideLayout, type SlideLayout } from "./layout";
 import { getMediaKind, postaTargets, readSelectedSlide, readSlides, type MediaAsset, type Slide } from "./slide-model";
@@ -58,7 +57,9 @@ export function valuesForSlide(values: Readonly<Record<string, unknown>>, slideI
 export type ZipEntry = Readonly<{ bytes: Uint8Array; name: string }>;
 
 /** One zip, entries in the given order. Stored, not compressed: PNG and MP4 already are. */
-export function zipFiles(entries: readonly ZipEntry[]): Uint8Array {
+export async function zipFiles(entries: readonly ZipEntry[]): Promise<Uint8Array> {
+  // The zip writer loads with the first All slides export, not with the editor.
+  const { zipSync } = await import("fflate");
   const files: Record<string, [Uint8Array, { level: 0 }]> = {};
   for (const entry of entries) files[entry.name] = [entry.bytes, { level: 0 }];
   return zipSync(files);

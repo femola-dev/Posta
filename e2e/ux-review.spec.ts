@@ -309,7 +309,9 @@ test("copy, paste, duplicate, Escape, Cmd+A and a selection box work on the canv
   await expect(shapes(page, 2)).toHaveCount(3);
   await expect.poll(async () => {
     const { deck, layout } = await saved(page);
-    return (layout[deck.slides[1]!.id]?.vectors ?? []).map((vector) => vector.x);
+    // Slide 2 may not be saved yet; keep polling instead of throwing.
+    const second = deck.slides[1]?.id;
+    return second ? (layout[second]?.vectors ?? []).map((vector) => vector.x) : [];
   }).toEqual([420, 444, 468]);
 });
 

@@ -20,7 +20,7 @@ import {
   tagToolcraftWorkspaceResetHistoryPatch,
 } from "./history-patch-metadata";
 import { getToolcraftResetMediaPatch } from "./media-state";
-import { areToolcraftControlValuesEqual } from "./control-value-codecs";
+import { areToolcraftControlValuesEqual, shareToolcraftJsonStructure } from "./control-value-codecs";
 import { commitToolcraftControlStateReplacement } from "./control-state-replacement";
 import {
   getToolcraftValueControls,
@@ -116,13 +116,19 @@ export function reduceToolcraftControlsCommand(
       const control = getToolcraftValueControls(state.schema).get(
         command.target,
       );
-      const normalized = control
+      const decoded = control
         ? normalizeToolcraftLiveControlValue(control, command.value)
         : { accepted: true as const, value: command.value };
 
-      if (!normalized.accepted) {
+      if (!decoded.accepted) {
         return state;
       }
+      // Posta: keep unchanged parts of the value (other slides' layout
+      // entries) identical, so memoized slides skip their redraw.
+      const normalized = {
+        accepted: true as const,
+        value: shareToolcraftJsonStructure(state.values[command.target], decoded.value),
+      };
 
       if (
         areToolcraftControlValuesEqual(

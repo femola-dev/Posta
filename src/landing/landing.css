@@ -184,6 +184,59 @@ body {
   fill: var(--landing-ink);
 }
 
+.goo-panel {
+  position: fixed;
+  top: 66px;
+  right: 24px;
+  z-index: 5;
+  width: 270px;
+  max-width: calc(100vw - 32px);
+  border: 1px solid #0000001a;
+  border-radius: 18px;
+  background: #fffffff5;
+  box-shadow: 0 12px 42px #0000000d;
+  font-size: 12px;
+}
+
+.goo-panel summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 15px 17px;
+  cursor: pointer;
+  list-style: none;
+  font-size: 13px;
+}
+
+.goo-panel summary::-webkit-details-marker { display: none; }
+.goo-panel-chevron { transition: rotate 160ms ease; }
+.goo-panel[open] .goo-panel-chevron { rotate: 180deg; }
+.goo-panel:not([open]) { width: auto; }
+.goo-panel-body { display: grid; gap: 19px; padding: 0 17px 16px; max-height: max(60px, calc(100svh - 138px - 272 * var(--u))); overflow-y: auto; overscroll-behavior: contain; }
+.goo-panel-note { color: #626262; line-height: 1.5; margin: 0; }
+.goo-presets { display: flex; gap: 5px; padding: 4px; background: #f3f3f3; border-radius: 10px; }
+.goo-panel button { font: inherit; color: inherit; cursor: pointer; border: 0; }
+.goo-presets button { flex: 1; padding: 7px 4px; background: transparent; border-radius: 7px; }
+.goo-presets button[aria-pressed="true"] { background: white; box-shadow: 0 1px 5px #00000012; }
+.goo-control { display: grid; gap: 9px; }
+.goo-control > span { display: flex; justify-content: space-between; align-items: baseline; }
+.goo-control output { color: #737373; font-variant-numeric: tabular-nums; }
+.goo-control input { width: 100%; height: 18px; margin: 0; accent-color: #008d98; cursor: pointer; touch-action: pan-y; }
+.goo-panel footer { display: flex; justify-content: space-between; align-items: center; gap: 12px; color: #737373; font-size: 11px; }
+.goo-panel footer button { padding: 5px 0 5px 10px; background: transparent; color: #222; text-decoration: underline; text-underline-offset: 3px; }
+.goo-panel :is(summary, button, input):focus-visible { outline: 2px solid #008d98; outline-offset: 3px; border-radius: 5px; }
+.goo-motion-note { margin: 0; line-height: 1.5; color: #626262; }
+.goo-motion-note[hidden] { display: none; }
+
+@media (max-width: 640px) {
+  .goo-panel { top: 60px; right: 16px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .goo-panel-chevron { transition: none; }
+}
+
 /* The ring's centre is 335.5 Figma px below the bottom of the frame. */
 .landing-ring-anchor {
   position: absolute;
@@ -238,5 +291,15 @@ body {
   .landing-ring-anchor {
     top: calc(var(--ring-radius) + 30%);
     bottom: auto;
+  }
+}
+
+/*
+ * Short landscape screens (a phone on its side): the ring's arc would run
+ * behind the intro text, with no room above it. Leave the ring out there.
+ */
+@media (orientation: landscape) and (max-height: 500px) {
+  .landing-ring-anchor {
+    display: none;
   }
 }

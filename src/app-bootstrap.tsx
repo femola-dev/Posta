@@ -3,7 +3,7 @@ import { createRoot } from "react-dom/client";
 import { RouterProvider } from "@tanstack/react-router";
 
 import { CrashBoundary } from "./app/CrashScreen";
-import { installWorkspaceStorage } from "./app/workspace-storage-setup";
+import { installWorkspaceStorage, workspaceOpenTimedOut } from "./app/workspace-storage-setup";
 import { ToolcraftPersistenceBackupContext } from "./toolcraft/runtime/react/app-shell/toolcraft-persistence-conflict-notice";
 import { isOpeningProject, projectSaveMessage, saveProject, subscribeProjectOpening } from "./app/project-transfer";
 import { loadProjectSaveTarget, projectFileSaveSupported } from "./app/project-save-target";
@@ -23,7 +23,7 @@ void Promise.all([installWorkspaceStorage(), loadProjectSaveTarget()])
     createRoot(rootElement).render(
       <React.StrictMode>
         <CrashBoundary>
-          <ToolcraftPersistenceBackupContext.Provider value={{ isOpening: isOpeningProject, subscribeOpening: subscribeProjectOpening, saveLabel: projectFileSaveSupported() ? "Save project" : "Download a copy", save: async () => {
+          <ToolcraftPersistenceBackupContext.Provider value={{ isOpening: isOpeningProject, subscribeOpening: subscribeProjectOpening, saveLabel: projectFileSaveSupported() ? "Save project" : "Download a copy", unavailableDescription: () => workspaceOpenTimedOut() ? "Posta couldn't open its saved work in this browser in time, so changes here aren't kept after you close this tab. Save a copy to keep your work, then reload to try again." : undefined, save: async () => {
             return projectSaveMessage(await saveProject());
           } }}>
             <RouterProvider router={router} />

@@ -23,7 +23,7 @@ import { returnToArchivedBuild } from "../posta/build-navigation";
 import { installToolcraftArtifactSaver } from "@/toolcraft/runtime/export/artifact-download";
 import { installToolcraftActionStartHook } from "@/toolcraft/runtime/react/controls-panel/actions/controls-panel-actions";
 import { isToolcraftArtifactExportAction } from "@/toolcraft/runtime/schema/artifact-export-actions";
-import { installToolcraftExportMenuExtra } from "@/toolcraft/runtime/react/controls-panel/renderers/controls-panel-action-renderer";
+import { installToolcraftExportMenuDetail, installToolcraftExportMenuExtra } from "@/toolcraft/runtime/react/controls-panel/renderers/controls-panel-action-renderer";
 import { changeExportFolder, exportFolderName, exportFolderSupported, loadExportFolder, prepareExportFolder, saveToExportFolder } from "./export-folder";
 import { appSchema } from "./app-schema";
 import { CanvasRulers } from "./CanvasRulers";
@@ -53,8 +53,6 @@ import { SaveStatus } from "./SaveStatus";
 import { checkProjectImport } from "./project-transfer";
 import { installToolcraftImportCheck } from "@/toolcraft/runtime/source-assets/source-asset-admission";
 import safetyStyles from "./ProjectSafety.module.css";
-import { exportAllSlides } from "./export-all";
-import { exportDeckGif } from "./gif-export";
 import { postaPipeline } from "./posta-pipeline";
 import "./panel-skin.css";
 import "./chrome-skin.css";
@@ -70,6 +68,13 @@ installToolcraftExportMenuExtra(() => {
   if (!exportFolderSupported()) return null;
   const name = exportFolderName();
   return { label: name ? `Export folder: ${name}…` : "Choose export folder…", run: changeExportFolder };
+});
+// Under each export: what it saves. PNG and MP4 save the working slide.
+installToolcraftExportMenuDetail((action, state) => {
+  if (action.value === gifExportActionValue) return "All slides, one animated GIF";
+  if (action.value === exportAllActionValue) return "Each slide as its own file, in a .zip";
+  if (action.role !== "export-image" && action.role !== "export-video") return null;
+  return `Slide ${(readSelectedSlide(state.values, state.mediaAssets as readonly PostaMediaAsset[])?.index ?? 0) + 1}`;
 });
 installToolcraftActionStartHook((action) => {
   if (isToolcraftArtifactExportAction(action) || action.value === exportAllActionValue || action.value === gifExportActionValue) prepareExportFolder();
@@ -150,8 +155,9 @@ export const appComposition = composeToolcraftApp(appSchema, {
   // slides saves each slide as its own file, in one zip.
   actions: {
     onPanelAction: (context) => {
-      if (context.action.value === gifExportActionValue) return exportDeckGif(context);
-      if (context.action.value === exportAllActionValue) return exportAllSlides(context);
+      // Loaded on first use, with their encoders (gifenc, zip), off the first load.
+      if (context.action.value === gifExportActionValue) return import("./gif-export").then(({ exportDeckGif }) => exportDeckGif(context));
+      if (context.action.value === exportAllActionValue) return import("./export-all").then(({ exportAllSlides }) => exportAllSlides(context));
       return undefined;
     },
   },

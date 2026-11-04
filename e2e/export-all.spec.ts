@@ -58,7 +58,7 @@ test("Export all slides saves every slide, in order, as posta-01.png, posta-02.p
 
   // The footer's Export as menu lists every export.
   await selectSlide(page, 2);
-  await expect(await openExportMenu(page)).toHaveText(["PNG", "MP4", "GIF", "All slides"]);
+  await expect(await openExportMenu(page)).toHaveText([/^PNG\s*Slide 1$/u, /^MP4\s*Slide 1$/u, /^GIF\s*All slides, one animated GIF$/u, /^All slides\s*Each slide as its own file, in a \.zip$/u]);
   await page.keyboard.press("Escape");
 
   // A single-slide export is named after its slide.

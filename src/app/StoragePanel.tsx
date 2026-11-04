@@ -106,7 +106,7 @@ export function StoragePanel() {
           catch { setPersisted(false); }
           finally { setAsking(false); }
         })();
-      }} size="sm" variant="outline">{asking ? "Asking…" : "Ask to keep it"}</Button>}
+      }} size="sm" variant="outline">{asking ? "Asking…" : "Ask the browser to keep Posta's data"}</Button>}
       {safari && !persisted && <p>Safari can clear site data after days without a visit, so save a copy often.</p>}
       <Button disabled={cleaning} onClick={() => { close(); setMediaLibraryOpen(true); }} size="sm" variant="outline">Uploaded media…</Button>
       <Button disabled={busy} onClick={() => void requestSave()} size="sm">{saving ? "Saving…" : projectFileSaveSupported() ? "Save project" : "Download a copy"}</Button>

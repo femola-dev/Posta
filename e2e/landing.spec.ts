@@ -42,7 +42,8 @@ test("the liquid look is fixed: no tweak panel, and the original lettering stays
   await page.clock.runFor(3_000);
   expect(await page.locator("#landing-goo-blur").evaluate((node) => Number(node.getAttribute("stdDeviation")))).toBeLessThanOrEqual(6.5);
   await expect(page.locator(".landing-wordmark-core.landing-ink-light")).not.toHaveAttribute("filter");
-  await expect(page.locator(".landing-counters.landing-ink-light")).toBeVisible();
+  // The letter openings are cut out of the melting copy, so the page shows through.
+  await expect(page.locator(".landing-goo")).toHaveAttribute("clip-path", "url(#landing-counters)");
   // Nothing about the look is kept in the browser any more.
   expect(await page.evaluate(() => localStorage.getItem("posta:landing-goo:v1"))).toBeNull();
 });
@@ -202,13 +203,13 @@ test("the light / dark switch carries into the editor, and the editor's choice c
   const html = page.locator("html");
   // Light by default: the page as designed, black ink on white.
   await expect(html).not.toHaveAttribute("data-theme");
-  await expect(page.locator(".landing-counters.landing-ink-light")).toBeVisible();
-  await expect(page.locator(".landing-counters.landing-ink-dark")).toBeHidden();
+  await expect(page.locator(".landing-wordmark-core.landing-ink-light")).toBeVisible();
+  await expect(page.locator(".landing-wordmark-core.landing-ink-dark")).toBeHidden();
   await page.getByRole("button", { name: "Switch to dark mode" }).click();
   await expect(html).toHaveAttribute("data-theme", "dark");
   expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe("rgb(10, 10, 14)");
-  await expect(page.locator(".landing-counters.landing-ink-dark")).toBeVisible();
-  await expect(page.locator(".landing-counters.landing-ink-light")).toBeHidden();
+  await expect(page.locator(".landing-wordmark-core.landing-ink-dark")).toBeVisible();
+  await expect(page.locator(".landing-wordmark-core.landing-ink-light")).toBeHidden();
   expect(await page.evaluate(() => localStorage.getItem("appearance.theme.v1"))).toBe("dark");
   // Kept on reload, applied before the page's scripts run.
   await page.reload();

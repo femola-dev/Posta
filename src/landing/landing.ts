@@ -129,8 +129,9 @@ function startLanding(): void {
   const flowSmooth = document.querySelector<SVGFEGaussianBlurElement>("#landing-flow-smooth");
   const edgeBlur = document.querySelector<SVGFEGaussianBlurElement>("#landing-edge-blur");
   const edgeThreshold = document.querySelector<SVGFEColorMatrixElement>("#landing-edge-threshold");
+  const gooThreshold = document.querySelector<SVGFEColorMatrixElement>("#landing-goo-threshold");
   const blobs = [...document.querySelectorAll<SVGCircleElement>(".landing-blob")];
-  if (!ring || !wordmark || !goo || !blur || !wobble || !surface || !flowField || !flowOffset || !flowSmooth || !edgeBlur || !edgeThreshold) return;
+  if (!ring || !wordmark || !goo || !blur || !wobble || !surface || !flowField || !flowOffset || !flowSmooth || !edgeBlur || !edgeThreshold || !gooThreshold) return;
   while (blobs.length < settings.blobCount) {
     const blob = document.createElementNS("http://www.w3.org/2000/svg", "circle");
     blob.classList.add("landing-blob"); blob.setAttribute("r", "0");
@@ -196,11 +197,8 @@ function startLanding(): void {
     setAttr(flowSmooth!, "stdDeviation", (clean * 5).toFixed(2));
     const edgeSlope = 1 + clean * 6;
     setAttr(edgeBlur!, "stdDeviation", (clean * 1.4).toFixed(2));
-    // The colour channels get the same curve, so the white counters stay crisp
-    // inside the black ink instead of turning grey (black and white are fixed points).
-    const slope = edgeSlope.toFixed(2);
-    const colourShift = (-(edgeSlope - 1) * 0.5).toFixed(2);
-    setAttr(edgeThreshold!, "values", `${slope} 0 0 0 ${colourShift}  0 ${slope} 0 0 ${colourShift}  0 0 ${slope} 0 ${colourShift}  0 0 0 ${slope} ${(-(edgeSlope - 1) * 0.45).toFixed(2)}`);
+    lastEdgeSlope = edgeSlope;
+    writeEdgeThreshold();
     // Smoothing the field takes some of its swing; give a little back (still capped).
     setAttr(wobble!, "scale", Math.min(24, settings.frameIntensity / 100 * 24 * Math.sqrt(strength) * (1 + clean * 0.2)).toFixed(2));
     setAttr(flowOffset!, "dx", (Math.sin(flowTime * 0.7) * 26).toFixed(2));
@@ -221,6 +219,21 @@ function startLanding(): void {
       setAttr(blob, "r", (r * blobScale).toFixed(1));
     });
   }
+
+  // Both filters' thresholds sharpen alpha only; colour comes out as this
+  // mode's ink. The letter openings are cut out (index.html's clip path), so
+  // the wordmark is a single colour, and fixing it keeps nearly clear pixels
+  // from carrying stray colour through the filters in Safari.
+  let lastEdgeSlope = 1;
+  function writeEdgeThreshold() {
+    const ink = document.documentElement.dataset.theme === "dark" ? "0.98" : "0";
+    const row = `0 0 0 0 ${ink}`;
+    setAttr(edgeThreshold!, "values", `${row}  ${row}  ${row}  0 0 0 ${lastEdgeSlope.toFixed(2)} ${(-(lastEdgeSlope - 1) * 0.45).toFixed(2)}`);
+    setAttr(gooThreshold!, "values", `${row}  ${row}  ${row}  0 0 0 22 -10`);
+  }
+  writeEdgeThreshold();
+  // The theme switch (startThemeSwitch) changes the ink at once, even while the melt rests.
+  window.addEventListener("posta-theme", writeEdgeThreshold);
 
   function clearMelt() {
     // Still: the plain SVG keeps its anti-aliased edges.
@@ -337,6 +350,7 @@ function startThemeSwitch(): void {
     if (theme === "dark") document.documentElement.dataset.theme = "dark";
     else delete document.documentElement.dataset.theme;
     button?.setAttribute("aria-label", theme === "dark" ? "Switch to light mode" : "Switch to dark mode");
+    window.dispatchEvent(new Event("posta-theme"));
   };
   apply(storedTheme());
   button?.addEventListener("click", () => {
@@ -348,4 +362,7 @@ function startThemeSwitch(): void {
   window.addEventListener("storage", (event) => { if (event.key === themeKey) apply(storedTheme()); });
 }
 
-if (!leaveMissingBuild()) { startThemeSwitch(); startLanding(); }
+if (!leaveMissingBuild()) {
+  startThemeSwitch();
+  startLanding();
+}

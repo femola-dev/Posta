@@ -222,15 +222,31 @@ body {
   flex-direction: column;
   align-items: center;
   gap: 40px;
-  width: min(538px, 100% - 32px);
+  width: min(552px, 100% - 32px);
   margin-bottom: max(24px, calc(57.9 * var(--u)));
   text-align: center;
-  letter-spacing: -0.28px;
+  letter-spacing: -0.5px;
 }
 
 .landing-intro p {
+  width: 100%;
+  min-height: 60px;
   margin: 0;
-  text-box: trim-both cap alphabetic;
+  font-family: "Standard", ui-sans-serif, system-ui, sans-serif;
+  font-style: normal;
+  font-weight: 400;
+  font-size: 14px;
+  line-height: 20px;
+  text-align: center;
+  letter-spacing: -0.5px;
+  color: var(--landing-ink);
+}
+
+.landing-reassurance {
+  display: block;
+  white-space: nowrap;
+  /* Keep the full sentence on its own line, including on narrow phones. */
+  font-size: min(1em, 3.5vw);
 }
 
 /* The ring's post previews turn behind the intro: a soft page-colored halo

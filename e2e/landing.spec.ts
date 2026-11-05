@@ -33,30 +33,18 @@ test("the landing page shows the wordmark and ring, and Get Started opens the ed
   expect(errors).toEqual([]);
 });
 
-test("gooey controls update live, persist, reset and keep the original lettering protected", async ({ page }) => {
+test("the liquid look is fixed: no tweak panel, and the original lettering stays protected", async ({ page }) => {
   await page.clock.install({ time: 0 });
   await page.goto("/");
-  const panel = page.locator(".goo-panel");
-  await expect(panel).toHaveAttribute("open", "");
-  await panel.getByRole("button", { name: "Bold", exact: true }).click();
-  const amount = panel.getByRole("slider", { name: /^Amount/u });
-  await expect(amount).toHaveValue("100");
+  await expect(page.locator(".goo-panel")).toHaveCount(0);
+  await expect(page.getByText("Gooey settings")).toHaveCount(0);
   await page.locator(".landing-wordmark").hover();
   await page.clock.runFor(3_000);
   expect(await page.locator("#landing-goo-blur").evaluate((node) => Number(node.getAttribute("stdDeviation")))).toBeLessThanOrEqual(6.5);
   await expect(page.locator(".landing-wordmark-core")).not.toHaveAttribute("filter");
   await expect(page.locator('.landing-wordmark image[href*="posta-counters"]')).toBeVisible();
-  await amount.focus(); await amount.press("Home");
-  await page.clock.runFor(100);
-  await expect(page.locator(".landing-goo")).not.toHaveAttribute("filter");
-  await page.reload();
-  await expect(amount).toHaveValue("0");
-  await panel.getByRole("button", { name: "Reset", exact: true }).click();
-  await expect(amount).toHaveValue("100");
-  await expect(panel.getByRole("slider", { name: /^Cleanness/u })).toHaveValue("77");
-  await expect(panel.getByRole("button", { name: "Liquid", exact: true })).toHaveAttribute("aria-pressed", "true");
-  await amount.press("Escape");
-  await expect(panel).not.toHaveAttribute("open");
+  // Nothing about the look is kept in the browser any more.
+  expect(await page.evaluate(() => localStorage.getItem("posta:landing-goo:v1"))).toBeNull();
 });
 
 test("the landing page fits a phone and holds still for reduced motion", async ({ browser }) => {
@@ -76,30 +64,20 @@ test("the landing page fits a phone and holds still for reduced motion", async (
   await page.close();
 });
 
-test("letter outlines flow with zero blobs and their intensity can be switched off", async ({ page }) => {
+test("the letter outlines flow and seven blobs move through them", async ({ page }) => {
   await page.clock.install({ time: 0 });
   await page.goto("/");
-  const count = page.getByRole("slider", { name: /^Number of blobs/u });
-  await count.focus(); await count.press("Home");
-  await page.clock.runFor(100);
-  expect(await page.locator(".landing-blob").evaluateAll((nodes) => nodes.every((node) => node.getAttribute("r") === "0"))).toBe(true);
+  await page.clock.runFor(500);
   const surface = page.locator(".landing-wordmark-surface");
   await expect(surface).toHaveAttribute("filter", "url(#landing-liquid-edge)");
   const field = page.locator("#landing-flow-offset");
   const before = await field.getAttribute("dx");
   await page.clock.runFor(2_000);
   expect(await field.getAttribute("dx")).not.toBe(before);
-  const intensity = page.getByRole("slider", { name: /^Outline intensity/u });
-  await intensity.focus(); await intensity.press("Home");
-  await page.clock.runFor(100);
-  await expect(surface).not.toHaveAttribute("filter");
-  await intensity.press("End"); await count.focus(); await count.press("End");
-  await page.clock.runFor(100);
-  expect(await page.locator(".landing-blob").evaluateAll((nodes) => nodes.filter((node) => Number(node.getAttribute("r")) > 0).length)).toBe(12);
+  const blobs = page.locator(".landing-blob");
+  await expect(blobs).toHaveCount(7);
+  expect(await blobs.evaluateAll((nodes) => nodes.filter((node) => Number(node.getAttribute("r")) > 0).length)).toBe(7);
   expect(await page.locator("#landing-frame-displacement").evaluate((node) => Number(node.getAttribute("scale")))).toBeLessThanOrEqual(24);
-  await page.reload();
-  await expect(count).toHaveValue("12");
-  await expect(intensity).toHaveValue("100");
 });
 
 test("the landing page never scrolls; the wheel spins the ring with the scroll", async ({ page }) => {
@@ -186,4 +164,26 @@ test("on a phone, the editor names Posta, links back and shares or copies its li
   await copying.getByRole("link", { name: "Back to Posta" }).click();
   await expect(copying.getByRole("img", { name: "Posta" })).toBeVisible();
   await context.close();
+});
+
+test("launch details: social links open their sites, Standard type, post previews, favicon and share image", async ({ page }) => {
+  await page.goto("/");
+  const social = page.getByRole("navigation", { name: "Social" }).getByRole("link");
+  await expect(social).toHaveCount(3);
+  for (const [name, href] of [["X", "https://x.com"], ["Instagram", "https://www.instagram.com"], ["LinkedIn", "https://www.linkedin.com"]] as const) {
+    const link = page.getByRole("link", { name: `${name} (opens in a new tab)` });
+    await expect(link).toHaveAttribute("href", href);
+    await expect(link).toHaveAttribute("target", "_blank");
+    await expect(link).toHaveAttribute("rel", /noopener/u);
+  }
+  // Set in the editor's typeface.
+  expect(await page.evaluate(() => getComputedStyle(document.body).fontFamily)).toMatch(/^"?Standard"?,/u);
+  // Every card in the ring shows a post made in Posta, and each loads.
+  const cards = page.locator(".landing-ring li");
+  await expect(cards).toHaveCount(24);
+  await expect(cards.locator("img")).toHaveCount(24);
+  await expect.poll(() => page.evaluate(() => [...document.querySelectorAll<HTMLImageElement>(".landing-ring img")].every((img) => img.complete && img.naturalWidth > 0))).toBe(true);
+  await expect(page.locator('link[rel="icon"]')).toHaveAttribute("href", /favicon/u);
+  await expect(page.locator('meta[property="og:image"]')).toHaveAttribute("content", "https://posta.madebymoro.com/og-image.png");
+  await expect(page.locator('meta[name="twitter:card"]')).toHaveAttribute("content", "summary_large_image");
 });

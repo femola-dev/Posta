@@ -7,36 +7,46 @@
     <meta property="og:title" content="Posta" />
     <meta property="og:description" content="Make on-brand Instagram posts, carousels, stories and reels in minutes." />
     <meta property="og:type" content="website" />
-    <meta name="twitter:card" content="summary" />
+    <meta property="og:url" content="https://posta.madebymoro.com/" />
+    <!-- The landing page itself at 1200 × 630 (src/landing/assets/og-image.png);
+         the deploy build copies it to /og-image.png (vite.config.ts). -->
+    <meta property="og:image" content="https://posta.madebymoro.com/og-image.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="The Posta homepage: a ring of Instagram posts above the Posta wordmark." />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="canonical" href="https://posta.madebymoro.com/" />
+    <link rel="icon" type="image/svg+xml" href="/src/assets/favicon.svg" />
     <title>Posta</title>
-    <link rel="preload" href="/src/landing/assets/fonts/Ronzino-Medium.otf" as="font" type="font/otf" crossorigin />
+    <link rel="preload" href="/src/assets/fonts/standard/standard-book-webfont.woff2" as="font" type="font/woff2" crossorigin />
   </head>
   <body>
     <!-- The landing page (Figma: Personal Brand, frame 143:123). The editor is at /app/. -->
     <main class="landing">
       <header class="landing-topbar">
-        <nav class="landing-social" aria-label="Posta elsewhere">
-          <a href="#" aria-label="Posta on X"><img src="/src/landing/assets/x.svg" width="24" height="24" alt="" /></a>
-          <a href="#" aria-label="Posta on Instagram"><img src="/src/landing/assets/instagram.svg" width="24" height="24" alt="" /></a>
-          <a href="#" aria-label="Posta on LinkedIn"><img src="/src/landing/assets/linkedin.svg" width="24" height="24" alt="" /></a>
+        <nav class="landing-social" aria-label="Social">
+          <a href="https://x.com" target="_blank" rel="noopener noreferrer" aria-label="X (opens in a new tab)"><img src="/src/landing/assets/x.svg" width="24" height="24" alt="" /></a>
+          <a href="https://www.instagram.com" target="_blank" rel="noopener noreferrer" aria-label="Instagram (opens in a new tab)"><img src="/src/landing/assets/instagram.svg" width="24" height="24" alt="" /></a>
+          <a href="https://www.linkedin.com" target="_blank" rel="noopener noreferrer" aria-label="LinkedIn (opens in a new tab)"><img src="/src/landing/assets/linkedin.svg" width="24" height="24" alt="" /></a>
         </nav>
         <p class="landing-made">Made with <span aria-label="love">❤️</span> from Canada <span aria-hidden="true">🍁</span></p>
       </header>
 
       <div class="landing-stage">
         <!--
-          The ring of 24 cards (Figma 143:125). Each card is a slot for an
-          Instagram post preview: put an <img src="…" alt="…"> inside an <li>
-          and it fills the card.
+          The ring of 24 cards (Figma 143:125), each an Instagram post preview.
+          The eight sample posts (src/landing/assets/posts) were made and
+          exported in Posta itself, in Standard, then shrunk to 420 px JPEGs;
+          they repeat around the ring. Swap any <img> to change a card.
         -->
         <div class="landing-ring-anchor" aria-hidden="true">
           <ul class="landing-ring">
-            <li style="--i: 0"></li><li style="--i: 1"></li><li style="--i: 2"></li><li style="--i: 3"></li>
-            <li style="--i: 4"></li><li style="--i: 5"></li><li style="--i: 6"></li><li style="--i: 7"></li>
-            <li style="--i: 8"></li><li style="--i: 9"></li><li style="--i: 10"></li><li style="--i: 11"></li>
-            <li style="--i: 12"></li><li style="--i: 13"></li><li style="--i: 14"></li><li style="--i: 15"></li>
-            <li style="--i: 16"></li><li style="--i: 17"></li><li style="--i: 18"></li><li style="--i: 19"></li>
-            <li style="--i: 20"></li><li style="--i: 21"></li><li style="--i: 22"></li><li style="--i: 23"></li>
+            <li style="--i: 0"><img src="/src/landing/assets/posts/post-01.jpg" width="420" height="525" alt="" decoding="async" /></li><li style="--i: 1"><img src="/src/landing/assets/posts/post-02.jpg" width="420" height="525" alt="" decoding="async" /></li><li style="--i: 2"><img src="/src/landing/assets/posts/post-03.jpg" width="420" height="525" alt="" decoding="async" /></li><li style="--i: 3"><img src="/src/landing/assets/posts/post-04.jpg" width="420" height="525" alt="" decoding="async" /></li>
+            <li style="--i: 4"><img src="/src/landing/assets/posts/post-05.jpg" width="420" height="525" alt="" decoding="async" /></li><li style="--i: 5"><img src="/src/landing/assets/posts/post-06.jpg" width="420" height="525" alt="" decoding="async" /></li><li style="--i: 6"><img src="/src/landing/assets/posts/post-07.jpg" width="420" height="525" alt="" decoding="async" /></li><li style="--i: 7"><img src="/src/landing/assets/posts/post-08.jpg" width="420" height="525" alt="" decoding="async" /></li>
+            <li style="--i: 8"><img src="/src/landing/assets/posts/post-01.jpg" width="420" height="525" alt="" decoding="async" /></li><li style="--i: 9"><img src="/src/landing/assets/posts/post-02.jpg" width="420" height="525" alt="" decoding="async" /></li><li style="--i: 10"><img src="/src/landing/assets/posts/post-03.jpg" width="420" height="525" alt="" decoding="async" /></li><li style="--i: 11"><img src="/src/landing/assets/posts/post-04.jpg" width="420" height="525" alt="" decoding="async" /></li>
+            <li style="--i: 12"><img src="/src/landing/assets/posts/post-05.jpg" width="420" height="525" alt="" decoding="async" /></li><li style="--i: 13"><img src="/src/landing/assets/posts/post-06.jpg" width="420" height="525" alt="" decoding="async" /></li><li style="--i: 14"><img src="/src/landing/assets/posts/post-07.jpg" width="420" height="525" alt="" decoding="async" /></li><li style="--i: 15"><img src="/src/landing/assets/posts/post-08.jpg" width="420" height="525" alt="" decoding="async" /></li>
+            <li style="--i: 16"><img src="/src/landing/assets/posts/post-01.jpg" width="420" height="525" alt="" decoding="async" /></li><li style="--i: 17"><img src="/src/landing/assets/posts/post-02.jpg" width="420" height="525" alt="" decoding="async" /></li><li style="--i: 18"><img src="/src/landing/assets/posts/post-03.jpg" width="420" height="525" alt="" decoding="async" /></li><li style="--i: 19"><img src="/src/landing/assets/posts/post-04.jpg" width="420" height="525" alt="" decoding="async" /></li>
+            <li style="--i: 20"><img src="/src/landing/assets/posts/post-05.jpg" width="420" height="525" alt="" decoding="async" /></li><li style="--i: 21"><img src="/src/landing/assets/posts/post-06.jpg" width="420" height="525" alt="" decoding="async" /></li><li style="--i: 22"><img src="/src/landing/assets/posts/post-07.jpg" width="420" height="525" alt="" decoding="async" /></li><li style="--i: 23"><img src="/src/landing/assets/posts/post-08.jpg" width="420" height="525" alt="" decoding="async" /></li>
           </ul>
         </div>
 
@@ -87,26 +97,6 @@
         </h1>
       </div>
     </main>
-    <details class="goo-panel" open hidden>
-      <summary><span>Gooey settings</span><span class="goo-panel-chevron" aria-hidden="true">⌄</span></summary>
-      <div class="goo-panel-body">
-        <p class="goo-panel-note">Let the letter outlines flow. Add optional blobs.</p>
-        <div class="goo-presets" role="group" aria-label="Gooey presets">
-          <button type="button" data-goo-preset="Subtle">Subtle</button>
-          <button type="button" data-goo-preset="Liquid">Liquid</button>
-          <button type="button" data-goo-preset="Bold">Bold</button>
-        </div>
-        <label class="goo-control" for="goo-amount"><span>Amount <output for="goo-amount">100%</output></span><input id="goo-amount" data-goo-setting="amount" type="range" min="0" max="100" value="100" /></label>
-        <label class="goo-control" for="goo-outline"><span>Outline intensity <output for="goo-outline">100%</output></span><input id="goo-outline" data-goo-setting="frameIntensity" type="range" min="0" max="100" value="100" /></label>
-        <label class="goo-control" for="goo-count"><span>Number of blobs <output for="goo-count">7</output></span><input id="goo-count" data-goo-setting="blobCount" type="range" min="0" max="12" step="1" value="7" /></label>
-        <label class="goo-control" for="goo-size"><span>Blob size <output for="goo-size">58%</output></span><input id="goo-size" data-goo-setting="blobSize" type="range" min="0" max="100" value="58" /></label>
-        <label class="goo-control" for="goo-speed"><span>Flow speed <output for="goo-speed">90%</output></span><input id="goo-speed" data-goo-setting="speed" type="range" min="0" max="100" value="90" /></label>
-        <label class="goo-control" for="goo-hover"><span>Hover boost <output for="goo-hover">78%</output></span><input id="goo-hover" data-goo-setting="hoverBoost" type="range" min="0" max="100" value="78" /></label>
-        <label class="goo-control" for="goo-clean"><span>Cleanness <output for="goo-clean">77%</output></span><input id="goo-clean" data-goo-setting="cleanness" type="range" min="0" max="100" value="77" /></label>
-        <p class="goo-motion-note" hidden>Reduce motion is enabled. Your settings apply when motion is enabled.</p>
-        <footer><span data-goo-save-note>Saved in this browser</span><button type="button" data-goo-reset>Reset</button></footer>
-      </div>
-    </details>
     <script type="module" src="/src/landing/landing.ts"></script>
   </body>
 </html>

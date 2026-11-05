@@ -10,7 +10,18 @@
 // value changed, and pauses while the wordmark is off screen (browsers already
 // stop frames in hidden tabs). Both stop entirely for prefers-reduced-motion.
 import "./landing.css";
-import { defaultGooSettings, gooPresets, gooSettingsKey, maxGooBlobs, readGooSettings, type GooSettings } from "./goo-settings";
+
+// The wordmark's liquid look, fixed. It was tuned with a local tweak panel
+// (removed 2026-11-05) and these are the chosen values, all 0–100 except the
+// blob count: amount (how strong the melt is), frameIntensity (how far the
+// letter outlines themselves flow), blobCount and blobSize, speed (of the
+// flow), hoverBoost (extra melt while pointed at) and cleanness (0 keeps a
+// rippled, fine-grained flow; 100 smooths it into broad, slow waves and
+// re-rounds every edge after it moves).
+const settings = { amount: 100, frameIntensity: 100, blobCount: 7, blobSize: 58, speed: 90, hoverBoost: 78, cleanness: 77 } as const;
+// The blobs start spread as twelve slots were when the look was tuned, so
+// they move exactly as they did then.
+const blobPhaseSlots = 12;
 
 // Ring: one turn in 90 s, clockwise. Scrolling down spins it on clockwise and
 // scrolling up spins it back, up to 90°/s either way, which eases away; it
@@ -29,6 +40,10 @@ const hoverOutSeconds = 0.9;
 // each skipped update saves a full filter repaint.
 const meltFps = 30;
 const lightMeltFps = 20;
+// Phones: the melt flows for this long after the page opens and after each
+// touch or scroll, then holds its last frame, so an idle phone doesn't keep
+// repainting the filters (about a quarter of a core) for nobody.
+const lightMeltAwakeMs = 8_000;
 
 /** [time 0–1, x, y, radius] in the wordmark's 686 × 238 glyph box. */
 type BlobKey = readonly [number, number, number, number];
@@ -115,7 +130,7 @@ function startLanding(): void {
   const edgeThreshold = document.querySelector<SVGFEColorMatrixElement>("#landing-edge-threshold");
   const blobs = [...document.querySelectorAll<SVGCircleElement>(".landing-blob")];
   if (!ring || !wordmark || !goo || !blur || !wobble || !surface || !flowField || !flowOffset || !flowSmooth || !edgeBlur || !edgeThreshold) return;
-  while (blobs.length < maxGooBlobs) {
+  while (blobs.length < settings.blobCount) {
     const blob = document.createElementNS("http://www.w3.org/2000/svg", "circle");
     blob.classList.add("landing-blob"); blob.setAttribute("r", "0");
     goo.append(blob); blobs.push(blob);
@@ -124,6 +139,8 @@ function startLanding(): void {
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
   // Phones and small touch screens get the same look at a lower update rate.
   const lightMelt = window.matchMedia("(pointer: coarse), (max-width: 640px)");
+  let meltAwakeUntil = performance.now() + lightMeltAwakeMs;
+  const wakeMelt = () => { meltAwakeUntil = performance.now() + lightMeltAwakeMs; };
   // Each filter attribute change repaints both filters: write only real changes.
   const written = new WeakMap<Element, Map<string, string>>();
   const setAttr = (element: Element, name: string, value: string) => {
@@ -138,43 +155,6 @@ function startLanding(): void {
     written.get(element)?.delete(name);
     element.removeAttribute(name);
   };
-  let settings = import.meta.env.DEV ? readGooSettings() : { ...defaultGooSettings };
-  const panel = document.querySelector<HTMLDetailsElement>(".goo-panel");
-  const controls = [...document.querySelectorAll<HTMLInputElement>("[data-goo-setting]")];
-  if (panel) {
-    if (import.meta.env.DEV) panel.hidden = false;
-    else panel.remove();
-  }
-  if (panel && window.matchMedia("(max-width: 640px)").matches) panel.open = false;
-  function updateControls() {
-    for (const control of controls) {
-      const key = control.dataset.gooSetting as keyof GooSettings;
-      control.value = String(settings[key]);
-      control.closest("label")!.querySelector("output")!.value = key === "blobCount" ? String(settings[key]) : `${settings[key]}%`;
-    }
-    document.querySelectorAll<HTMLButtonElement>("[data-goo-preset]").forEach((button) => {
-      const preset = gooPresets[button.dataset.gooPreset!];
-      button.setAttribute("aria-pressed", String(!!preset && (Object.keys(settings) as (keyof GooSettings)[]).every((key) => preset[key] === settings[key])));
-    });
-  }
-  function applySettings(next: GooSettings) {
-    settings = next;
-    updateControls();
-    const note = document.querySelector("[data-goo-save-note]");
-    try {
-      localStorage.setItem(gooSettingsKey, JSON.stringify(settings));
-      if (note) note.textContent = "Saved in this browser";
-    } catch { if (note) note.textContent = "Only for this visit"; }
-    if (!settings.amount) clearMelt();
-  }
-  for (const control of controls) control.addEventListener("input", () => {
-    const key = control.dataset.gooSetting as keyof GooSettings;
-    applySettings({ ...settings, [key]: Math.round(Math.max(0, Math.min(Number(control.max), Number(control.value)))) });
-  });
-  document.querySelectorAll<HTMLButtonElement>("[data-goo-preset]").forEach((button) => button.addEventListener("click", () => applySettings({ ...gooPresets[button.dataset.gooPreset!]! })));
-  document.querySelector("[data-goo-reset]")?.addEventListener("click", () => applySettings({ ...defaultGooSettings }));
-  panel?.addEventListener("keydown", (event) => { if (event.key === "Escape") { panel.open = false; panel.querySelector("summary")?.focus(); } });
-  updateControls();
   let frame = 0;
   let lastFrameAt = 0;
   let ringAngle = 0;
@@ -191,7 +171,7 @@ function startLanding(): void {
   let meltDue = Infinity;
   let wordmarkVisible = true;
   // Where each blob is along its loop, 0–1.
-  const blobPhases = blobs.map((_, index) => index / maxGooBlobs);
+  const blobPhases = blobs.map((_, index) => index / blobPhaseSlots);
 
   function drawMelt(dt: number) {
     if (!settings.amount) { clearMelt(); return; }
@@ -260,7 +240,8 @@ function startLanding(): void {
 
     // The melt catches up on the time it skipped, so its speed is unchanged.
     meltDue += dt;
-    if (wordmarkVisible && meltDue >= 1 / (lightMelt.matches ? lightMeltFps : meltFps) - 0.004) {
+    const meltAwake = !lightMelt.matches || now < meltAwakeUntil;
+    if (wordmarkVisible && meltAwake && meltDue >= 1 / (lightMelt.matches ? lightMeltFps : meltFps) - 0.004) {
       drawMelt(Number.isFinite(meltDue) ? Math.min(meltDue, 0.1) : 0);
       meltDue = 0;
     }
@@ -270,6 +251,7 @@ function startLanding(): void {
   /** `pixels` as a scroll would move the page: positive is down. */
   function spinRing(pixels: number) {
     if (!frame || pixels === 0) return;
+    wakeMelt();
     ringDriftDirection = Math.sign(pixels);
     // A scroll the other way takes over at once instead of fighting the spin.
     if (Math.sign(ringBoost) === -ringDriftDirection) ringBoost = 0;
@@ -282,18 +264,16 @@ function startLanding(): void {
   window.addEventListener(
     "wheel",
     (event) => {
-      if (event.target instanceof Element && event.target.closest(".goo-panel")) return;
       if (event.ctrlKey) return; // pinch zoom
       const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? window.innerHeight : 1;
       spinRing(event.deltaY * unit);
     },
     { passive: true },
   );
-  window.addEventListener("touchstart", (event) => (lastTouchY = event.touches[0]?.clientY ?? null), { passive: true });
+  window.addEventListener("touchstart", (event) => { lastTouchY = event.touches[0]?.clientY ?? null; wakeMelt(); }, { passive: true });
   window.addEventListener(
     "touchmove",
     (event) => {
-      if (event.target instanceof Element && event.target.closest(".goo-panel")) return;
       const y = event.touches[0]?.clientY;
       if (y === undefined || lastTouchY === null) return;
       spinRing(lastTouchY - y);
@@ -303,7 +283,7 @@ function startLanding(): void {
   );
 
   // A tap on a phone counts too: pointerleave follows the finger lifting.
-  wordmark.addEventListener("pointerenter", () => (hovering = true));
+  wordmark.addEventListener("pointerenter", () => { hovering = true; wakeMelt(); });
   wordmark.addEventListener("pointerleave", () => (hovering = false));
 
   // Off screen (a short landscape phone, a zoomed page) the melt waits.
@@ -328,8 +308,6 @@ function startLanding(): void {
   }
 
   const followMotionSetting = () => {
-    const note = document.querySelector<HTMLElement>(".goo-motion-note");
-    if (note) note.hidden = !reducedMotion.matches;
     if (reducedMotion.matches) stop(); else play();
   };
   reducedMotion.addEventListener("change", followMotionSetting);

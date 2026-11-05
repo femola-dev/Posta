@@ -126,7 +126,7 @@ async function readSiteHeaders(): Promise<[string, string][]> {
 
 /**
  * The deploy build copies only public/_headers (Cloudflare's response
- * headers) and writes _redirects, not the 90+ MB of frozen builds; `vite preview` sends the same
+ * headers) and the share image, and writes _redirects, not the 90+ MB of frozen builds; `vite preview` sends the same
  * headers, so the CSP can be checked locally before deploying.
  */
 function postaSiteHeadersPlugin(): Plugin {
@@ -140,6 +140,9 @@ function postaSiteHeadersPlugin(): Plugin {
       // Started would loop back to it). Cloudflare's _redirects sends it to the
       // current editor instead; landing.ts does the same if it is ever missed.
       this.emitFile({ fileName: "_redirects", source: "/builds/* /app/ 302\n", type: "asset" });
+      // The share image link previews show; index.html names it by full URL,
+      // which Vite doesn't rewrite, so it needs this fixed path.
+      this.emitFile({ fileName: "og-image.png", source: await fs.readFile(path.join(rootDir, "src", "landing", "assets", "og-image.png")), type: "asset" });
     },
     async configurePreviewServer(server) {
       const headers = await readSiteHeaders();

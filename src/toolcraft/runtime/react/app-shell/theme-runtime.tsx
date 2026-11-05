@@ -7,7 +7,9 @@ import {
 } from "@/toolcraft/ui/components/primitives";
 
 export const TOOLCRAFT_THEME_PREFERENCE_STORAGE_KEY = "appearance.theme.v1" as const;
-export const TOOLCRAFT_DEFAULT_THEME_PREFERENCE = "dark" as const;
+// Posta fork: light until the visitor picks dark (here or with the homepage's
+// switch, which writes the same key); Toolcraft opened dark.
+export const TOOLCRAFT_DEFAULT_THEME_PREFERENCE = "light" as const;
 
 export type ToolcraftThemePreference = "dark" | "light" | "system";
 export type ToolcraftResolvedTheme = "dark" | "light";

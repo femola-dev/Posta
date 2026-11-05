@@ -34,7 +34,35 @@
   --ring-radius: calc(1087.6 * var(--u));
   --card-width: calc(181.783 * var(--u));
   --card-height: calc(215.188 * var(--u));
+  --landing-card-ring: transparent;
+  --landing-control-hover: rgb(10 10 14 / 0.06);
+  --landing-focus: var(--landing-start-ink);
   color-scheme: light;
+}
+
+/* Dark mode (the switch in the top bar, landing.ts): the editor's own dark
+   palette (src/app/panel-skin.css): its near-black page, near-white text,
+   the raised key's grey for empty cards and its hairline around each post.
+   The cyan Get Started keeps its colors in both modes. */
+:root[data-theme="dark"] {
+  --landing-bg: #0a0a0e;
+  --landing-ink: #fafafa;
+  --landing-card: #27272a;
+  --landing-card-ring: rgb(250 250 250 / 0.12);
+  --landing-control-hover: rgb(250 250 250 / 0.1);
+  --landing-focus: var(--landing-start-bg);
+  color-scheme: dark;
+}
+
+/* Each wordmark image comes in both inks (index.html); show this mode's. */
+:root:not([data-theme="dark"]) .landing-ink-dark,
+:root[data-theme="dark"] .landing-ink-light {
+  display: none;
+}
+
+/* The social icons are black SVG files: white in dark mode. */
+:root[data-theme="dark"] .landing-social img {
+  filter: invert(1);
 }
 
 /*
@@ -75,11 +103,26 @@ body {
   position: relative;
   z-index: 2;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
+  gap: 8px 16px;
   width: min(1376px, 100% - 32px);
   margin: 16px auto 0;
+}
+
+/* "Crafted by" and the social icons, 4 px apart. */
+.landing-topbar-start {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.landing-crafted {
+  margin: 0;
+  padding: 3px 0;
+  letter-spacing: -0.5px;
+  white-space: nowrap;
 }
 
 .landing-social {
@@ -88,10 +131,11 @@ body {
   align-items: center;
 }
 
+/* 18 px icons: the height of the text and switch icon on the right. */
 .landing-social a {
   display: block;
-  width: 24px;
-  height: 24px;
+  width: 18px;
+  height: 18px;
   border-radius: 4px;
   transition: opacity 150ms ease;
 }
@@ -102,6 +146,56 @@ body {
 
 .landing-social img {
   display: block;
+  width: 18px;
+  height: 18px;
+}
+
+/* On a phone the bar is too narrow for both groups: this one wraps to a
+   second line, still at the right. */
+.landing-topbar-end {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-left: auto;
+}
+
+/* The light / dark switch: the editor toolbar's sun and moon at the social
+   icons' size, on a key that lights up on hover like the editor's. */
+.landing-theme {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  margin: -4px -6px -4px 0;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--landing-ink);
+  cursor: pointer;
+  transition: background-color 120ms ease-out;
+}
+
+.landing-theme:hover {
+  background: var(--landing-control-hover);
+}
+
+.landing-theme:focus-visible {
+  outline: 2px solid var(--landing-focus);
+  outline-offset: 2px;
+}
+
+.landing-theme svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 2;
+}
+
+:root:not([data-theme="dark"]) .landing-theme-sun,
+:root[data-theme="dark"] .landing-theme-moon {
+  display: none;
 }
 
 .landing-made {
@@ -178,7 +272,7 @@ body {
 
 .landing-start:focus-visible,
 .landing-social a:focus-visible {
-  outline: 2px solid var(--landing-start-ink);
+  outline: 2px solid var(--landing-focus);
   outline-offset: 3px;
 }
 
@@ -237,6 +331,7 @@ body {
   overflow: hidden;
   border-radius: calc(9.322 * var(--u));
   background: var(--landing-card);
+  box-shadow: 0 0 0 1px var(--landing-card-ring);
   transform: rotate(calc(var(--i) * 15deg)) translateY(calc(-1 * var(--ring-radius))) rotate(-25deg);
 }
 

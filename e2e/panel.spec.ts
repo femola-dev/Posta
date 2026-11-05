@@ -402,32 +402,39 @@ test("an empty working slide says how to start, until something is on it", async
   await expect(hint).toHaveCount(0);
 });
 
-test("field labels such as Position and Effect read at 4.5:1 or more", async ({ page }) => {
+test("field labels such as Position and Effect read at 4.5:1 or more, in light and dark", async ({ page }) => {
   await openPosta(page);
   await insertPanel(page).getByRole("button", { exact: true, name: "Add text" }).click();
   await page.keyboard.type("Hi");
   await page.keyboard.press("Escape");
-  const ratios = await page.evaluate(() => {
+  const measure = () => page.evaluate(() => {
     const luminance = ([r, g, b]: number[]) => [r, g, b].map((v) => { const c = v! / 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; }).reduce((sum, c, i) => sum + c * [0.2126, 0.7152, 0.0722][i]!, 0);
+    const probe = document.createElement("canvas").getContext("2d", { willReadFrequently: true })!;
+    const rgba = (color: string) => { probe.clearRect(0, 0, 1, 1); probe.fillStyle = color; probe.fillRect(0, 0, 1, 1); return [...probe.getImageData(0, 0, 1, 1).data]; };
+    // The panel surface, in the current theme (#0a0a0e dark, #ffffff light).
+    const panel = document.querySelector<HTMLElement>('[data-panel-id="properties"]')!;
+    const surface = rgba(getComputedStyle(panel).getPropertyValue("--posta-panel-bg").trim()).slice(0, 3);
     const result: Record<string, number> = {};
     for (const label of document.querySelectorAll<HTMLElement>('[data-slot="template-field-label-text"]')) {
       const name = label.textContent?.trim() ?? "";
       if (name !== "Position" && name !== "Effect") continue;
       let alpha = 1;
       for (let node: HTMLElement | null = label; node; node = node.parentElement) alpha *= Number(getComputedStyle(node).opacity);
-      const probe = document.createElement("canvas").getContext("2d")!;
-      probe.fillStyle = getComputedStyle(label).color;
-      probe.fillRect(0, 0, 1, 1);
-      const [r, g, b, a] = probe.getImageData(0, 0, 1, 1).data;
+      const [r, g, b, a] = rgba(getComputedStyle(label).color);
       alpha *= a! / 255;
-      // The panel surface is #0a0a0e.
-      const mixed = [r!, g!, b!].map((v, i) => v * alpha + [10, 10, 14][i]! * (1 - alpha));
-      result[name] = (luminance(mixed) + 0.05) / (luminance([10, 10, 14]) + 0.05);
+      const mixed = [r!, g!, b!].map((v, i) => v * alpha + surface[i]! * (1 - alpha));
+      const [hi, lo] = [luminance(mixed), luminance(surface)].sort((x, y) => y - x);
+      result[name] = (hi! + 0.05) / (lo! + 0.05);
     }
     return result;
   });
-  expect(Object.keys(ratios).sort()).toEqual(["Effect", "Position"]);
-  for (const ratio of Object.values(ratios)) expect(ratio).toBeGreaterThanOrEqual(4.5);
+  for (const theme of ["light", "dark"]) {
+    if (theme === "dark") await page.getByRole("button", { exact: true, name: "Dark theme" }).click();
+    await expect(page.locator("[data-toolcraft-theme]").first()).toHaveAttribute("data-toolcraft-theme", theme);
+    const ratios = await measure();
+    expect(Object.keys(ratios).sort()).toEqual(["Effect", "Position"]);
+    for (const ratio of Object.values(ratios)) expect(ratio, theme).toBeGreaterThanOrEqual(4.5);
+  }
 });
 
 test("small controls take clicks across a 24 px area (Position cells across their full 22 px pitch)", async ({ page }) => {

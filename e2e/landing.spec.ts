@@ -41,8 +41,8 @@ test("the liquid look is fixed: no tweak panel, and the original lettering stays
   await page.locator(".landing-wordmark").hover();
   await page.clock.runFor(3_000);
   expect(await page.locator("#landing-goo-blur").evaluate((node) => Number(node.getAttribute("stdDeviation")))).toBeLessThanOrEqual(6.5);
-  await expect(page.locator(".landing-wordmark-core")).not.toHaveAttribute("filter");
-  await expect(page.locator('.landing-wordmark image[href*="posta-counters"]')).toBeVisible();
+  await expect(page.locator(".landing-wordmark-core.landing-ink-light")).not.toHaveAttribute("filter");
+  await expect(page.locator(".landing-counters.landing-ink-light")).toBeVisible();
   // Nothing about the look is kept in the browser any more.
   expect(await page.evaluate(() => localStorage.getItem("posta:landing-goo:v1"))).toBeNull();
 });
@@ -166,11 +166,14 @@ test("on a phone, the editor names Posta, links back and shares or copies its li
   await context.close();
 });
 
-test("launch details: social links open their sites, Standard type, post previews, favicon and share image", async ({ page }) => {
+test("launch details: Crafted by links to the creator's profiles, Standard type, post previews, favicon and share image", async ({ page }) => {
   await page.goto("/");
   const social = page.getByRole("navigation", { name: "Social" }).getByRole("link");
   await expect(social).toHaveCount(3);
-  for (const [name, href] of [["X", "https://x.com"], ["Instagram", "https://www.instagram.com"], ["LinkedIn", "https://www.linkedin.com"]] as const) {
+  // "Crafted by" sits 4 px before the icons.
+  await expect(page.locator(".landing-crafted")).toHaveText("Crafted by");
+  expect(await page.evaluate(() => Math.round(document.querySelector(".landing-social")!.getBoundingClientRect().left - document.querySelector(".landing-crafted")!.getBoundingClientRect().right))).toBe(4);
+  for (const [name, href] of [["femolaaa on X", "https://x.com/femolaaa"], ["femolaaa on Instagram", "https://www.instagram.com/femolaaa/"], ["isaac1804 on LinkedIn", "https://www.linkedin.com/in/isaac1804/"]] as const) {
     const link = page.getByRole("link", { name: `${name} (opens in a new tab)` });
     await expect(link).toHaveAttribute("href", href);
     await expect(link).toHaveAttribute("target", "_blank");
@@ -186,4 +189,43 @@ test("launch details: social links open their sites, Standard type, post preview
   await expect(page.locator('link[rel="icon"]')).toHaveAttribute("href", /favicon/u);
   await expect(page.locator('meta[property="og:image"]')).toHaveAttribute("content", "https://posta.madebymoro.com/og-image.png");
   await expect(page.locator('meta[name="twitter:card"]')).toHaveAttribute("content", "summary_large_image");
+});
+
+test("the light / dark switch carries into the editor, and the editor's choice comes back", async ({ page }) => {
+  await page.goto("/");
+  const html = page.locator("html");
+  // Light by default: the page as designed, black ink on white.
+  await expect(html).not.toHaveAttribute("data-theme");
+  await expect(page.locator(".landing-counters.landing-ink-light")).toBeVisible();
+  await expect(page.locator(".landing-counters.landing-ink-dark")).toBeHidden();
+  await page.getByRole("button", { name: "Switch to dark mode" }).click();
+  await expect(html).toHaveAttribute("data-theme", "dark");
+  expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe("rgb(10, 10, 14)");
+  await expect(page.locator(".landing-counters.landing-ink-dark")).toBeVisible();
+  await expect(page.locator(".landing-counters.landing-ink-light")).toBeHidden();
+  expect(await page.evaluate(() => localStorage.getItem("appearance.theme.v1"))).toBe("dark");
+  // Kept on reload, applied before the page's scripts run.
+  await page.reload();
+  await expect(html).toHaveAttribute("data-theme", "dark");
+  await expect(page.getByRole("button", { name: "Switch to light mode" })).toBeVisible();
+  // The editor opens in the mode picked here.
+  await page.getByRole("link", { name: "Get Started" }).click();
+  await expect(page.locator("[data-toolcraft-theme]").first()).toHaveAttribute("data-toolcraft-theme", "dark");
+  // Switching it there changes the homepage too.
+  await page.getByRole("button", { name: "Light theme" }).click();
+  await expect(page.locator("[data-toolcraft-theme]").first()).toHaveAttribute("data-toolcraft-theme", "light");
+  await page.goto("/");
+  await expect(html).not.toHaveAttribute("data-theme");
+});
+
+test("a first visit is light on the homepage and in the editor, whatever the system setting", async ({ browser }) => {
+  const page = await browser.newPage({ colorScheme: "dark" });
+  await page.goto("/");
+  await expect(page.locator("html")).not.toHaveAttribute("data-theme");
+  await page.goto("/app/");
+  await expect(page.locator("[data-toolcraft-theme]").first()).toHaveAttribute("data-toolcraft-theme", "light");
+  // Reloading keeps it light until the visitor switches.
+  await page.goto("/");
+  await expect(page.locator("html")).not.toHaveAttribute("data-theme");
+  await page.close();
 });

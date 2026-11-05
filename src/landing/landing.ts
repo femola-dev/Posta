@@ -1,4 +1,5 @@
-// The landing page's two motions (index.html):
+// The landing page's light / dark switch (startThemeSwitch) and its two
+// motions (index.html):
 // - the card ring turns slowly; scrolling (the page itself never moves) spins
 //   it forwards or backwards with the scroll;
 // - a moving displacement field makes the actual letter outlines flow;
@@ -314,4 +315,37 @@ function startLanding(): void {
   followMotionSetting();
 }
 
-if (!leaveMissingBuild()) startLanding();
+/**
+ * Light or dark: the same setting the editor's toolbar switch writes
+ * (appearance.theme.v1, theme-runtime.tsx), so what a visitor picks here is
+ * what the editor opens in, until they change it there; a change in either
+ * reaches the other. index.html's head script applies it before the first
+ * paint. Light, the page as designed, is the default.
+ */
+const themeKey = "appearance.theme.v1";
+
+function storedTheme(): "light" | "dark" {
+  let value: string | null = null;
+  try { value = localStorage.getItem(themeKey); } catch { /* Site data blocked: the default. */ }
+  if (value === "system") return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+  return value === "dark" ? "dark" : "light";
+}
+
+function startThemeSwitch(): void {
+  const button = document.querySelector<HTMLButtonElement>(".landing-theme");
+  const apply = (theme: "light" | "dark") => {
+    if (theme === "dark") document.documentElement.dataset.theme = "dark";
+    else delete document.documentElement.dataset.theme;
+    button?.setAttribute("aria-label", theme === "dark" ? "Switch to light mode" : "Switch to dark mode");
+  };
+  apply(storedTheme());
+  button?.addEventListener("click", () => {
+    const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+    try { localStorage.setItem(themeKey, next); } catch { /* Kept for this visit only. */ }
+    apply(next);
+  });
+  // The editor open in another tab switched themes.
+  window.addEventListener("storage", (event) => { if (event.key === themeKey) apply(storedTheme()); });
+}
+
+if (!leaveMissingBuild()) { startThemeSwitch(); startLanding(); }

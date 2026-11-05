@@ -16,6 +16,10 @@
     <meta property="og:image:alt" content="The Posta homepage: a ring of Instagram posts above the Posta wordmark." />
     <meta name="twitter:card" content="summary_large_image" />
     <link rel="canonical" href="https://posta.madebymoro.com/" />
+    <!-- Light or dark before the first paint: the same setting the editor reads
+         (appearance.theme.v1), so the switch here carries into the app. Its
+         hash is allowed in public/_headers (landing-theme.test.ts checks it). -->
+    <script>try{var t=localStorage.getItem("appearance.theme.v1");if(t==="system")t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";if(t==="dark")document.documentElement.dataset.theme="dark"}catch(e){}</script>
     <link rel="icon" type="image/svg+xml" href="/src/assets/favicon.svg" />
     <title>Posta</title>
     <link rel="preload" href="/src/assets/fonts/standard/standard-book-webfont.woff2" as="font" type="font/woff2" crossorigin />
@@ -24,12 +28,23 @@
     <!-- The landing page (Figma: Personal Brand, frame 143:123). The editor is at /app/. -->
     <main class="landing">
       <header class="landing-topbar">
-        <nav class="landing-social" aria-label="Social">
-          <a href="https://x.com" target="_blank" rel="noopener noreferrer" aria-label="X (opens in a new tab)"><img src="/src/landing/assets/x.svg" width="24" height="24" alt="" /></a>
-          <a href="https://www.instagram.com" target="_blank" rel="noopener noreferrer" aria-label="Instagram (opens in a new tab)"><img src="/src/landing/assets/instagram.svg" width="24" height="24" alt="" /></a>
-          <a href="https://www.linkedin.com" target="_blank" rel="noopener noreferrer" aria-label="LinkedIn (opens in a new tab)"><img src="/src/landing/assets/linkedin.svg" width="24" height="24" alt="" /></a>
-        </nav>
-        <p class="landing-made">Made with <span aria-label="love">❤️</span> from Canada <span aria-hidden="true">🍁</span></p>
+        <div class="landing-topbar-start">
+          <p class="landing-crafted">Crafted by</p>
+          <nav class="landing-social" aria-label="Social">
+            <a href="https://x.com/femolaaa" target="_blank" rel="noopener noreferrer" aria-label="femolaaa on X (opens in a new tab)"><img src="/src/landing/assets/x.svg" width="18" height="18" alt="" /></a>
+            <a href="https://www.instagram.com/femolaaa/" target="_blank" rel="noopener noreferrer" aria-label="femolaaa on Instagram (opens in a new tab)"><img src="/src/landing/assets/instagram.svg" width="18" height="18" alt="" /></a>
+            <a href="https://www.linkedin.com/in/isaac1804/" target="_blank" rel="noopener noreferrer" aria-label="isaac1804 on LinkedIn (opens in a new tab)"><img src="/src/landing/assets/linkedin.svg" width="18" height="18" alt="" /></a>
+          </nav>
+        </div>
+        <div class="landing-topbar-end">
+          <p class="landing-made">Made with <span aria-label="love">❤️</span> from Canada <span aria-hidden="true">🍁</span></p>
+          <!-- Light / dark (landing.ts), with the editor toolbar's icons: a moon
+               in light mode, a sun in dark mode. -->
+          <button class="landing-theme" type="button" aria-label="Switch to dark mode">
+            <svg class="landing-theme-moon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" /></svg>
+            <svg class="landing-theme-sun" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2m-7.07-17.07 1.41 1.41m11.32 11.32 1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" /></svg>
+          </button>
+        </div>
       </header>
 
       <div class="landing-stage">
@@ -82,7 +97,8 @@
             </defs>
             <g class="landing-wordmark-surface">
               <g class="landing-goo">
-              <image href="/src/landing/assets/posta-wordmark.svg" width="686" height="238" />
+              <image class="landing-ink-light" href="/src/landing/assets/posta-wordmark.svg" width="686" height="238" />
+              <image class="landing-ink-dark" href="/src/landing/assets/posta-wordmark-dark.svg" width="686" height="238" />
               <circle class="landing-blob" r="0" />
               <circle class="landing-blob" r="0" />
               <circle class="landing-blob" r="0" />
@@ -90,8 +106,12 @@
               <circle class="landing-blob" r="0" />
               </g>
               <!-- Strokes and counters move together, keeping the name legible. -->
-              <image class="landing-wordmark-core" href="/src/landing/assets/posta-wordmark.svg" width="686" height="238" />
-              <image href="/src/landing/assets/posta-counters.svg" width="686" height="238" />
+              <!-- Each image twice: black ink on white for light mode, the editor's
+                   near-white on its near-black for dark; CSS shows one. -->
+              <image class="landing-wordmark-core landing-ink-light" href="/src/landing/assets/posta-wordmark.svg" width="686" height="238" />
+              <image class="landing-wordmark-core landing-ink-dark" href="/src/landing/assets/posta-wordmark-dark.svg" width="686" height="238" />
+              <image class="landing-counters landing-ink-light" href="/src/landing/assets/posta-counters.svg" width="686" height="238" />
+              <image class="landing-counters landing-ink-dark" href="/src/landing/assets/posta-counters-dark.svg" width="686" height="238" />
             </g>
           </svg>
         </h1>

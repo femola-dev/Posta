@@ -25,7 +25,7 @@ function crashTheme(): "dark" | "light" {
     if (stored === "light" || stored === "dark") return stored;
     if (stored === "system") return window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
   } catch { /* Storage blocked: Posta's default. */ }
-  return "dark";
+  return "light";
 }
 
 export function CrashScreen({ error }: Readonly<{ error: unknown }>) {

@@ -3,7 +3,11 @@
 export const lastCopyKey = "posta:last-copy:v1";
 export const backupStartedKey = "posta:backup-started:v1";
 export const saveFileBindingKey = "posta:save-file:v1";
-const deviceOnlyKeys = new Set(["posta:installed-fonts:v1", "posta:reel-default:v1", lastCopyKey, backupStartedKey, saveFileBindingKey]);
+// The project file's name (the File menu chip) and the last download, which
+// can't be confirmed as saved.
+export const documentNameKey = "posta:document-name:v1";
+export const lastDownloadKey = "posta:last-download:v1";
+const deviceOnlyKeys = new Set(["posta:installed-fonts:v1", "posta:reel-default:v1", lastCopyKey, backupStartedKey, saveFileBindingKey, documentNameKey, lastDownloadKey]);
 export const isWorkSetting = (key: string): boolean => key.startsWith("posta:") && !key.startsWith("posta:installed-fonts:") && !deviceOnlyKeys.has(key);
 
 export function readWorkSettings(storage: Storage): Record<string, string> {

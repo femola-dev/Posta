@@ -30,13 +30,11 @@ import { CanvasRulers } from "./CanvasRulers";
 import { PostaCanvas } from "./PostaCanvas";
 import { EditorHosts } from "./EditorHosts";
 import { InsertControl } from "./InsertControl";
-import { LayersControl } from "./LayersControl";
 import { MovementControl } from "./MovementControl";
 import { MediaControl } from "./MediaControl";
 import {
   colorControlType,
   exportAllActionValue,
-  layersControlType,
   gifExportActionValue,
   gifSettingsSection,
   insertControlType,
@@ -168,7 +166,6 @@ export const appComposition = composeToolcraftApp(appSchema, {
     renderers: {
       [colorControlType]: ColorControl,
       [insertControlType]: InsertControl,
-      [layersControlType]: LayersControl,
       [mediaControlType]: MediaControl,
       [movementControlType]: MovementControl,
       [slidesControlType]: SlidesControl,

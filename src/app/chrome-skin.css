@@ -348,32 +348,76 @@
 /* "Saving paused": a compact card on the popover surface, centered on the
    canvas (toolcraft-persistence-conflict-notice.tsx). Text is trimmed
    (styles.css), so the gaps are the whole spacing. */
-[data-toolcraft-theme] [data-toolcraft-persistence-notice="stale-snapshot"] {
+/* Saving notices (toolcraft-persistence-conflict-notice.tsx): "Saving
+   paused" and the can't-save notices share the popover surface, a 13 px title
+   (red when saving failed), 12 px text and a row of small buttons. */
+[data-toolcraft-theme] [data-toolcraft-persistence-notice] {
   -webkit-backdrop-filter: blur(10px);
   backdrop-filter: blur(10px);
   background: var(--posta-surface);
   border: 0;
   border-radius: var(--posta-radius);
   box-shadow: var(--posta-elevation), var(--posta-glow), var(--posta-popover-shadow);
+  color: var(--posta-text);
+  display: flex;
+  flex-direction: column;
   gap: 8px;
   padding: 12px;
 }
 
-[data-toolcraft-theme] [data-toolcraft-persistence-notice="stale-snapshot"] [data-slot="alert-title"] {
+[data-toolcraft-theme] [data-toolcraft-persistence-notice] [data-slot="alert-title"] {
   color: var(--posta-text);
   font-size: 13px;
+  font-weight: 500;
   line-height: 16px;
 }
 
-[data-toolcraft-theme] [data-toolcraft-persistence-notice="stale-snapshot"] [data-slot="alert-description"] {
+[data-toolcraft-theme] [data-toolcraft-persistence-notice]:not([data-toolcraft-persistence-notice="stale-snapshot"]) [data-slot="alert-title"] {
+  color: var(--posta-danger);
+}
+
+[data-toolcraft-theme] [data-toolcraft-persistence-notice] [data-slot="alert-description"] {
   color: var(--posta-text-label);
   font-size: 12px;
   line-height: 16px;
 }
 
-[data-toolcraft-theme] [data-toolcraft-persistence-notice="stale-snapshot"] > button {
-  justify-self: end;
+[data-toolcraft-theme] [data-toolcraft-persistence-notice] > button {
+  align-self: flex-start;
   margin-top: 4px;
+}
+
+[data-toolcraft-theme] [data-toolcraft-persistence-notice] [role="status"] {
+  color: var(--posta-text-label);
+  font-size: 12px;
+}
+
+/* The UI kit's dialogs (Open project, Free up deleted files, the crash
+   screen's) wear the same surface as Posta's own "Delete slide?" dialog. */
+[data-toolcraft-theme] [data-slot="dialog-content"],
+[data-toolcraft-theme] [data-slot="alert-dialog-content"] {
+  -webkit-backdrop-filter: blur(40px);
+  backdrop-filter: blur(40px);
+  background: var(--posta-surface);
+  border: 0;
+  border-radius: var(--posta-radius);
+  box-shadow: var(--posta-popover-shadow), var(--posta-elevation), var(--posta-glow);
+  color: var(--posta-text);
+}
+
+[data-toolcraft-theme] [data-slot="dialog-title"],
+[data-toolcraft-theme] [data-slot="alert-dialog-title"] {
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 18px;
+  text-transform: uppercase;
+}
+
+[data-toolcraft-theme] [data-slot="dialog-description"],
+[data-toolcraft-theme] [data-slot="alert-dialog-description"] {
+  color: var(--posta-text-label);
+  font-size: 12px;
+  line-height: 18px;
 }
 
 /* Export as…: what an item saves, muted, at the end of its row. */

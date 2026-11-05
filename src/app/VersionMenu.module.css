@@ -31,7 +31,8 @@
   white-space: nowrap;
 }
 
-.name { color: var(--posta-text); }
+/* A long file name ends in "…" rather than widening the chip past the save chip. */
+.name { color: var(--posta-text); display: inline-block; max-width: 220px; overflow: clip visible; text-overflow: ellipsis; vertical-align: bottom; white-space: nowrap; }
 .version { color: var(--posta-text-muted); font-variant-numeric: tabular-nums; }
 
 /* 8 px after the version, as drawn; points down, and up while open. */

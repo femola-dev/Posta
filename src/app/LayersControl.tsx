@@ -1,22 +1,30 @@
-// Layers: the elements on the selected slide, front to back. Click a row to
-// select it (even a locked or hidden one), drag a row up to bring that
+// Layers: the elements on the selected slide, front to back, in a popover
+// beside the controls panel (LayersPopover.tsx). Click a row to
+// select it (even a locked or hidden one), Shift- or Cmd-click rows to select
+// several, then duplicate, bring forward, send backward or delete them from
+// the title row's buttons or the canvas's keys (Cmd+D, Cmd+] / Cmd+[ with
+// Shift for front and back, Delete). Drag a row up to bring that
 // element forward or down to send it back (Alt+Arrow Up/Down from the
 // keyboard), the eye hides it (hidden layers are neither shown nor exported)
 // and the lock keeps it from being picked or moved on the canvas. Each change
 // is one undo step.
 
-import { Eye, EyeOff, GripVertical, Lock, LockOpen } from "lucide-react";
-import { useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { ArrowDown, ArrowUp, Copy, Eye, EyeOff, GripVertical, Lock, LockOpen } from "lucide-react";
+import { useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 
-import type { ToolcraftCustomControlRendererProps } from "@/toolcraft/runtime/react";
-import { Button } from "@/toolcraft/ui";
+import type { ToolcraftCommand, ToolcraftState } from "@/toolcraft/runtime/state/types";
+import { Button, PanelAssetIcon } from "@/toolcraft/ui";
 
-import { isHidden, isLocked, moveLayerTo, orderedElements, sameRef, selectionFromRefs, selectionRefs, toggleLayerFlag } from "../posta/elements";
+import {
+  arrangeLayers, copyElements, isHidden, isLocked, moveLayerTo, orderedElements, pasteElements, removeElements, sameRef,
+  selectionFromRefs, selectionRefs, toggleInSelection, toggleLayerFlag, type LayerMove,
+} from "../posta/elements";
 import type { ElementRef, SlideLayout } from "../posta/layout";
 import { postaTargets } from "../posta/slide-model";
 import { readEditorContext } from "./editor-context";
 import { writeSelection, writeSlideLayout } from "./layout-commands";
 import styles from "./PanelControls.module.css";
+import trashIcon from "./panel-icons/trash-can.svg?raw";
 
 function layerName(layout: SlideLayout, ref: ElementRef): string {
   switch (ref.element) {
@@ -35,10 +43,81 @@ function layerName(layout: SlideLayout, ref: ElementRef): string {
   }
 }
 
+/** The slide whose layers are listed: one slide, or something on it, must be
+    selected (with nothing selected the editor context falls back to slide 1). */
+export function listedLayersSlide(state: ToolcraftState): { index: number } | null {
+  const { slide } = readEditorContext(state);
+  const picked = state.values[postaTargets.selection] as { slideId?: unknown; slideIds?: unknown } | null | undefined;
+  const severalSlides = Array.isArray(picked?.slideIds) && picked.slideIds.length > 1;
+  return slide && picked?.slideId === slide.id && !severalSlides ? slide : null;
+}
+
+type Dispatch = (command: ToolcraftCommand) => void;
+type LayersAction = "duplicate" | "delete" | LayerMove;
+
+const arrangeLabels: Readonly<Record<LayerMove, string>> = {
+  back: "Send to back", backward: "Send backward", forward: "Bring forward", front: "Bring to front",
+};
+
+/**
+ * What the selected elements can do from Layers, the same edits as the
+ * canvas's keys (SlideEditor.tsx): each returns a run function, or null when
+ * it would change nothing (forward at the front, nothing selected).
+ */
+function layersActions(dispatch: Dispatch, state: ToolcraftState): Readonly<Record<LayersAction, (() => void) | null>> | null {
+  const { layout, layoutValue, selection, slide } = readEditorContext(state);
+  const refs = selectionRefs(selection);
+  if (!slide || refs.length === 0 || !listedLayersSlide(state)) return null;
+  const several = refs.length > 1;
+  const arrange = (move: LayerMove) => {
+    const next = arrangeLayers(layout, refs, move);
+    return next === layout ? null : () => writeSlideLayout(dispatch, layoutValue, slide.id, next, { label: arrangeLabels[move] });
+  };
+  return {
+    back: arrange("back"),
+    backward: arrange("backward"),
+    delete: () => {
+      writeSlideLayout(dispatch, layoutValue, slide.id, removeElements(layout, refs), { label: several ? "Delete elements" : refs[0]!.element === "text" ? "Delete text" : "Delete element" });
+      writeSelection(dispatch, { element: "slide", slideId: slide.id });
+    },
+    duplicate: () => {
+      const copied = pasteElements(layout, copyElements(layout, refs), { x: 24, y: 24 });
+      writeSlideLayout(dispatch, layoutValue, slide.id, copied.layout, { label: several ? "Duplicate elements" : "Duplicate element" });
+      writeSelection(dispatch, selectionFromRefs(slide.id, copied.refs));
+    },
+    forward: arrange("forward"),
+    front: arrange("front"),
+  };
+}
+
+const mod = navigator.platform.toLowerCase().includes("mac") ? "⌘" : "Ctrl+";
+
+/** The title row's buttons for the selected layers: duplicate, forward, backward, delete. */
+export function LayersActions({ dispatch, state }: Readonly<{ dispatch: Dispatch; state: ToolcraftState }>) {
+  const actions = layersActions(dispatch, state);
+  if (!actions) return null;
+  const count = selectionRefs(readEditorContext(state).selection).length;
+  const what = count > 1 ? `${count} layers` : "layer";
+  const button = (action: LayersAction, label: string, keys: string, icon: ReactNode) => (
+    <Button aria-label={`${label} ${what}`} disabled={!actions[action]} onClick={() => actions[action]?.()} size="icon-xs"
+      title={`${label} (${keys})`} type="button" variant="ghost">
+      {icon}
+    </Button>
+  );
+  return (
+    <div aria-label="Selected layers" className={styles.layersActions} data-posta-layers-actions="" role="toolbar">
+      {button("duplicate", "Duplicate", `${mod}D`, <Copy />)}
+      {button("forward", "Bring forward", `${mod}]`, <ArrowUp />)}
+      {button("backward", "Send backward", `${mod}[`, <ArrowDown />)}
+      {button("delete", "Delete", "Delete", <PanelAssetIcon size={14} src={trashIcon} />)}
+    </div>
+  );
+}
+
 // A press that moves this far (CSS px) is a drag, not a click.
 const dragThreshold = 4;
 
-export function LayersControl({ dispatch, state }: ToolcraftCustomControlRendererProps) {
+export function LayersList({ dispatch, state }: Readonly<{ dispatch: Dispatch; state: ToolcraftState }>) {
   const { layout, layoutValue, selection, slide } = readEditorContext(state);
   // The row being dragged: its list position and how far it has moved.
   const [drag, setDrag] = useState<{ dy: number; index: number; rowHeight: number } | null>(null);
@@ -47,16 +126,34 @@ export function LayersControl({ dispatch, state }: ToolcraftCustomControlRendere
   // is selected (with nothing selected the context falls back to slide 1).
   const picked = state.values[postaTargets.selection] as { slideId?: unknown; slideIds?: unknown } | null | undefined;
   const severalSlides = Array.isArray(picked?.slideIds) && picked.slideIds.length > 1;
-  if (!slide || picked?.slideId !== slide.id || severalSlides) return null;
+  if (!slide || picked?.slideId !== slide.id || severalSlides) {
+    return <p className={styles.hint} data-posta-layers-empty="">{severalSlides ? "Select one slide to see its layers." : "Select a slide to see its layers."}</p>;
+  }
   // Front first, like Figma's layer list.
   const layers = orderedElements(layout).reverse();
-  if (layers.length === 0) return null;
+  if (layers.length === 0) {
+    return <p className={styles.hint} data-posta-layers-empty="">Slide {slide.index + 1} is empty. Add text, media, shapes or icons from Insert.</p>;
+  }
   const selected = selectionRefs(selection);
   const toggle = (ref: ElementRef, flag: "hidden" | "locked") => {
     const turningOn = flag === "hidden" ? !isHidden(layout, ref) : !isLocked(layout, ref);
     writeSlideLayout(dispatch, layoutValue, slide.id, toggleLayerFlag(layout, ref, flag), {
       label: flag === "hidden" ? (turningOn ? "Hide layer" : "Show layer") : (turningOn ? "Lock layer" : "Unlock layer"),
     });
+  };
+  // The canvas's keys, while focus is on a row (a clicked row has it in Chrome).
+  const onListKeyDown = (event: ReactKeyboardEvent<HTMLUListElement>) => {
+    const command = event.metaKey || event.ctrlKey;
+    const action: LayersAction | null =
+      event.key === "Delete" || event.key === "Backspace" ? "delete"
+      : command && event.key.toLowerCase() === "d" ? "duplicate"
+      : command && event.code === "BracketRight" ? (event.shiftKey ? "front" : "forward")
+      : command && event.code === "BracketLeft" ? (event.shiftKey ? "back" : "backward")
+      : null;
+    if (!action) return;
+    event.preventDefault();
+    event.stopPropagation();
+    layersActions(dispatch, state)?.[action]?.();
   };
   // List rows are front first; the stored order is back to front.
   const reorder = (listFrom: number, listTo: number) => {
@@ -94,9 +191,7 @@ export function LayersControl({ dispatch, state }: ToolcraftCustomControlRendere
     },
   });
   return (
-    <div className={`${styles.stack} ${styles.layers}`} data-posta-layers="">
-      <span className={styles.subTitle}>Layers · slide {slide.index + 1}</span>
-      <ul aria-label={`Layers on slide ${slide.index + 1}`} className={styles.layerList}>
+    <ul aria-label={`Layers on slide ${slide.index + 1}`} className={styles.layerList} onKeyDown={onListKeyDown}>
         {layers.map((ref, index) => {
           const name = layerName(layout, ref);
           const hidden = isHidden(layout, ref);
@@ -115,14 +210,19 @@ export function LayersControl({ dispatch, state }: ToolcraftCustomControlRendere
                 <GripVertical />
               </span>
               <button aria-pressed={active} className={styles.layerName} data-posta-layer-name="" {...dragHandlers(index)}
-                onClick={() => { if (!press.current?.moved) writeSelection(dispatch, selectionFromRefs(slide.id, [ref])); }}
+                onClick={(event) => {
+                  if (press.current?.moved) return;
+                  // Shift- or Cmd-click adds the row to the selection or takes it out, as on the canvas.
+                  const adding = event.shiftKey || event.metaKey || event.ctrlKey;
+                  writeSelection(dispatch, adding ? toggleInSelection(selection, ref, slide.id) : selectionFromRefs(slide.id, [ref]));
+                }}
                 onKeyDown={(event) => {
                   // Alt+Up brings it forward, Alt+Down sends it back.
                   if (!event.altKey || (event.key !== "ArrowUp" && event.key !== "ArrowDown")) return;
                   event.preventDefault();
                   reorder(index, index + (event.key === "ArrowUp" ? -1 : 1));
                 }}
-                title={`${name} (drag up or down to change its order)`} type="button">
+                title={`${name} (Shift-click to select several; drag up or down to change the order)`} type="button">
                 {name}
               </button>
               <Button aria-label={`${hidden ? "Show" : "Hide"} ${name}`} aria-pressed={hidden} onClick={() => toggle(ref, "hidden")} size="icon-xs" title={hidden ? "Show (hidden layers aren't exported)" : "Hide"} type="button" variant="ghost">
@@ -134,7 +234,6 @@ export function LayersControl({ dispatch, state }: ToolcraftCustomControlRendere
             </li>
           );
         })}
-      </ul>
-    </div>
+    </ul>
   );
 }

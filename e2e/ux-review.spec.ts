@@ -332,11 +332,44 @@ test("a click on empty workspace outside the slides deselects; a drag there does
   await expect(shapes(page).first()).toHaveAttribute("data-selected", "");
   await page.mouse.click(outside.x, outside.y);
   await expect(shapes(page).first()).not.toHaveAttribute("data-selected", "");
-  // The slide being worked on stays selected, so its layers stay listed.
-  await expect(page.locator("[data-posta-layers]")).toContainText("Layers · slide 1");
+  // Only the slide is selected now: Layers goes with the element.
+  await expect(page.locator("[data-posta-layers]")).toHaveCount(0);
 });
 
-test("Layers shows only while one slide is selected", async ({ page }) => {
+test("Layers shows beside the panel while an element is selected, level with Selection", async ({ page }) => {
+  await openPosta(page);
+  await setGuides(page, false);
+  const layers = page.locator("[data-posta-layers]");
+  await expect(layers).toHaveCount(0);
+  await insertVector(page, "Shapes", "Rectangle");
+  await expect(layers).toContainText("Layers · slide 1");
+  await expect(layers).toContainText("Shape · rectangle");
+  // Not in the panel any more: nothing to scroll to.
+  await expect(selectionPanel(page).locator("[data-posta-layer]")).toHaveCount(0);
+  // 12 px left of the panel, its top level with the Selection section's
+  // (polled: it scales in, and follows the panel's scroll to Selection).
+  const place = async () => page.evaluate(() => {
+    const panel = document.querySelector('[data-panel-id="properties"]')!.getBoundingClientRect();
+    const section = document.querySelector('[data-toolcraft-controls-section-anchor="toolcraft-controls-section-selection"]')!.getBoundingClientRect();
+    const popover = document.querySelector("[data-posta-layers]")!.getBoundingClientRect();
+    // Within a pixel: the section can sit at a fractional height.
+    return [Math.round(panel.left - popover.right), Math.abs(popover.top - section.top) <= 1];
+  });
+  await expect.poll(place).toEqual([12, true]);
+  // Focus stays where it was, so the canvas keeps its keys.
+  expect(await page.evaluate(() => Boolean(document.activeElement?.closest("[data-posta-layers]")))).toBe(false);
+  // Another element keeps it open; picking a row there selects that element.
+  await addText(page);
+  await expect(layers.getByRole("listitem")).toHaveCount(2);
+  await layers.getByRole("button", { name: "Shape · rectangle", exact: true }).click();
+  await expect(selectedLayers(page)).toHaveText(["Shape · rectangle"]);
+  await expect(layers).toBeVisible();
+  // Selecting the whole slide (Escape) puts it away.
+  await page.locator("body").press("Escape");
+  await expect(layers).toHaveCount(0);
+});
+
+test("Layers shows only while an element is selected", async ({ page }) => {
   await openPosta(page);
   await setGuides(page, false);
   await setSlideCount(page, 2);
@@ -344,19 +377,84 @@ test("Layers shows only while one slide is selected", async ({ page }) => {
   await insertVector(page, "Shapes", "Rectangle");
   const layers = page.locator("[data-posta-layers]");
   await expect(layers).toContainText("Layers · slide 2");
-  // Several whole slides: no single slide to list.
+  // Whole slides selected: no element, no Layers.
   await page.getByRole("button", { exact: true, name: "Select slide 1" }).click();
-  await page.getByRole("button", { exact: true, name: "Select slide 2" }).click({ modifiers: ["Shift"] });
   await expect(layers).toHaveCount(0);
-  // Deleting them leaves nothing selected: still hidden. Slide 2 has a
-  // rectangle, so Delete asks first.
-  await page.keyboard.press("Delete");
-  await page.getByRole("alertdialog").getByRole("button", { name: "Confirm Delete" }).click();
-  await expect(page.locator("[data-posta-slide]")).toHaveCount(1);
+  await page.getByRole("button", { exact: true, name: "Select slide 2" }).click({ modifiers: ["Shift"] });
   await expect(layers).toHaveCount(0);
   await selectSlide(page, 1);
   await insertVector(page, "Shapes", "Rectangle");
   await expect(layers).toContainText("Layers · slide 1");
+});
+
+test("Shift-click selects several layers, which duplicate, move and delete together", async ({ page }) => {
+  await openPosta(page);
+  await setGuides(page, false);
+  await insertVector(page, "Shapes", "Rectangle");
+  await insertVector(page, "Shapes", "Ellipse");
+  await insertVector(page, "Shapes", "Triangle");
+  const layers = page.locator("[data-posta-layers]");
+  const names = () => layers.locator("[data-posta-layer-name]").allInnerTexts();
+  await expect.poll(names).toEqual(["Shape · triangle", "Shape · ellipse", "Shape · rectangle"]);
+  // Shift-click adds a row, Cmd/Ctrl-click too; Shift-click again takes it out.
+  await layers.getByRole("button", { name: "Shape · ellipse", exact: true }).click();
+  await layers.getByRole("button", { name: "Shape · triangle", exact: true }).click({ modifiers: ["ControlOrMeta"] });
+  await layers.getByRole("button", { name: "Shape · triangle", exact: true }).click({ modifiers: ["Shift"] });
+  await layers.getByRole("button", { name: "Shape · rectangle", exact: true }).click({ modifiers: ["Shift"] });
+  await expect(selectedLayers(page)).toHaveText(["Shape · ellipse", "Shape · rectangle"]);
+  // The canvas selects them too.
+  await expect(shapes(page).and(page.locator("[data-selected]"))).toHaveCount(2);
+  // Already at the back: Send backward has nothing to do. Forward moves them together.
+  await expect(layers.getByRole("button", { name: "Send backward 2 layers" })).toBeDisabled();
+  await layers.getByRole("button", { name: "Bring forward 2 layers" }).click();
+  await expect.poll(names).toEqual(["Shape · ellipse", "Shape · rectangle", "Shape · triangle"]);
+  // Duplicate copies both and selects the copies.
+  await layers.getByRole("button", { name: "Duplicate 2 layers" }).click();
+  await expect(shapes(page)).toHaveCount(5);
+  await expect(selectedLayers(page)).toHaveCount(2);
+  // The canvas's keys work from the list: Shift+Cmd+[ sends the copies (at
+  // the front) to the back, Delete removes them.
+  await expect.poll(names).toEqual(["Shape · ellipse", "Shape · rectangle", "Shape · ellipse", "Shape · rectangle", "Shape · triangle"]);
+  await selectedLayers(page).first().focus();
+  await page.keyboard.press("ControlOrMeta+Shift+BracketLeft");
+  await expect(layers.locator("[data-posta-layer]").nth(3).locator("[data-posta-layer-name]")).toHaveAttribute("aria-pressed", "true");
+  await expect(layers.locator("[data-posta-layer]").nth(4).locator("[data-posta-layer-name]")).toHaveAttribute("aria-pressed", "true");
+  await page.keyboard.press("Delete");
+  await expect(shapes(page)).toHaveCount(3);
+  await expect(layers).toHaveCount(0);
+  // Each was one undo step: Undo brings the two copies back.
+  await undo(page);
+  await expect(shapes(page)).toHaveCount(5);
+});
+
+test("a click anywhere on the panel header collapses and expands the panel; a drag moves it", async ({ page }) => {
+  await openPosta(page);
+  const header = page.locator('[data-slot="properties-panel-header"]');
+  const content = page.locator('[data-slot="toolcraft-panel-content"]');
+  await header.getByText("Posta", { exact: true }).click();
+  await expect(content).toHaveCount(0);
+  await header.click({ position: { x: 150, y: 18 } });
+  await expect(content).toHaveCount(1);
+  // The chevron still toggles it once (its click doesn't toggle twice).
+  await page.getByRole("button", { name: "Collapse controls" }).click();
+  await expect(content).toHaveCount(0);
+  await page.getByRole("button", { name: "Expand controls" }).click();
+  await expect(content).toHaveCount(1);
+  const panel = page.locator('[data-panel-id="properties"]');
+  const before = (await panel.boundingBox())!;
+  const box = (await header.boundingBox())!;
+  // A hand-paced drag: WebKit can miss the start of an instant one.
+  await page.mouse.move(box.x + 60, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.waitForTimeout(100);
+  for (let step = 1; step <= 12; step += 1) {
+    await page.mouse.move(box.x + 60 - (260 * step) / 12, box.y + box.height / 2 + (100 * step) / 12);
+    await page.waitForTimeout(16);
+  }
+  await page.mouse.up();
+  await expect.poll(async () => (await panel.boundingBox())!.x).not.toBe(before.x);
+  // A drag doesn't collapse it.
+  await expect(content).toHaveCount(1);
 });
 
 test("dragging a row in Layers up brings that element forward, down sends it back", async ({ page }) => {
@@ -371,10 +469,8 @@ test("dragging a row in Layers up brings that element forward, down sends it bac
   // Front first.
   await expect.poll(names).toEqual(["Shape · triangle", "Shape · ellipse", "Shape · rectangle"]);
   const drag = async (from: number, rowsBy: number) => {
-    // After the panel's own scroll to Selection, bring the list clear of the sticky export footer.
+    // Once Layers has settled beside the Selection section.
     await page.waitForTimeout(800);
-    await layers.evaluate((element) => element.scrollIntoView({ block: "center" }));
-    await page.waitForTimeout(300);
     const grip = rows.nth(from).locator("span[title^='Drag']");
     const box = (await grip.boundingBox())!;
     const height = (await rows.nth(from).boundingBox())!.height;

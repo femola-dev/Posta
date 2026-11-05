@@ -21,8 +21,6 @@ export const movementControlType = defineToolcraftCustomControlType("postaMoveme
 export const typographyControlType = defineToolcraftCustomControlType("postaTypography");
 export const mediaControlType = defineToolcraftCustomControlType("postaMedia");
 export const colorControlType = defineToolcraftCustomControlType("postaColor");
-// The selected slide's layer list (LayersControl.tsx).
-export const layersControlType = defineToolcraftCustomControlType("postaLayers");
 
 export const slidesSection = {
   controls: {
@@ -135,7 +133,6 @@ export const selectionSection = {
       type: mediaControlType,
     },
     color: { applicability: { mode: "always" }, defaultValue: null, keyframeable: false, label: false, target: "editor.color", type: colorControlType },
-    layers: { applicability: { mode: "always" }, defaultValue: null, keyframeable: false, label: false, target: "editor.layers", type: layersControlType },
   },
   description: "Edit what's selected on the slide.",
   id: "selection",

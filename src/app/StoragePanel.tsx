@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { ArrowLeft } from "lucide-react";
 import { createPortal } from "react-dom";
 import { Button, Dialog, DialogContent, DialogDescription, DialogTitle, usePortalLayerContainer } from "@/toolcraft/ui";
 import { useToolcraftSourceAssetCoordinator } from "@/toolcraft/runtime/react/app-shell/toolcraft-source-asset-context";
@@ -12,8 +13,48 @@ import { requestSave, updateProjectUI, useProjectUI } from "./project-ui";
 import styles from "./ProjectSafety.module.css";
 import { projectFileSaveSupported } from "./project-save-target";
 
+// The project limit (project-limits.ts) the Project meter fills toward.
+const projectLimitBytes = 500 * 1000 * 1000;
+
+/** Project against its 500 MB limit: one bar, amber once it's 80% full. */
+function ProjectMeter({ size }: Readonly<{ size: number | null }>) {
+  const share = size === null ? 0 : Math.min(1, size / projectLimitBytes);
+  const nearlyFull = share >= 0.8;
+  return (
+    <div className={styles.figure}>
+      <div className={styles.figureHead}>
+        <span>Project</span>
+        <span>{size === null ? "Checking…" : `${formatBytes(size)} of 500 MB`}{nearlyFull ? " · Nearly full" : ""}</span>
+      </div>
+      <div aria-label={`Project size: ${size === null ? "checking" : `${formatBytes(size)} of 500 MB`}`} aria-valuemax={projectLimitBytes} aria-valuemin={0}
+        aria-valuenow={size ?? 0} className={styles.meter} data-warning={nearlyFull ? "" : undefined} role="meter">
+        {share > 0 && <span style={{ width: `max(4px, ${share * 100}%)` }} />}
+      </div>
+    </div>
+  );
+}
+
+type Part = Readonly<{ bytes: number; name: string; swatch: string }>;
+
+/**
+ * Browser storage as one thin segmented bar against what the browser allows:
+ * this project, deleted files that can be freed, then Undo history, font
+ * caches and imports; the rest of the track is free. A swatch row under it
+ * names each part with its size (color never carries it alone).
+ */
+function BrowserBar({ parts, quota }: Readonly<{ parts: readonly Part[]; quota: number }>) {
+  const label = parts.map((part) => `${part.name} ${formatBytes(part.bytes)}`).join(", ");
+  return (
+    <div aria-label={`Browser storage: ${label}, of about ${formatBytes(quota)}`} className={styles.segments} role="img">
+      {parts.map((part) => part.bytes > 0 && (
+        <span className={part.swatch} key={part.name} style={{ width: `max(4px, ${(part.bytes / quota) * 100}%)` }} title={`${part.name}: ${formatBytes(part.bytes)}`} />
+      ))}
+    </div>
+  );
+}
+
 export function StoragePanel() {
-  const { saving, storageOpen, opening, reading } = useProjectUI();
+  const { saving, storageFromMenu, storageOpen, opening, reading } = useProjectUI();
   const store = useToolcraftStore();
   const coordinator = useToolcraftSourceAssetCoordinator();
   const [space, setSpace] = useState<StorageSpace | null>(null);
@@ -72,7 +113,7 @@ export function StoragePanel() {
       prepareToolcraftPersistenceFlush(store);
       const before = await coordinator.inspectStorage?.();
       if (!before || before.blocked || !before.reclaimableBytes) {
-        setMessage("Deleted files are currently in use. Wait for other Posta tabs to finish, then try again.");
+        setMessage("Another Posta tab is still using them. Try again once it's closed.");
         return;
       }
       // Explicit confirmation releases Undo only. The library, current saved
@@ -81,43 +122,80 @@ export function StoragePanel() {
       await coordinator.collectUnused();
       const after = await refresh(true);
       const freed = Math.max(0, (before?.totalBytes ?? 0) - (after?.totalBytes ?? before?.totalBytes ?? 0));
-      setMessage(freed ? `Freed ${formatBytes(freed)}. Everything in Uploaded media was kept.` : "No files could be freed. Another Posta tab or saved work may still need them.");
+      setMessage(freed ? `Freed ${formatBytes(freed)}. Uploaded media kept.` : "Nothing freed: another tab or saved work still needs them.");
       window.dispatchEvent(new Event("posta-storage-cleaned"));
-    } catch { setMessage("Couldn't free storage. Your uploaded files were kept. Try again."); }
+    } catch { setMessage("Couldn't free space. Your files are safe. Try again."); }
     finally { maintenance.current = false; setCleaning(false); setConfirming(false); }
+  };
+  // Back to the File menu when Storage was opened from it; otherwise just closes.
+  const back = () => {
+    if (cleaning) return;
+    close();
+    if (storageFromMenu) requestAnimationFrame(() => document.querySelector<HTMLElement>("[data-posta-version-menu]")?.click());
+  };
+  const freeable = usage?.reclaimableBytes ?? 0;
+  const projectBytes = size ?? 0;
+  const parts: Part[] = space ? [
+    { bytes: projectBytes, name: "This project", swatch: styles.partProject! },
+    { bytes: freeable, name: "Deleted files", swatch: styles.partDeleted! },
+    { bytes: Math.max(0, space.usage - projectBytes - freeable), name: "Undo & caches", swatch: styles.partOther! },
+  ] : [];
+  const keepData = () => {
+    setAsking(true);
+    void (async () => {
+      try { await navigator.storage.persist(); setPersisted(await navigator.storage.persisted()); }
+      catch { setPersisted(false); }
+      finally { setAsking(false); }
+    })();
   };
   return createPortal(<>
     <section className={`posta-tray ${styles.tray}`} aria-label="Storage" aria-modal="false" role="dialog" tabIndex={-1} ref={panel}>
-      <header><span>Storage</span><Button aria-label="Close storage" disabled={cleaning} onClick={close} size="sm" variant="ghost">×</Button></header>
-      <p>{space ? `Total browser usage: ${formatBytes(space.usage)} of about ${formatBytes(space.quota)} allowed.` : "This browser doesn't report how much space Posta can use."}</p>
-      {space && <progress aria-label="Browser storage used" value={space.usage} max={Math.max(space.quota, space.usage)} />}
-      <p>This project: {size === null ? "Size unavailable" : `about ${formatBytes(size)}`}</p>
-      <p>Project limit: 500 MB, including media, logos, uploaded fonts and slide data.</p>
-      <p>Browser usage also includes deleted files kept for Undo, font caches and temporary imports. Available space is an estimate.</p>
-      <p>Deleted files you can free: {usage?.blocked ? "Waiting for other Posta tabs…" : usage ? formatBytes(usage.reclaimableBytes) : "Checking…"}</p>
-      <Button disabled={busy || !usage?.reclaimableBytes || !coordinator.collectUnused} onClick={() => { setMessage(""); setConfirming(true); }} size="sm" variant="outline">Free deleted-file storage…</Button>
-      <p>Files kept in Uploaded media stay available, even when no slide uses them. Other Posta tabs may keep deleted files in use.</p>
+      <header>
+        <Button aria-label={storageFromMenu ? "Back to File menu" : "Back"} disabled={cleaning} onClick={back} size="icon-xs" title={storageFromMenu ? "Back to File menu" : "Close"} variant="ghost"><ArrowLeft /></Button>
+        <span>Storage</span>
+      </header>
+      <ProjectMeter size={size} />
+      <div className={styles.figure}>
+        <div className={styles.figureHead}>
+          <span>Browser</span>
+          <span>{space ? `${formatBytes(space.usage)} of ~${formatBytes(space.quota)}` : "Size not reported"}</span>
+        </div>
+        {space && <BrowserBar parts={parts} quota={Math.max(space.quota, space.usage)} />}
+        {space && <ul aria-label="Browser storage parts" className={styles.parts}>
+          {parts.map((part) => (
+            <li key={part.name}>
+              <span aria-hidden className={`${styles.swatch} ${part.swatch}`} />
+              <span>{part.name}</span>
+              {part.name === "Deleted files" ? (
+                <>
+                  <span className={styles.amount}>{usage?.blocked ? "In use" : usage ? formatBytes(freeable) : "…"}</span>
+                  <Button aria-label="Free up deleted files" disabled={busy || !freeable || !coordinator.collectUnused} onClick={() => { setMessage(""); setConfirming(true); }}
+                    size="xs" title={usage?.blocked ? "Another Posta tab is still using them" : "Clears Undo to free their space"} variant="outline">Free up</Button>
+                </>
+              ) : <span className={styles.amount}>{part.name === "This project" && size === null ? "…" : formatBytes(part.bytes)}</span>}
+            </li>
+          ))}
+        </ul>}
+      </div>
       {message && <p role="status">{message}</p>}
-      <p>{persisted ? "Protected against automatic browser cleanup. Clearing site data still deletes your browser copy." : "This browser may clear Posta's data when space runs low."}</p>
-      {!persisted && <Button disabled={asking || typeof navigator.storage?.persist !== "function"} onClick={() => {
-        setAsking(true);
-        void (async () => {
-          try { await navigator.storage.persist(); setPersisted(await navigator.storage.persisted()); }
-          catch { setPersisted(false); }
-          finally { setAsking(false); }
-        })();
-      }} size="sm" variant="outline">{asking ? "Asking…" : "Ask the browser to keep Posta's data"}</Button>}
-      {safari && !persisted && <p>Safari can clear site data after days without a visit, so save a copy often.</p>}
-      <Button disabled={cleaning} onClick={() => { close(); setMediaLibraryOpen(true); }} size="sm" variant="outline">Uploaded media…</Button>
-      <Button disabled={busy} onClick={() => void requestSave()} size="sm">{saving ? "Saving…" : projectFileSaveSupported() ? "Save project" : "Download a copy"}</Button>
+      <div className={styles.keepRow}>
+        <p>{persisted ? "Kept safe from automatic cleanup." : "May be cleared when space runs low."}</p>
+        {!persisted && <Button aria-label="Ask the browser to keep Posta's data" disabled={asking || typeof navigator.storage?.persist !== "function"} onClick={keepData}
+          size="xs" variant="outline">{asking ? "Asking…" : "Keep data"}</Button>}
+      </div>
+      {safari && !persisted && <p className={styles.note}>Safari may clear it after a week away. Save often.</p>}
+      <div className={styles.trayActions}>
+        <Button disabled={cleaning} onClick={() => { close(); setMediaLibraryOpen(true); }} size="sm" variant="outline">Uploaded media</Button>
+        <Button disabled={busy} onClick={() => void requestSave()} size="sm">{saving ? "Saving…" : projectFileSaveSupported() ? "Save project" : "Download a copy"}</Button>
+      </div>
     </section>
     <Dialog open={confirming} onOpenChange={(open) => { if (!cleaning) setConfirming(open); }}>
       <DialogContent className={styles.dialog} showCloseButton={false}>
-        <DialogTitle>Free deleted-file storage?</DialogTitle>
-        <DialogDescription>Free up to {formatBytes(usage?.reclaimableBytes ?? 0)} from deleted files. This clears all Undo and Redo history, so deleted files cannot be recovered with Undo. Everything still in Uploaded media, including files not placed on a slide, will be kept.</DialogDescription>
+        <DialogTitle>Free up deleted files?</DialogTitle>
+        <DialogDescription>Frees up to {formatBytes(usage?.reclaimableBytes ?? 0)}. Undo and Redo history is cleared, so deleted files can't come back. Everything in Uploaded media stays.</DialogDescription>
         <div className={styles.actions}>
           <Button disabled={cleaning} onClick={() => setConfirming(false)} size="sm" variant="ghost">Cancel</Button>
-          <Button disabled={busy} onClick={() => void cleanup()} size="sm">{cleaning ? "Freeing storage…" : "Free storage"}</Button>
+          <Button disabled={busy} onClick={() => void cleanup()} size="sm">{cleaning ? "Freeing…" : "Free up"}</Button>
         </div>
       </DialogContent>
     </Dialog>

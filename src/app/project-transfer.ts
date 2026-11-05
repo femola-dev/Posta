@@ -6,7 +6,7 @@ import { createIndexedDbToolcraftBinaryAssetRepository } from "@/toolcraft/runti
 import { readToolcraftPersistedResourceRefs } from "@/toolcraft/runtime/state/persistence-resource-refs";
 import { getToolcraftWorkspaceStorage } from "@/toolcraft/runtime/state/persistence-storage";
 import type { ToolcraftExternalStore } from "@/toolcraft/runtime/state/toolcraft-external-store";
-import { recordLastCopy } from "../posta/backup-status";
+import { clearLastDownload, recordDocumentName, recordLastCopy, recordLastDownload } from "../posta/backup-status";
 import { gatherProjectResources, projectFileName, readProjectArchive, ProjectFileError, workspaceResourceRefs, writeProjectArchive, type PostaProject } from "../posta/project-file";
 import { record } from "../posta/read-values";
 import { defaultBackground, postaTargets, readDeck, slideDefaults } from "../posta/slide-model";
@@ -100,7 +100,10 @@ export function saveProject({ saveAs = false, downloadOnly = false }: { saveAs?:
     built = await createProjectFile();
     return built.blob;
   }, { saveAs, downloadOnly }).then((result) => {
-    if (result.status === "saved" && built) recordLastCopy(built.workspace, new Date(), "file");
+    if (result.status === "saved" && built) { recordLastCopy(built.workspace, new Date(), "file"); clearLastDownload(); }
+    // A download may or may not be kept: the chip says "Downloaded", never "saved".
+    if (result.status === "downloaded" && built) recordLastDownload(built.workspace);
+    if (result.status !== "cancelled") recordDocumentName(result.fileName);
     return { ...result, missing: built?.missing ?? 0 };
   }).finally(() => { saving = null; });
   return saving;
@@ -156,7 +159,8 @@ export async function checkProjectImport(files: readonly File[]): Promise<string
   }
 }
 
-export async function restoreProject(project: PostaProject): Promise<void> {
+/** `name`: the opened file's name, shown on the File menu chip. */
+export async function restoreProject(project: PostaProject, name?: string): Promise<void> {
   const bytes = project.resources.reduce((total, resource) => total + resource.blob.size, 0);
   const metadataBytes = new TextEncoder().encode(JSON.stringify({ ...project, resources: [] })).length;
   if (exceedsProjectLimit(bytes + metadataBytes)) throw new ProjectFileError(projectLimitMessage);
@@ -200,6 +204,8 @@ export async function restoreProject(project: PostaProject): Promise<void> {
     } catch { /* The workspace and its media are the essential part. */ }
     const savedAt = new Date(project.savedAt);
     recordLastCopy(project.workspace, Number.isFinite(savedAt.getTime()) ? savedAt : new Date(), "opened");
+    clearLastDownload();
+    if (name) recordDocumentName(name);
   } catch (error) {
     setOpening(false);
     storage.replacing = false;

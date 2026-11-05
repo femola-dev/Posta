@@ -60,9 +60,11 @@ export function Panel({
   }
 
   return (
+    // Posta fork: 36 px above (it starts level with the top-left chips,
+    // panel-host-config.ts) and 10 px below, so it still fits the window.
     <PanelSurface
       className={cn(
-        "pointer-events-auto flex max-h-[calc(100dvh-1.25rem)] flex-col overflow-hidden rounded-lg p-0 w-[300px]",
+        "pointer-events-auto flex max-h-[calc(100dvh-2.875rem)] flex-col overflow-hidden rounded-lg p-0 w-[300px]",
         className,
       )}
       data-panel-id="properties"

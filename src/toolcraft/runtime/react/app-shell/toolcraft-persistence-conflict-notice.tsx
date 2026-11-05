@@ -93,10 +93,10 @@ export function ToolcraftPersistenceConflictNotice() {
   return (
     <Alert
       aria-label="Workspace not saved"
-      // Posta: an opaque background; the alert's own tint let slides show through.
-      className="absolute bottom-16 left-3 z-50 max-w-96 bg-[color:color-mix(in_oklab,var(--destructive)_10%,var(--background))]"
+      // Posta: styled with "Saving paused" (chrome-skin.css): the popover
+      // surface with a red title, not the kit's red-tinted alert.
+      className="absolute bottom-16 left-3 z-50 max-w-96"
       data-toolcraft-persistence-notice={failure ?? undefined}
-      variant="destructive"
     >
       <AlertTitle>{copy.title}</AlertTitle>
       <AlertDescription>{(failure === "unavailable" && backup?.unavailableDescription?.()) || copy.description}</AlertDescription>

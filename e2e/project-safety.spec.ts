@@ -213,7 +213,7 @@ test("a whole project survives clearing all browser storage and remains editable
   await chooseCopy(page, path);
   await reload;
   await expect(page.locator("[data-posta-slide]")).toHaveCount(2);
-  await expect(page.locator("[data-posta-save-status]")).toContainText("Saved");
+  await expect(page.locator("[data-posta-save-status]")).toContainText("Last saved");
   await expect(textBoxes(page)).toHaveAttribute("aria-label", "Text: A portable project");
   await expect.poll(() => readSavedWorkspace(page)).toContain("posta-photo.png");
   await textBoxes(page).first().dblclick();
@@ -228,36 +228,45 @@ test("a whole project survives clearing all browser storage and remains editable
   await expect.poll(async () => (await frame.boundingBox())?.x).not.toBe(box.x);
 });
 
-test("download fallback never claims a confirmed save; menu and Storage are discoverable", async ({ page }) => {
+test("download fallback says Downloaded, never saved; menu and Storage are discoverable", async ({ page }) => {
   await openPosta(page);
   const status = page.locator("[data-posta-save-status]");
   await expect(status).toHaveCount(0);
   await chooseFormat(page, "Carousel");
-  await expect(status).toContainText("Only in this browser");
+  await expect(status).toContainText("File not saved");
   // The chip says what a click does, and the menu says it holds the file actions.
-  await expect(status).toContainText(/Download (⌘|Ctrl\+)S/u);
-  await expect(page.getByRole("button", { name: /^File menu: save, open, storage and versions/u })).toBeVisible();
+  await expect(status).toContainText(/Press (⌘\+|Ctrl\+)S to download$/u);
+  await expect(page.getByRole("button", { name: /^File menu: Untitled/u })).toBeVisible();
   await shot(page, "browser-only");
   await saveCopy(page);
-  await expect(status).toContainText("Only in this browser");
+  // A download is never a confirmed save: it says Downloaded, keeps ⌘S, and names the file.
+  await expect(status).toContainText(/^Downloaded \d{1,2}:\d{2}(am|pm)Press (⌘\+|Ctrl\+)S to download$/u);
   await expect(page.getByRole("status")).toContainText("can't confirm");
   expect(await page.evaluate(() => localStorage.getItem("posta:last-copy:v1"))).toBeNull();
+  await expect(page.locator("[data-posta-document-name]")).toHaveText("posta-project.posta");
   await shot(page, "download-unconfirmed");
+  // View changes leave it as it is; an edit means unsaved changes.
   await page.getByRole("button", { name: "Zoom out", exact: true }).click();
   await page.mouse.move(250, 250); await page.mouse.wheel(100, 50);
   await expect(page.locator('[data-slot="toolcraft-runtime-app"]')).toHaveAttribute("data-toolcraft-persistence-status", "success");
-  await expect(status).toContainText("Only in this browser");
+  await expect(status).toContainText("Downloaded");
   await setSlideCount(page, 2);
-  await expect(status).toContainText("Only in this browser");
+  await expect(status).toContainText("Unsaved changes");
   await shot(page, "download-still-browser-only");
   await page.getByRole("button", { name: /^File menu/u }).click();
   await expect(page.getByRole("menuitem", { name: "Storage…", exact: true })).toBeVisible();
   await shot(page, "menu");
   await page.getByRole("menuitem", { name: "Storage…", exact: true }).click();
   const storage = page.getByRole("dialog", { name: "Storage", exact: true });
-  await expect(storage).toContainText("This project:");
+  await expect(storage.getByRole("meter", { name: /^Project size:/u })).toBeVisible();
+  await expect(storage.getByRole("listitem").filter({ hasText: "This project" })).toBeVisible();
   await shot(page, "storage");
-  await storage.getByRole("button", { name: "Uploaded media…" }).click();
+  // Back returns to the File menu it came from.
+  await storage.getByRole("button", { name: "Back to File menu" }).click();
+  await expect(storage).toHaveCount(0);
+  await expect(page.getByRole("menuitem", { name: "Storage…", exact: true })).toBeVisible();
+  await page.getByRole("menuitem", { name: "Storage…", exact: true }).click();
+  await storage.getByRole("button", { name: "Uploaded media" }).click();
   await expect(page.getByRole("dialog", { name: "Uploaded media" })).toBeVisible();
 });
 
@@ -323,7 +332,7 @@ test("old v1 projects open through the current migrations", async ({ page }) => 
   await chooseCopy(page, "src/posta/__fixtures__/project-v1.posta"); await loaded;
   await expect.poll(() => readSavedWorkspace(page)).toContain('"postaDataVersion":2');
   await expect.poll(() => readSavedWorkspace(page)).toContain("posta-photo.png");
-  await expect(page.locator("[data-posta-save-status]")).toContainText("Saved");
+  await expect(page.locator("[data-posta-save-status]")).toContainText("Last saved");
 });
 
 test("space is checked before a batch is stored and the status warns at eighty percent", async ({ page }) => {

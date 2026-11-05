@@ -24,7 +24,7 @@ test("the live site serves the latest Posta and every export works", async ({ pa
   await openPosta(page);
   await setGuides(page, false);
 
-  await expect(page.locator('[data-posta-version-pill]')).toHaveText(`Posta v${latestPostaVersion}`);
+  await expect(page.locator('[data-posta-version-menu]')).toHaveAttribute('aria-label', new RegExp(`\\(Posta v${latestPostaVersion.replaceAll('.', '\\.')}\\)$`, 'u'));
 
   // Text, then an image export.
   await addText(page);

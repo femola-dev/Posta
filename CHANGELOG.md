@@ -42,6 +42,17 @@ Every release was moved under one first number: the old whole number became the 
 4. Run `npm run version:archive` to freeze the build.
 5. Commit and push to `main`. GitHub keeps every frozen copy; Cloudflare deploys only the latest app (`npm run build:deploy` + `npx wrangler deploy`, see "Deploying" in `AGENTS.md`).
 
+## v0.4.11.0 — draft, awaiting owner confirmation
+
+- **Layers in reach.** Layers moved out of the Selection section into a popover beside the panel. It appears by itself when you select an element on a slide and goes when you deselect, sits level with the top of the Selection section and stays pinned there while you scroll the panel. It grows with its layers up to the Selection section's height and only then scrolls, and steps aside while another popover beside the panel is open (Shapes, Icons, Brand, Uploaded media, a color or font picker). It never takes focus from the canvas, so keyboard shortcuts keep working.
+- **Select several layers.** Shift- or Cmd-click rows in Layers to select several (Shift-click a selected row to take it out). The buttons beside the Layers title duplicate, bring forward, send backward or delete what's selected, and the canvas's keys work from the list too: Cmd+D, Cmd+] / Cmd+[ (with Shift: to the front or back) and Delete.
+- **Collapse from the whole header.** A click anywhere on the panel's header row, the Posta title included, collapses or expands the panel; dragging the header still moves it.
+- **The panel lines up with the chips.** The controls panel now starts at the same height as the File menu and save chips at the top left, just below the ruler, and still ends 10 px above the bottom of the window.
+- **Storage at a glance.** Storage shows two bars instead of paragraphs: the project against its 500 MB limit (amber when nearly full), and browser storage split into this project, deleted files and Undo & caches, each named with its size. Free up, Keep data, Uploaded media and Save sit beside what they act on, and a back arrow returns to the File menu.
+- **The file's name and last save, at a glance.** The top-left chip shows the project file's name ("Untitled" until you save, download or open one); the running version moved into the menu, beside Versions. The save chip reads "File not saved | Press ⌘+S to save", then "Last saved 2:45pm", or "Unsaved changes" after an edit. In browsers that can save into a file (Chrome, Edge, Arc, Dia), ⌘S keeps rewriting that file without asking again. Where saving can only download (Safari, Firefox, Brave by default), the chip says "Downloaded 2:45pm" and keeps "Press ⌘+S to download", since those browsers can't confirm the download was kept.
+- **New slides come into view.** Adding, duplicating or inserting a slide glides the canvas just far enough that the new slide sits clear of the controls panel; zoom stays as it is, and deleting a slide leaves the view alone. Reduce motion jumps instead.
+- **Every screen on-brand.** The phone screen, the crash screen, the can't-save and "Saving paused" notices and the Open project and Free up dialogs now use the editor's surfaces, colors, 6 px buttons and Standard type, in both themes. The crash screen no longer falls back to blue buttons.
+
 ## v0.4.10.0 — 2026-11-04
 
 - **A second tab no longer pauses saving.** Opening Posta in another tab, or only zooming, panning or selecting there, no longer shows "Saving paused" in the first tab. Only a change to the work itself does, and that card now offers to save this tab's work to a file before reloading.

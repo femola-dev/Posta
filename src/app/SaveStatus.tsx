@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useToolcraftPersistenceStatus } from "@/toolcraft/runtime/react/app-shell/use-toolcraft-persistence";
-import { backupStatus, firstWorkAt, readLastCopy, recordLastCopy, workFingerprint, type LastCopy } from "../posta/backup-status";
+import { backupStatus, firstWorkAt, readLastCopy, readLastDownload, recordLastCopy, workFingerprint, type LastCopy, type LastDownload } from "../posta/backup-status";
 import { record } from "../posta/read-values";
 import { nearlyFull } from "../posta/storage-space";
 import { readSpace } from "../posta/storage-space";
@@ -20,6 +20,7 @@ export function SaveStatus() {
   const [workspace, setWorkspace] = useState<unknown>(null);
   const [copy, setCopy] = useState(() => { try { return readLastCopy(localStorage); } catch { return null; } });
   const confirmed = useRef(copy);
+  const [download, setDownload] = useState<LastDownload | null>(() => { try { return readLastDownload(localStorage); } catch { return null; } });
   const [full, setFull] = useState(false);
   const [now, setNow] = useState(() => new Date());
   const started = useRef<string | null>(null);
@@ -78,23 +79,33 @@ export function SaveStatus() {
       } catch { /* A confirmed disk write remains known in this tab even if settings are blocked. */ }
       setWorkspace(readWorkspace()); setNow(new Date());
     };
-    window.addEventListener("posta-copy-saved", update);
-    window.addEventListener("storage", update);
+    const downloaded = (event: Event) => {
+      setDownload(event instanceof CustomEvent ? event.detail as LastDownload : readLastDownload(localStorage));
+      setWorkspace(readWorkspace()); setNow(new Date());
+    };
+    const saved = (event: Event) => { update(event); setDownload(readLastDownload(localStorage)); };
+    window.addEventListener("posta-copy-saved", saved);
+    window.addEventListener("posta-copy-downloaded", downloaded);
+    window.addEventListener("storage", saved);
     const checkSpace = () => { void readSpace().then((space) => setFull(nearlyFull(space))); };
     window.addEventListener("posta-storage-cleaned", checkSpace);
     const timer = window.setInterval(() => setNow(new Date()), 60_000);
-    return () => { window.removeEventListener("posta-copy-saved", update); window.removeEventListener("storage", update); window.removeEventListener("posta-storage-cleaned", checkSpace); window.clearInterval(timer); };
+    return () => { window.removeEventListener("posta-copy-saved", saved); window.removeEventListener("posta-copy-downloaded", downloaded); window.removeEventListener("storage", saved); window.removeEventListener("posta-storage-cleaned", checkSpace); window.clearInterval(timer); };
   }, []);
   const media = record(record(workspace).state).mediaAssets;
   // Only a confirmed save is compared with the work; without one, skip hashing.
-  const fingerprint = useMemo(() => copy ? workFingerprint(workspace) : "", [copy, workspace]);
-  const status = backupStatus({ fingerprint, firstWorkAt: started.current, hasUploads: Array.isArray(media) && media.length > 0, isDefault: workspaceIsDefault(workspace), lastCopy: copy, now, storageFull: full });
+  const fingerprint = useMemo(() => copy || download ? workFingerprint(workspace) : "", [copy, download, workspace]);
+  const status = backupStatus({ fingerprint, firstWorkAt: started.current, hasUploads: Array.isArray(media) && media.length > 0, isDefault: workspaceIsDefault(workspace), lastCopy: copy, lastDownload: download, now, storageFull: full });
   if (!status && !saving) return null;
-  // The chip is also the quickest Save: say so on it, not only in its tooltip.
-  const action = saving || !status ? null : status.storage ? "Storage…" : status.text.startsWith("Saved") ? null : projectFileSaveSupported() ? `Save ${projectShortcut}S` : `Download ${projectShortcut}S`;
+  // The chip is also the quickest Save: its shortcut shows until a confirmed save matches the work.
+  const keys = projectShortcut === "⌘" ? "⌘+S" : `${projectShortcut}S`;
+  const action = saving || !status ? null : status.storage ? "Storage…" : status.saved ? null
+    : `Press ${keys} to ${projectFileSaveSupported() ? "save" : "download"}`;
   return <button className={`posta-chip ${styles.status}`} data-posta-save-status="" data-warning={status?.warning ?? false} disabled={saving}
     onClick={() => status?.storage ? showStorage() : void requestSave()}
-    title={`${projectFileSaveSupported() ? `Save ${projectFileSaver.getState().fileName ? `to ${projectFileSaver.getState().fileName}` : "your project to a file"}. The saved time updates after the file has been written.` : "Download a project copy. This browser can't confirm whether you saved the download."} ${projectShortcut}S`} type="button">
+    title={projectFileSaveSupported()
+      ? `${projectFileSaver.getState().fileName ? `Save to ${projectFileSaver.getState().fileName}` : "Save your project to a file"} (${projectShortcut}S)`
+      : `Download a copy (${projectShortcut}S). This browser can't save into a file or confirm a download was kept.`} type="button">
     <span className="posta-key"><span data-posta-save-status-text="">{saving ? "Saving…" : status?.text}</span>{action && <span className={styles.statusAction}>{action}</span>}</span>
   </button>;
 }

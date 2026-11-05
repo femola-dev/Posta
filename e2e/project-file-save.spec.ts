@@ -43,7 +43,7 @@ async function installPicker(page: Page) {
 async function finishSave(page: Page, closeNumber: number) {
   await expect.poll(() => page.evaluate(() => (window as unknown as SaveWindow).saveHarness.closes)).toBe(closeNumber);
   await page.evaluate(() => (window as unknown as SaveWindow).saveHarness.finish());
-  await expect(status(page)).toContainText("Saved at");
+  await expect(status(page)).toContainText("Last saved");
 }
 async function savedManifest(page: Page) {
   return page.evaluate(async () => {
@@ -55,13 +55,13 @@ async function savedManifest(page: Page) {
 
 test("cancelled Save dialog leaves the saved status and toast unchanged", async ({ page }) => {
   await installPicker(page); await openPosta(page); await chooseFormat(page, "Carousel");
-  await expect(status(page)).toContainText("Only in this browser");
+  await expect(status(page)).toContainText("File not saved");
   await page.keyboard.press("ControlOrMeta+s");
   await expect(status(page)).toHaveText("Saving…");
   expect(await history(page)).toBeNull();
   expect(await page.evaluate(() => (window as unknown as SaveWindow).saveHarness.writes)).toBe(0);
   await page.evaluate(() => (window as unknown as SaveWindow).saveHarness.cancel());
-  await expect(status(page)).toContainText("Only in this browser");
+  await expect(status(page)).toContainText("File not saved");
   expect(await history(page)).toBeNull();
   await expect(page.getByRole("status")).toHaveCount(0);
 });
@@ -80,7 +80,7 @@ test("live edits invalidate a confirmed file save even when browser storage fail
     };
   });
   await chooseFormat(page, "Story");
-  await expect(status(page)).toContainText("Changed since last save");
+  await expect(status(page)).toContainText("Unsaved changes");
   await expect(page.locator('[data-toolcraft-persistence-notice="quota"]')).toBeVisible();
   expect(await history(page)).toBe(confirmedHistory);
   expect(JSON.stringify((await savedManifest(page)).workspace)).toContain('"format":"carousel"');
@@ -88,6 +88,8 @@ test("live edits invalidate a confirmed file save even when browser storage fail
 
 test("Save waits for file close; Cmd+S rewrites the same file and refreshes its timestamp", async ({ page }) => {
   await installPicker(page); await openPosta(page); await chooseFormat(page, "Carousel");
+  await expect(status(page)).toHaveText(/^File not savedPress (⌘\+|Ctrl\+)S to save$/u);
+  await expect(page.locator("[data-posta-document-name]")).toHaveText("Untitled");
   await page.keyboard.press("ControlOrMeta+s");
   await page.evaluate(() => (window as unknown as SaveWindow).saveHarness.choose());
   await expect.poll(() => page.evaluate(() => (window as unknown as SaveWindow).saveHarness.closes)).toBe(1);
@@ -99,7 +101,7 @@ test("Save waits for file close; Cmd+S rewrites the same file and refreshes its 
   expect(JSON.stringify(first.workspace)).toContain('"format":"carousel"');
   const firstHistory = await history(page);
   await chooseFormat(page, "Story");
-  await expect(status(page)).toContainText("Changed since last save");
+  await expect(status(page)).toContainText("Unsaved changes");
   await page.keyboard.press("ControlOrMeta+s");
   await expect.poll(() => page.evaluate(() => (window as unknown as SaveWindow).saveHarness.closes)).toBe(2);
   await expect(status(page)).toHaveText("Saving…");
@@ -112,6 +114,9 @@ test("Save waits for file close; Cmd+S rewrites the same file and refreshes its 
   expect(await page.evaluate(() => (window as unknown as SaveWindow).saveHarness.picks)).toBe(1);
   expect(await page.evaluate(() => (window as unknown as SaveWindow).saveHarness.permissions)).toBe(1);
   await expect(page.getByRole("status")).toHaveText("Saved to same-project.posta.");
+  // The File menu chip names the file, and the save chip drops its shortcut: nothing left to save.
+  await expect(page.locator("[data-posta-document-name]")).toHaveText("same-project.posta");
+  await expect(status(page)).toHaveText(/^Last saved \d{1,2}:\d{2}(am|pm)$/u);
 });
 
 test("failed writes and cancelled Save as preserve the last confirmed save", async ({ page }) => {
@@ -131,7 +136,7 @@ test("failed writes and cancelled Save as preserve the last confirmed save", asy
   await page.getByRole("button", { name: /^File menu/u }).click();
   await page.getByRole("menuitem", { name: "Save as…", exact: true }).click();
   await page.evaluate(() => (window as unknown as SaveWindow).saveHarness.cancel());
-  await expect(status(page)).toContainText("Changed since last save");
+  await expect(status(page)).toContainText("Unsaved changes");
   expect(await history(page)).toBe(firstHistory);
   await page.evaluate(() => { (window as unknown as SaveWindow).saveHarness.failure = null; });
   await page.keyboard.press("ControlOrMeta+s");
@@ -144,7 +149,8 @@ test("a download is never recorded as a confirmed file save", async ({ page }) =
   await openPosta(page); await chooseFormat(page, "Carousel");
   const downloading = page.waitForEvent("download");
   await page.keyboard.press("ControlOrMeta+s"); await downloading;
-  await expect(status(page)).toContainText("Only in this browser");
+  await expect(status(page)).toContainText("Downloaded");
+  await expect(status(page)).not.toContainText("saved");
   await expect(page.getByRole("status")).toHaveText("Download started. Posta can't confirm whether you saved the file.");
   expect(await history(page)).toBeNull();
 });
@@ -163,7 +169,7 @@ test("a confirmed file write updates this tab even when copy-history storage fai
   await finishSave(page, 1);
   expect(await history(page)).toBeNull();
   await chooseFormat(page, "Story");
-  await expect(status(page)).toContainText("Changed since last save");
+  await expect(status(page)).toContainText("Unsaved changes");
 });
 
 test("a real file handle persists across reload and rewrites one project file", async ({ page, browserName }) => {
@@ -174,11 +180,11 @@ test("a real file handle persists across reload and rewrites one project file", 
   } }));
   await openPosta(page); await chooseFormat(page, "Carousel");
   await page.keyboard.press("ControlOrMeta+s");
-  await expect(status(page)).toContainText("Saved at");
+  await expect(status(page)).toContainText("Last saved");
   await expect.poll(() => readSavedWorkspace(page)).toContain('"format":"carousel"');
   await openPosta(page); await chooseFormat(page, "Story");
   await page.keyboard.press("ControlOrMeta+s");
-  await expect(status(page)).toContainText("Saved at");
+  await expect(status(page)).toContainText("Last saved");
   expect(await page.evaluate(() => localStorage.getItem("test:save-pickers"))).toBe("1");
   const actual = await page.evaluate(async () => {
     const file = await (await (await navigator.storage.getDirectory()).getFileHandle("single-project.posta")).getFile();
@@ -193,8 +199,8 @@ test("a real file handle persists across reload and rewrites one project file", 
   await page.locator("[data-posta-project-input]").setInputFiles({ name: "opened-project.posta", mimeType: "application/zip", buffer: Buffer.from(bytes) });
   const loaded = page.waitForEvent("load");
   await page.getByRole("dialog", { name: /^Open /u }).getByRole("button", { name: "Open project", exact: true }).click(); await loaded;
-  await expect(status(page)).toContainText("Saved");
+  await expect(status(page)).toContainText("Last saved");
   await page.keyboard.press("ControlOrMeta+s");
   await expect.poll(() => page.evaluate(() => localStorage.getItem("test:save-pickers"))).toBe("2");
-  await expect(status(page)).toContainText("Saved at");
+  await expect(status(page)).toContainText("Last saved");
 });

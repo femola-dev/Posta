@@ -5,14 +5,38 @@
 .status:hover > span { background: var(--posta-sheen), var(--posta-raised); box-shadow: var(--posta-elevation), var(--posta-glow); }
 .status[data-warning="true"] { color: #f5b952; }
 .status[data-warning="false"] { color: var(--posta-text-muted); }
-/* "Save ⌘S" on the chip: what a click does, set off by a hairline. */
+/* "Press ⌘+S to save" on the chip: what to do, set off by a hairline. */
 .statusAction { border-left: 1px solid color-mix(in oklab, currentColor 35%, transparent); color: var(--posta-text); margin-left: 8px; padding-left: 8px; }
 .dialog { background: var(--posta-surface); border: 0; border-radius: var(--posta-radius); box-shadow: var(--posta-popover-shadow), var(--posta-elevation), var(--posta-glow); color: var(--posta-text); gap: 16px; padding: 16px; width: 420px; }
 .dialog p { font-size: 12px; line-height: 18px; }
 .actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
 .tray { display: flex; flex-direction: column; font-size: 12px; gap: 12px; left: 36px; line-height: 18px; max-height: calc(100vh - 100px); overflow-y: auto; padding: 14px; position: fixed; top: 74px; width: 320px; z-index: 55; }
-.tray header { align-items: center; display: flex; justify-content: space-between; text-transform: uppercase; }
+/* The back arrow sits before the title, pulled into the tray's padding. */
+.tray header { align-items: center; display: flex; gap: 4px; margin-left: -6px; text-transform: uppercase; }
 .tray p { margin: 0; }
-.tray progress { accent-color: var(--posta-text-muted); height: 4px; width: 100%; }
+.note { color: var(--posta-text-muted); }
+
+/* Storage figures: a label and amount over a thin bar. */
+.figure { display: flex; flex-direction: column; gap: 6px; }
+.figureHead { display: flex; justify-content: space-between; gap: 8px; }
+.figureHead span:last-child { color: var(--posta-text-muted); font-variant-numeric: tabular-nums; }
+/* Meter: 8 px, round ends; the track is a light step of the fill's own hue. */
+.meter { background: color-mix(in oklab, var(--posta-chart-1) 22%, transparent); border-radius: 4px; height: 8px; overflow: hidden; }
+.meter > span { background: var(--posta-chart-1); border-radius: 4px; display: block; height: 100%; }
+.meter[data-warning] { background: color-mix(in oklab, var(--posta-chart-warning) 22%, transparent); }
+.meter[data-warning] > span { background: var(--posta-chart-warning); }
+/* Segmented bar: parts 2 px apart on the free-space track, round outer ends. */
+.segments { background: var(--posta-track); border-radius: 4px; display: flex; gap: 2px; height: 8px; overflow: hidden; }
+.segments > span { display: block; flex: none; height: 100%; }
+.partProject { background: var(--posta-chart-1); }
+.partDeleted { background: var(--posta-chart-2); }
+.partOther { background: var(--posta-chart-3); }
+/* One row per part: swatch, name, amount (and Free up for deleted files). */
+.parts { display: flex; flex-direction: column; gap: 4px; list-style: none; margin: 2px 0 0; padding: 0; }
+.parts li { align-items: center; display: flex; gap: 8px; min-height: 22px; }
+.swatch { border-radius: 2px; flex: none; height: 8px; width: 8px; }
+.amount { color: var(--posta-text-muted); font-variant-numeric: tabular-nums; margin-left: auto; }
+.keepRow { align-items: center; display: flex; gap: 8px; justify-content: space-between; }
+.trayActions { display: grid; gap: 8px; grid-template-columns: 1fr 1fr; }
 .toast { background: var(--posta-surface); border-radius: var(--posta-radius); bottom: 76px; box-shadow: var(--posta-elevation); color: var(--posta-text); font-size: 12px; left: 36px; line-height: 18px; max-width: 360px; padding: 12px; position: fixed; z-index: 60; }
 .shortcut { color: var(--posta-text-muted); margin-left: auto; }

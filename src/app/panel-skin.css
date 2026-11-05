@@ -38,9 +38,19 @@
   --posta-popover-shadow: 0 12px 32px rgb(0 0 0 / 0.28);
   --posta-row-hover: rgb(250 250 250 / 0.05);
   --posta-danger: #ef4343;
+  /* Storage charts (StoragePanel.tsx): categorical slots 1-3, stepped for
+     each theme's surface and checked for color-vision separation; the amber
+     is the warning status color, used with its "Nearly full" label. */
+  --posta-chart-1: #3987e5;
+  --posta-chart-2: #d95926;
+  --posta-chart-3: #199e70;
+  --posta-chart-warning: #fab219;
 }
 
 [data-toolcraft-theme]:not([data-toolcraft-theme='dark']) {
+  --posta-chart-1: #2a78d6;
+  --posta-chart-2: #eb6834;
+  --posta-chart-3: #1baf7a;
   --posta-popover-shadow: 0 12px 32px rgb(0 0 0 / 0.12);
   --posta-row-hover: rgb(10 10 14 / 0.05);
   --posta-panel-bg: #ffffff;
@@ -486,3 +496,9 @@
 [data-posta-layers] li > [data-slot="button"]::after { inset: -2px; }
 [data-panel-id="properties"] [data-slot="tooltip-trigger"][aria-label$=" help"]::after { inset: -4px; }
 .posta-anchor-cell::after { inset: -3px; }
+
+/* The section list that appears at the panel's left edge would open over the
+   Layers popover, which sits in the same place: hidden while Layers is open. */
+:root[data-posta-layers-open] [data-toolcraft-controls-section-navigation-surface] {
+  display: none;
+}

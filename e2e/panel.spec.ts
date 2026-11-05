@@ -246,7 +246,7 @@ test("Insert is always open, and an empty slide shows no prompt card", async ({ 
   await expect(page.getByText("Click something on the slide")).toHaveCount(0);
 });
 
-test("adding, duplicating and deleting slides keeps the canvas zoom and position", async ({ page }) => {
+test("a new slide glides into view clear of the panel; zoom stays, and deleting leaves the view alone", async ({ page }) => {
   await openPosta(page);
   // Not setSlideCount: it zooms out to show the new slides.
   const setCount = async (count: number) => {
@@ -255,28 +255,34 @@ test("adding, duplicating and deleting slides keeps the canvas zoom and position
     await input.press("Enter");
     await expect(page.locator("[data-posta-slide]")).toHaveCount(count);
   };
-  // Slide 1's place and size on screen reflect both the zoom and the pan.
-  const firstSlide = page.locator('[data-posta-slide="1"] canvas');
-  const view = () => firstSlide.boundingBox();
-  const before = await view();
-  expect(before).not.toBeNull();
+  const box = (number: number) => page.locator(`[data-posta-slide="${number}"] canvas`).boundingBox();
+  const panelLeft = async () => (await page.locator("[data-toolcraft-controls-panel-shell]").boundingBox())!.x;
+  // Whether slide N sits fully left of the panel and right of the ruler.
+  const clear = async (number: number) => {
+    const slide = (await box(number))!;
+    return slide.x >= 24 && slide.x + slide.width <= (await panelLeft()) - 16;
+  };
+  const width = (await box(1))!.width;
 
-  await setCount(3);
-  expect(await view()).toEqual(before);
+  await setCount(4);
+  await expect.poll(() => clear(4)).toBe(true);
+  // Zoom never changes: the slide is as wide on screen as before.
+  expect((await box(4))!.width).toBeCloseTo(width, 0);
 
-  // Slide 1's menu: the other slides may sit off screen, since the view stays put.
-  await page.getByRole("button", { exact: true, name: "Slide 1 options" }).click();
+  // Duplicate slide 4 (on screen): the copy, slide 5, comes into view.
+  await page.getByRole("button", { exact: true, name: "Slide 4 options" }).click();
   await page.getByRole("menuitem", { name: "Duplicate slide" }).click();
-  await expect(page.locator("[data-posta-slide]")).toHaveCount(4);
-  expect(await view()).toEqual(before);
+  await expect(page.locator("[data-posta-slide]")).toHaveCount(5);
+  await expect.poll(() => clear(5)).toBe(true);
 
-  await page.getByRole("button", { exact: true, name: "Slide 1 options" }).click();
+  // Deleting doesn't move the view.
+  await page.waitForTimeout(500);
+  const before = await box(4);
+  await page.getByRole("button", { exact: true, name: "Slide 5 options" }).click();
   await page.getByRole("menuitem", { name: "Delete slide" }).click();
-  await expect(page.locator("[data-posta-slide]")).toHaveCount(3);
-  expect(await view()).toEqual(before);
-
-  await setCount(1);
-  expect(await view()).toEqual(before);
+  await expect(page.locator("[data-posta-slide]")).toHaveCount(4);
+  await page.waitForTimeout(500);
+  expect(await box(4)).toEqual(before);
 });
 
 test("panel text can't be highlighted, but fields can still be typed into", async ({ page }) => {

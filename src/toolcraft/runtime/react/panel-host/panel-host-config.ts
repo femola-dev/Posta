@@ -18,7 +18,10 @@ export const panelHostConfig = {
     panelId: "controls",
     snapEdges: ["left", "right"],
     stageClassName: "min-h-[560px]",
-    wrapperClassName: "absolute top-2.5 right-2.5 z-30",
+    // Posta fork: the panel's top lines up with the top-left chips (top-9,
+    // toolcraft-app.tsx), below the canvas ruler, instead of 10 px from the
+    // top; panel.tsx shortens its height to match.
+    wrapperClassName: "absolute top-9 right-2.5 z-30",
   },
   layers: {
     dragMode: "handle",

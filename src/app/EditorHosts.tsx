@@ -1,20 +1,21 @@
 // Editor behavior that must not depend on a panel section being expanded
 // (collapsed sections unmount): the media file input and library popup, the
-// logo and font file inputs, upgrading work saved by older versions, starting
+// logo and font file inputs, the Layers popover, upgrading work saved by older versions, starting
 // with every section but Insert collapsed, opening Selection for whatever was
-// just added or picked, and asking the browser to keep storage once something
-// is uploaded. Mounted in the top-left chrome slot.
+// just added or picked, bringing a new slide into view, and asking the browser
+// to keep storage once something is uploaded. Mounted in the top-left chrome slot.
 
-import { useEffect, useLayoutEffect } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 
 import { useToolcraftDispatch, useToolcraftSelector } from "@/toolcraft/runtime/react";
 import { useToolcraftStore } from "@/toolcraft/runtime/react/app-shell/toolcraft-store-context";
 
 import { selectionTarget } from "../posta/layout";
 import { upgradeWorkspace } from "../posta/deck-migrations";
-import { postaTargets, type MediaAsset } from "../posta/slide-model";
+import { postaTargets, readDeck, type MediaAsset } from "../posta/slide-model";
 import { requestPersistentStorage } from "../posta/storage-persistence";
 import { BrandUploadsHost } from "./BrandKit";
+import { LayersPopoverHost } from "./LayersPopover";
 import { LogoMigrationHost } from "./LogoControl";
 import { MediaLibraryHost } from "./MediaLibrary";
 import { gifActionSection, insertSection, selectionSection } from "./posta-controls";
@@ -29,6 +30,66 @@ function selectionKey(value: unknown): string | null {
   const { element, id, slideId } = value as { element?: unknown; id?: unknown; slideId?: unknown };
   if (typeof element !== "string" || element === "slide") return null;
   return `${String(slideId)}:${element}:${typeof id === "string" ? id : ""}`;
+}
+
+/** How far a revealed slide stays from the rulers and the panel (CSS px). */
+const revealMargin = 24;
+const revealMs = 320;
+
+/**
+ * When slides are added (the count stepper, Duplicate, Insert before/after,
+ * a paste or Redo), glides the canvas just far enough that the newest one
+ * sits in the free area: right of the left ruler and left of the controls
+ * panel, never under it. Zoom stays as it is; a slide already in view, the
+ * workspace opening and removed slides leave the view alone. Reduce motion
+ * jumps instead of gliding, and a pan or Center canvas during the glide wins.
+ */
+function NewSlideRevealHost() {
+  const store = useToolcraftStore();
+  const dispatch = useToolcraftDispatch();
+  // Only the deck value: drags and typing change other values every frame.
+  const deckValue = useToolcraftSelector((state) => state.values[postaTargets.deck]);
+  const ids = useMemo(() => readDeck({ [postaTargets.deck]: deckValue }, store.getState().mediaAssets as readonly MediaAsset[]).slides.map((slide) => slide.id).join(" "), [deckValue, store]);
+  const previous = useRef<Set<string> | null>(null);
+  useEffect(() => {
+    const current = ids ? ids.split(" ") : [];
+    const before = previous.current;
+    previous.current = new Set(current);
+    if (!before) return;
+    const added = current.map((id, index) => ({ id, index })).filter(({ id }) => !before.has(id)).at(-1);
+    if (!added) return;
+    let frame = 0;
+    // Two frames: the canvas lays the new slide out first.
+    frame = requestAnimationFrame(() => { frame = requestAnimationFrame(() => {
+      const slide = document.querySelector(`[data-posta-slide="${added.index + 1}"]`)?.getBoundingClientRect();
+      const viewport = document.querySelector('[data-slot="toolcraft-runtime-canvas"]')?.getBoundingClientRect();
+      if (!slide || !viewport || slide.width === 0) return;
+      const panel = document.querySelector("[data-toolcraft-controls-panel-shell]")?.getBoundingClientRect();
+      const left = viewport.left + 24 + revealMargin;
+      const right = panel && panel.width > 0 && panel.left > viewport.left + viewport.width / 2 ? panel.left - revealMargin : viewport.right - revealMargin;
+      // Too wide to fit: line its left edge up instead.
+      const dx = slide.left < left || slide.width > right - left ? left - slide.left : slide.right > right ? right - slide.right : 0;
+      if (Math.abs(dx) < 1) return;
+      const start = store.getState().canvas.offset;
+      const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      if (reduce) { dispatch({ offset: { x: start.x + dx, y: start.y }, type: "canvas.setOffset" }); return; }
+      const began = performance.now();
+      let last = start;
+      const step = (time: number) => {
+        // Anything else moving the view (a pan, Center canvas, zoom) ends the glide.
+        const now = store.getState().canvas.offset;
+        if (now.x !== last.x || now.y !== last.y) return;
+        const t = Math.min(1, (time - began) / revealMs);
+        const eased = 1 - (1 - t) ** 3;
+        last = { x: start.x + dx * eased, y: start.y };
+        dispatch({ offset: last, type: "canvas.setOffset" });
+        if (t < 1) frame = requestAnimationFrame(step);
+      };
+      frame = requestAnimationFrame(step);
+    }); });
+    return () => cancelAnimationFrame(frame);
+  }, [dispatch, ids, store]);
+  return null;
 }
 
 // Once per page load, not again when the editor remounts.
@@ -157,6 +218,8 @@ export function EditorHosts() {
       <DataMigrationHost />
       <CollapseSectionsOnOpenHost />
       <SelectionRevealHost />
+      <NewSlideRevealHost />
+      <LayersPopoverHost />
     </>
   );
 }

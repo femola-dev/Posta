@@ -7,10 +7,26 @@ import * as React from "react";
 
 import { Button } from "@/toolcraft/ui";
 
+import { TOOLCRAFT_THEME_PREFERENCE_STORAGE_KEY } from "@/toolcraft/runtime/react/app-shell/theme-runtime";
+
 import { resetWorkspace } from "./workspace-reset";
 import styles from "./CrashScreen.module.css";
 import { projectSaveMessage, saveProject } from "./project-transfer";
 import { projectFileSaveSupported } from "./project-save-target";
+
+/**
+ * The theme the editor was using: the crash screen renders outside the
+ * editor's theme scope, and without it the kit's default (blue) buttons show
+ * instead of Posta's.
+ */
+function crashTheme(): "dark" | "light" {
+  try {
+    const stored = localStorage.getItem(TOOLCRAFT_THEME_PREFERENCE_STORAGE_KEY);
+    if (stored === "light" || stored === "dark") return stored;
+    if (stored === "system") return window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
+  } catch { /* Storage blocked: Posta's default. */ }
+  return "dark";
+}
 
 export function CrashScreen({ error }: Readonly<{ error: unknown }>) {
   const [confirmingReset, setConfirmingReset] = React.useState(false);
@@ -23,7 +39,7 @@ export function CrashScreen({ error }: Readonly<{ error: unknown }>) {
   };
 
   return (
-    <main className={styles.screen} data-posta-crash="">
+    <main className={styles.screen} data-posta-crash="" data-toolcraft-theme={crashTheme()}>
       <section aria-labelledby="posta-crash-title" className={styles.card}>
         <h1 className={styles.title} id="posta-crash-title">Posta ran into a problem</h1>
         <p className={styles.text}>
@@ -31,13 +47,13 @@ export function CrashScreen({ error }: Readonly<{ error: unknown }>) {
           resetting the workspace starts an empty project.
         </p>
         <div className={styles.actions}>
-          <Button disabled={saving} onClick={() => save()} type="button">{projectFileSaveSupported() ? "Save project" : "Download a copy"}</Button>
-          {projectFileSaveSupported() && <Button disabled={saving} onClick={() => save(true)} type="button" variant="outline">Download a copy</Button>}
-          <Button disabled={saving} onClick={() => window.location.reload()} type="button">
+          <Button disabled={saving} onClick={() => save()} size="sm" type="button">{projectFileSaveSupported() ? "Save project" : "Download a copy"}</Button>
+          {projectFileSaveSupported() && <Button disabled={saving} onClick={() => save(true)} size="sm" type="button" variant="outline">Download a copy</Button>}
+          <Button disabled={saving} onClick={() => window.location.reload()} size="sm" type="button" variant="outline">
             Reload
           </Button>
           {confirmingReset ? null : (
-            <Button disabled={saving} onClick={() => setConfirmingReset(true)} type="button" variant="ghost">
+            <Button disabled={saving} onClick={() => setConfirmingReset(true)} size="sm" type="button" variant="ghost">
               Reset workspace…
             </Button>
           )}
@@ -51,10 +67,10 @@ export function CrashScreen({ error }: Readonly<{ error: unknown }>) {
               undone, so save a copy first.
             </p>
             <div className={styles.actions}>
-              <Button onClick={() => void resetWorkspace()} type="button" variant="destructive">
+              <Button onClick={() => void resetWorkspace()} size="sm" type="button" variant="destructive">
                 Delete and reset
               </Button>
-              <Button onClick={() => setConfirmingReset(false)} type="button" variant="outline">
+              <Button onClick={() => setConfirmingReset(false)} size="sm" type="button" variant="ghost">
                 Cancel
               </Button>
             </div>

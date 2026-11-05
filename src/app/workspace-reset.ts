@@ -1,7 +1,7 @@
 // The crash screen's last resort: forget the saved workspace and start over.
 
 import { installedWorkspaceStorage, workspaceKey } from "./workspace-storage-setup";
-import { backupStartedKey, isWorkSetting, lastCopyKey } from "../posta/work-settings";
+import { backupStartedKey, documentNameKey, isWorkSetting, lastCopyKey, lastDownloadKey } from "../posta/work-settings";
 import { forgetProjectSaveTarget } from "./project-save-target";
 
 /**
@@ -24,6 +24,8 @@ export async function resetWorkspace(): Promise<void> {
     localStorage.removeItem(workspaceKey);
     localStorage.removeItem(lastCopyKey);
     localStorage.removeItem(backupStartedKey);
+    localStorage.removeItem(documentNameKey);
+    localStorage.removeItem(lastDownloadKey);
     sessionStorage.removeItem("posta:opened-copy");
     for (const key of settings) localStorage.removeItem(key);
   } catch {

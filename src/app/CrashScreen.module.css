@@ -1,33 +1,43 @@
+/* The crash screen (CrashScreen.tsx): the editor's background with one card
+   in Posta's popover surface: a 14 px capital title like the dialogs', 12 px
+   text, and small buttons. */
 .screen {
   align-items: center;
-  background: var(--background);
-  color: var(--foreground);
+  background: var(--posta-panel-bg);
+  color: var(--posta-text);
   display: flex;
+  font-size: 12px;
   justify-content: center;
+  line-height: 18px;
   min-height: 100dvh;
   padding: 24px;
 }
 
 .card {
-  border: 1px solid var(--border);
-  border-radius: 16px;
+  -webkit-backdrop-filter: blur(40px);
+  backdrop-filter: blur(40px);
+  background: var(--posta-surface);
+  border-radius: var(--posta-radius);
+  box-shadow: var(--posta-popover-shadow), var(--posta-elevation), var(--posta-glow);
   display: flex;
   flex-direction: column;
-  gap: 16px;
-  max-width: 520px;
-  padding: 24px;
+  gap: 14px;
+  max-width: 420px;
+  padding: 16px;
   width: 100%;
 }
 
 .title {
-  font-size: 18px;
-  font-weight: 600;
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 18px;
+  margin: 0;
+  text-transform: uppercase;
 }
 
 .text {
-  color: var(--muted-foreground);
-  font-size: 13px;
-  line-height: 20px;
+  color: var(--posta-text-label);
+  margin: 0;
 }
 
 .actions {
@@ -36,26 +46,29 @@
   gap: 8px;
 }
 
+/* Reset, confirmed: a nested card in the danger color's tint. */
 .confirm {
-  border: 1px solid color-mix(in oklab, var(--destructive) 40%, transparent);
-  border-radius: 12px;
+  background: color-mix(in oklab, var(--posta-danger) 8%, transparent);
+  border-radius: var(--posta-radius);
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding: 16px;
+  padding: 12px;
 }
 
 .confirmTitle {
-  font-size: 14px;
-  font-weight: 600;
+  color: var(--posta-danger);
+  font-size: 13px;
+  font-weight: 500;
+  margin: 0;
 }
 
 .details {
-  color: var(--muted-foreground);
-  font-size: 12px;
+  color: var(--posta-text-muted);
 }
 
 .details pre {
+  font-size: 11px;
   margin-top: 8px;
   max-height: 160px;
   overflow: auto;

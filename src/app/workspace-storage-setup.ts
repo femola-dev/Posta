@@ -34,7 +34,7 @@ function showStillOpening(): () => void {
   note.setAttribute("role", "status");
   note.dataset.postaStillOpening = "";
   note.textContent = "Still opening your work…";
-  note.style.cssText = "position:fixed;inset:0;display:grid;place-items:center;margin:0;color:#a1a1aa;font:14px/1.5 Standard,ui-sans-serif,system-ui,sans-serif;background:#0a0a0a;z-index:10";
+  note.style.cssText = "position:fixed;inset:0;display:grid;place-items:center;margin:0;color:#a1a1a1;font:14px/1.5 Standard,ui-sans-serif,system-ui,sans-serif;background:#0a0a0e;z-index:10";
   const timer = window.setTimeout(() => document.body.append(note), slowOpenMs);
   return () => { window.clearTimeout(timer); note.remove(); };
 }

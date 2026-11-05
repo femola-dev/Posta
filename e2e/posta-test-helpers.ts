@@ -300,7 +300,7 @@ export async function editTimelineDuration(page: Page, seconds: number): Promise
   );
 }
 
-/** The elements selected on the canvas, as Layers names them (it marks them pressed). */
+/** The elements selected on the canvas, as Layers names them (it marks them pressed). Layers shows while an element is selected. */
 export function selectedLayers(page: Page): Locator {
   return page.locator("[data-posta-layer-name][aria-pressed='true']");
 }

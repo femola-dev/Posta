@@ -1,11 +1,14 @@
-// The version chip in the top-left corner of the canvas (Figma, Personal
-// Brand 113:8220): "Posta v…" on a dark chip whose key rises on hover. It
+// The File menu chip in the top-left corner of the canvas (Figma, Personal
+// Brand 113:8220): the project file's name ("Untitled" until it's saved,
+// downloaded or opened) on a dark chip whose key rises on hover. The running
+// version is in the menu, beside Versions and checked in the list. It
 // opens the File menu (Save, Open project, Storage) and the release list:
 // every release with its date and summary, newest first. Locally, picking one opens its frozen copy (or the latest build);
 // the deployed site (npm run build:deploy) ships only the latest build, so
 // there the list is a read-only release history.
 
 import { Check } from "lucide-react";
+import { useSyncExternalStore } from "react";
 
 import {
   DropdownMenu,
@@ -19,12 +22,24 @@ import {
   panelIcons,
 } from "@/toolcraft/ui";
 
+import { readDocumentName } from "../posta/backup-status";
 import { openPostaBuild } from "../posta/build-navigation";
 import { compareVersions, latestPostaVersion, postaVersions, publicReleaseNotes, readRunningBuild } from "../posta/versions";
 import styles from "./VersionMenu.module.css";
 import { chooseProject, projectShortcut, requestSave, showStorage, useProjectUI } from "./project-ui";
 import safetyStyles from "./ProjectSafety.module.css";
-import { projectFileSaveSupported } from "./project-save-target";
+import { projectFileSaver, projectFileSaveSupported } from "./project-save-target";
+
+/** The project file's name: the one saved to, downloaded or opened (or the remembered save file's). */
+function readName(): string | null {
+  return readDocumentName() ?? projectFileSaver.getState().fileName;
+}
+function subscribeName(listener: () => void): () => void {
+  window.addEventListener("posta-document-name", listener);
+  window.addEventListener("storage", listener);
+  const unsubscribe = projectFileSaver.subscribe(listener);
+  return () => { window.removeEventListener("posta-document-name", listener); window.removeEventListener("storage", listener); unsubscribe(); };
+}
 
 // Set by `npm run build:deploy`: the frozen copies (public/builds) are left out.
 const frozenBuildsShipped = import.meta.env.VITE_POSTA_DEPLOY !== "1";
@@ -38,6 +53,7 @@ const shortDate = (date: string) => {
 
 export function VersionMenu() {
   const { saving, reading, opening } = useProjectUI();
+  const name = useSyncExternalStore(subscribeName, readName, () => null) ?? "Untitled";
   const running = readRunningBuild(import.meta.env.BASE_URL);
   const runningVersion = running === "latest" ? latestPostaVersion : running;
   // Locally every frozen build can be opened; the deployed site lists only
@@ -48,11 +64,10 @@ export function VersionMenu() {
     <DropdownMenu>
       <DropdownMenuTrigger
         // Save, Open and Storage live here too: name the menu for them, not only the version.
-        render={<button aria-label={`File menu: save, open, storage and versions (Posta v${runningVersion})`} className={`posta-chip ${styles.chip}`} data-posta-version-menu="" title="Save, open, storage and versions" type="button" />}
+        render={<button aria-label={`File menu: ${name} (Posta v${runningVersion})`} className={`posta-chip ${styles.chip}`} data-posta-version-menu="" title={`${name}: save, open, storage and versions`} type="button" />}
       >
         <span className={`posta-key ${styles.key}`} data-posta-version-pill="">
-          <span className={styles.name}>Posta</span>{" "}
-          <span className={styles.version}>v{runningVersion}</span>
+          <span className={styles.name} data-posta-document-name="">{name}</span>
           {running === "latest" ? null : <span className={styles.badge}>frozen</span>}
           <PanelAssetIcon className={styles.chevron} size={14} src={panelIcons.selectChevron} />
         </span>
@@ -66,11 +81,11 @@ export function VersionMenu() {
             <DropdownMenuItem disabled={saving || opening} onClick={() => void requestSave({ downloadOnly: true })}>Download a copy</DropdownMenuItem>
           </>}
           <DropdownMenuItem disabled={reading || opening} onClick={chooseProject}>Open project… <span className={safetyStyles.shortcut}>{projectShortcut}O</span></DropdownMenuItem>
-          <DropdownMenuItem onClick={showStorage}>Storage…</DropdownMenuItem>
+          <DropdownMenuItem onClick={() => showStorage({ fromMenu: true })}>Storage…</DropdownMenuItem>
         </DropdownMenuGroup>
         <DropdownMenuSeparator />
         <DropdownMenuGroup>
-          <DropdownMenuLabel>{frozenBuildsShipped ? "Versions" : "What's new"}</DropdownMenuLabel>
+          <DropdownMenuLabel>{frozenBuildsShipped ? "Versions" : "What's new"} <span className={styles.version} data-posta-running-version="">· Posta v{runningVersion}</span></DropdownMenuLabel>
           {running === "latest" ? null : (
             <>
               <DropdownMenuItem onClick={() => openPostaBuild("latest")}>

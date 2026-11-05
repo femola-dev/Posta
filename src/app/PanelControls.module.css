@@ -752,8 +752,18 @@
 .trashKey:hover { background: var(--posta-track); }
 .trashKey:focus-visible { outline: 2px solid var(--ring); outline-offset: 1px; }
 
-/* Layers: titled like Format text, 24 px below the color. */
-.layers { padding-top: 10px; }
+/* The Layers popover (LayersPopover.tsx): the Insert popovers' glass, growing
+   with its layers up to the Selection section's height (set inline); only then
+   does the list scroll, under the fixed title. The list's 2 px padding holds
+   the first and last rows' enlarged hit areas, which would otherwise overflow
+   it by a pixel and show a scroll bar for no reason. */
+.layersPopover { gap: 6px; max-height: var(--available-height); width: 260px; }
+.layersPopoverHeader { align-items: center; display: flex; gap: 8px; justify-content: space-between; min-height: 24px; }
+/* Duplicate, forward, backward, delete for the selected rows: the rows' own
+   icon buttons, 2 px apart. */
+.layersActions { display: flex; gap: 2px; margin-right: 2px; }
+.layersActions svg { height: 14px; width: 14px; }
+.layersPopover .layerList { flex: 1 1 auto; max-height: none; min-height: 0; padding: 2px 0; }
 
 /* Selection's controls with nothing selected on the slide: shown, disabled. */
 .placeholderSet {
@@ -766,3 +776,11 @@
 
 /* Outline width beside the outline's color, level with its 28 px track. */
 .outlineWidth { flex: none; height: 28px; width: 64px; }
+/* Other popovers open in the same place (Shapes, Icons, Brand, the color
+   picker, Uploaded media, the font list): Layers steps aside while one is
+   open and comes back as soon as it starts to close. */
+:global(body):has([data-slot="popover-content"]:not(.layersPopover):not([data-closed]), :global(.posta-tray)) .layersPopover { opacity: 0; pointer-events: none; }
+/* Its positioner (the popup's wrapper, the same size) never takes clicks
+   itself, so a hidden Layers can't catch clicks meant for those popovers. */
+:global(*):has(> .layersPopover) { pointer-events: none; }
+.layersPopover { pointer-events: auto; }

@@ -4,8 +4,8 @@ import type { PostaProject } from "../posta/project-file";
 import { projectSaveMessage, readProjectFile, readWorkspace, restoreProject, saveProject, workspaceIsDefault } from "./project-transfer";
 import { projectFileSaver } from "./project-save-target";
 
-type ProjectUI = { saving: boolean; reading: boolean; opening: boolean; pending: { name: string; project: PostaProject } | null; error: string | null; errorTitle: string; message: string | null; storageOpen: boolean };
-let state: ProjectUI = { saving: false, reading: false, opening: false, pending: null, error: null, errorTitle: "Can't open project", message: null, storageOpen: false };
+type ProjectUI = { saving: boolean; reading: boolean; opening: boolean; pending: { name: string; project: PostaProject } | null; error: string | null; errorTitle: string; message: string | null; storageOpen: boolean; storageFromMenu: boolean };
+let state: ProjectUI = { saving: false, reading: false, opening: false, pending: null, error: null, errorTitle: "Can't open project", message: null, storageOpen: false, storageFromMenu: false };
 const listeners = new Set<() => void>();
 projectFileSaver.subscribe(() => updateProjectUI({ saving: projectFileSaver.getState().saving }));
 export function updateProjectUI(patch: Partial<ProjectUI>): void {
@@ -17,7 +17,8 @@ export function useProjectUI(): ProjectUI {
 }
 export const projectShortcut = typeof navigator !== "undefined" && /Mac|iPhone|iPad/u.test(navigator.platform || navigator.userAgent) ? "⌘" : "Ctrl+";
 export function chooseProject(): void { document.querySelector<HTMLInputElement>("[data-posta-project-input]")?.click(); }
-export function showStorage(): void { updateProjectUI({ storageOpen: true }); }
+/** Opens Storage; from the File menu, its back arrow returns to that menu. */
+export function showStorage({ fromMenu = false }: { fromMenu?: boolean } = {}): void { updateProjectUI({ storageFromMenu: fromMenu, storageOpen: true }); }
 
 export async function requestSave(options: { saveAs?: boolean; downloadOnly?: boolean } = {}): Promise<void> {
   if (state.saving || state.opening || state.reading) return;
@@ -29,10 +30,10 @@ export async function requestSave(options: { saveAs?: boolean; downloadOnly?: bo
     updateProjectUI({ errorTitle: "Can't save project", error: error instanceof Error ? error.message : "Couldn't save the project. Please try again." });
   } finally { updateProjectUI({ saving: false }); }
 }
-export async function openPendingProject(project = state.pending?.project): Promise<void> {
+export async function openPendingProject(project = state.pending?.project, name = state.pending?.name): Promise<void> {
   if (!project || state.opening || state.saving) return;
   updateProjectUI({ opening: true, error: null, errorTitle: "Can't open project" });
-  try { await restoreProject(project); }
+  try { await restoreProject(project, name); }
   catch (error) { updateProjectUI({ pending: null, error: error instanceof Error ? error.message : "Couldn't open the project." }); }
   finally { updateProjectUI({ opening: false }); }
 }
@@ -41,7 +42,7 @@ export async function requestOpenProject(file: File): Promise<void> {
   updateProjectUI({ reading: true, error: null, errorTitle: "Can't open project", message: null });
   try {
     const project = await readProjectFile(file);
-    if (workspaceIsDefault(readWorkspace(true))) await openPendingProject(project);
+    if (workspaceIsDefault(readWorkspace(true))) await openPendingProject(project, file.name);
     else updateProjectUI({ pending: { name: file.name, project } });
   } catch (error) { updateProjectUI({ error: error instanceof Error ? error.message : "Couldn't open the project." }); }
   finally { updateProjectUI({ reading: false }); }

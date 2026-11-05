@@ -111,11 +111,11 @@ body {
   margin: 16px auto 0;
 }
 
-/* "Crafted by" and the social icons, 4 px apart. */
+/* "Crafted by" and the social icons, 8 px apart. */
 .landing-topbar-start {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 8px;
 }
 
 .landing-crafted {
@@ -127,7 +127,7 @@ body {
 
 .landing-social {
   display: flex;
-  gap: 16px;
+  gap: 8px;
   align-items: center;
 }
 

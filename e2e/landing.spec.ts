@@ -170,9 +170,15 @@ test("launch details: Crafted by links to the creator's profiles, Standard type,
   await page.goto("/");
   const social = page.getByRole("navigation", { name: "Social" }).getByRole("link");
   await expect(social).toHaveCount(3);
-  // "Crafted by" sits 4 px before the icons.
+  // 18 px icons, the height of the text and switch on the right.
+  expect(await page.locator(".landing-social img").evaluateAll((icons) => icons.map((icon) => [icon.getBoundingClientRect().width, icon.getBoundingClientRect().height]))).toEqual([[18, 18], [18, 18], [18, 18]]);
+  // "Crafted by" sits 8 px before the icons, which are 8 px apart.
   await expect(page.locator(".landing-crafted")).toHaveText("Crafted by");
-  expect(await page.evaluate(() => Math.round(document.querySelector(".landing-social")!.getBoundingClientRect().left - document.querySelector(".landing-crafted")!.getBoundingClientRect().right))).toBe(4);
+  expect(await page.evaluate(() => {
+    const right = document.querySelector(".landing-crafted")!.getBoundingClientRect().right;
+    const icons = [...document.querySelectorAll(".landing-social a")].map((link) => link.getBoundingClientRect());
+    return [Math.round(icons[0]!.left - right), ...icons.slice(1).map((icon, index) => Math.round(icon.left - icons[index]!.right))];
+  })).toEqual([8, 8, 8]);
   for (const [name, href] of [["femolaaa on X", "https://x.com/femolaaa"], ["femolaaa on Instagram", "https://www.instagram.com/femolaaa/"], ["isaac1804 on LinkedIn", "https://www.linkedin.com/in/isaac1804/"]] as const) {
     const link = page.getByRole("link", { name: `${name} (opens in a new tab)` });
     await expect(link).toHaveAttribute("href", href);

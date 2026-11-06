@@ -28,6 +28,7 @@ test("the landing page shows the wordmark and ring, and Get Started opens the ed
   expect(await blurAmount()).toBeCloseTo(restBlur, 1);
 
   await page.getByRole("link", { name: "Get Started" }).click();
+  await page.clock.runFor(500);
   await expect(page).toHaveURL(/\/app\/$/u);
   await expect(page.locator("[data-posta-canvas]")).toBeAttached({ timeout: 30_000 });
   expect(errors).toEqual([]);

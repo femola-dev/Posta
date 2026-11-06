@@ -34,6 +34,7 @@
     "clsx": "^2.1.1",
     "fflate": "0.8.3",
     "gifenc": "^1.0.3",
+    "glimm": "^0.4.0",
     "lucide-react": "^0.511.0",
     "mediabunny": "1.52.2",
     "motion": "^11.16.3",

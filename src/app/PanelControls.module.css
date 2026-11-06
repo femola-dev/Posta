@@ -204,6 +204,18 @@
 }
 
 [data-posta-icons] > [data-slot="input-group"] input::placeholder { color: var(--posta-text-muted); }
+
+/* The same hover and typing lines as the panel's fields (panel-skin.css). */
+[data-posta-icons] > [data-slot="input-group"]:not(:focus-within):hover {
+  background-image: linear-gradient(var(--posta-row-hover), var(--posta-row-hover));
+  outline: 1px solid var(--posta-hairline);
+  outline-offset: -1px;
+}
+
+[data-posta-icons] > [data-slot="input-group"]:focus-within {
+  outline: 1px solid var(--posta-focus-line);
+  outline-offset: -1px;
+}
 [data-posta-icons] > [data-slot="input-group"] svg { color: var(--posta-text-label); height: 14px; width: 14px; }
 
 .iconFilters {
@@ -607,7 +619,8 @@
 .layerRow[data-dragging] .layerGrip { cursor: grabbing; }
 .layerName { touch-action: none; }
 @media (prefers-reduced-motion: reduce) { .layerRow { transition: none; } }
-.layerRow[data-active] { background: color-mix(in oklab, var(--accent, #4c9dff) 18%, transparent); }
+/* The canvas selection's blue (SlideEditor.module.css), so a picked row matches its outline. */
+.layerRow[data-active] { background: color-mix(in oklab, #4c9dff 18%, transparent); }
 .layerRow[data-hidden] .layerName { opacity: 0.5; }
 .layerName {
   background: transparent;

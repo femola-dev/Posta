@@ -11,6 +11,7 @@
 // value changed, and pauses while the wordmark is off screen (browsers already
 // stop frames in hidden tabs). Both stop entirely for prefers-reduced-motion.
 import "./landing.css";
+import { startLandingTransition } from "../page-transition";
 
 // The wordmark's liquid look, fixed. It was tuned with a local tweak panel
 // (removed 2026-11-05) and these are the chosen values, all 0–100 except the
@@ -365,4 +366,6 @@ function startThemeSwitch(): void {
 if (!leaveMissingBuild()) {
   startThemeSwitch();
   startLanding();
+  const disposeTransition = startLandingTransition();
+  if (import.meta.hot) import.meta.hot.dispose(disposeTransition);
 }

@@ -142,3 +142,19 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+/* The same hover and typing lines as the panel's fields (panel-skin.css). */
+.search.search {
+  transition: outline-color 120ms ease-out, background-color 120ms ease-out;
+}
+
+.search.search:not(:focus):hover {
+  background-image: linear-gradient(var(--posta-row-hover), var(--posta-row-hover));
+  outline: 1px solid var(--posta-hairline);
+  outline-offset: -1px;
+}
+
+.search.search:focus {
+  outline: 1px solid var(--posta-focus-line);
+  outline-offset: -1px;
+}

@@ -170,7 +170,9 @@ button {
   text-box: normal;
 }
 
-:where([contenteditable], [contenteditable] *, textarea, [data-posta-slide] *) {
+/* Inputs too: a trimmed box is shorter than the text inside it, so a focused
+   field scrolled its value up and down with the mouse wheel. */
+:where([contenteditable], [contenteditable] *, textarea, input, [data-posta-slide] *) {
   text-box: normal;
 }
 

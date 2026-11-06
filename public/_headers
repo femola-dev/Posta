@@ -8,12 +8,15 @@
 #   if the script and this hash drift apart). blob: and 'wasm-unsafe-eval' let
 #   ffmpeg.wasm (src/posta/clip-convert.ts) load its core from a blob URL and
 #   compile it.
+#   The next two hashes allow the speculation rules that prerender the editor
+#   when the pointer reaches Get Started, light and dark (prerenderRules in
+#   src/page-transition.ts; page-transition.test.ts fails if they drift).
 # connect-src: jsDelivr, which serves the ffmpeg core. Icons are bundled
 #   (src/posta/phosphor.ts), so no icon host is needed.
 # style-src 'unsafe-inline': UI components set inline style attributes.
 # Permissions-Policy keeps local-fonts for installed fonts (installed-fonts.ts).
 /*
-  Content-Security-Policy: default-src 'self'; script-src 'self' 'sha256-Qc8t1yHAQDxkwkttZZidQ9qXgpWbva/P8rTVB4XIW2c=' blob: 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self' blob: data:; media-src 'self' blob: data:; connect-src 'self' blob: data: https://cdn.jsdelivr.net; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'sha256-Qc8t1yHAQDxkwkttZZidQ9qXgpWbva/P8rTVB4XIW2c=' 'sha256-upx9k6u7HWuLLrs211DCxFn6itEHiJHYi+pGhwT7XsQ=' 'sha256-gWKrTX20TsutfuJAPhFZgVnDTuFZYaNt5oUjN2RMR2U=' blob: 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self' blob: data:; media-src 'self' blob: data:; connect-src 'self' blob: data: https://cdn.jsdelivr.net; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'
   X-Content-Type-Options: nosniff
   X-Frame-Options: DENY
   Referrer-Policy: strict-origin-when-cross-origin

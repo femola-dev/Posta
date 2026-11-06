@@ -1,0 +1,63 @@
+/* Get Started → editor (page-transition.ts): Glimm's covered sweep. The
+   curtain is the homepage's own background color, never a tint or a blur. */
+.posta-entry-overlay {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: 2147483646;
+  pointer-events: none;
+}
+
+.posta-entry-overlay:target,
+.posta-entry-overlay.is-active {
+  display: block;
+  /* A failed script or a stalled import must never leave the editor covered. */
+  animation: posta-entry-safety 0s 6s forwards;
+}
+
+.posta-entry-overlay[data-phase="cover"],
+.posta-entry-overlay[data-phase="hold"] {
+  pointer-events: auto;
+}
+
+.posta-entry-veil,
+.posta-entry-overlay canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+/* The homepage's background (landing.css --landing-bg), light and dark. */
+.posta-entry-veil {
+  --edge: -20%;
+  background: #fff;
+}
+
+#posta-enter-dark .posta-entry-veil,
+.posta-entry-overlay[data-theme="dark"] .posta-entry-veil {
+  background: #0a0a0e;
+}
+
+/* The curtain follows the band with a 6% soft edge, as Glimm's does: filling
+   in below it while covering, opening up below it while revealing. */
+.posta-entry-overlay[data-renderer="glimm"][data-phase="cover"] .posta-entry-veil {
+  -webkit-mask-image: linear-gradient(to top, #000 calc(var(--edge) - 3%), transparent calc(var(--edge) + 3%));
+  mask-image: linear-gradient(to top, #000 calc(var(--edge) - 3%), transparent calc(var(--edge) + 3%));
+}
+
+.posta-entry-overlay[data-renderer="glimm"][data-phase="reveal"] .posta-entry-veil {
+  -webkit-mask-image: linear-gradient(to top, transparent calc(var(--edge) - 3%), #000 calc(var(--edge) + 3%));
+  mask-image: linear-gradient(to top, transparent calc(var(--edge) - 3%), #000 calc(var(--edge) + 3%));
+}
+
+@keyframes posta-entry-safety {
+  to { visibility: hidden; pointer-events: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .posta-entry-overlay:target,
+  .posta-entry-overlay.is-active {
+    display: none;
+  }
+}

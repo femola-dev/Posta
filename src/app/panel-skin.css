@@ -45,6 +45,25 @@
   --posta-chart-2: #d95926;
   --posta-chart-3: #199e70;
   --posta-chart-warning: #fab219;
+  /* Posta's brand color, the homepage's Get Started button (landing.css):
+     cyan with a deep teal for anything written on it. */
+  --posta-brand: #00eeff;
+  --posta-brand-hover: #00dcec;
+  --posta-brand-ink: #00454a;
+}
+
+/* The brand color is the editor's primary color in both themes: switches
+   (--accent), primary buttons, checkboxes and progress bars (--primary), and
+   the Position grid's chosen cell. The UI kit sets its per-theme tokens
+   with a doubled selector that loads after this file, so this one is
+   tripled to win; :root covers anything drawn outside the themed element.
+   Selection on the canvas keeps its blue (SlideEditor.module.css): a
+   functional mark that has to read on any slide. */
+:root:root,
+[data-toolcraft-theme][data-toolcraft-theme][data-toolcraft-theme] {
+  --accent: #00eeff;
+  --primary: #00eeff;
+  --primary-foreground: #00454a;
 }
 
 [data-toolcraft-theme]:not([data-toolcraft-theme='dark']) {
@@ -248,6 +267,29 @@
   color: var(--posta-text);
   font-family: inherit;
   font-size: 12px;
+}
+
+/* Input fields: no line at rest; on hover a faint hairline and tint say
+   "you can type here"; a stronger 1 px line while typing (below). */
+[data-panel-id="properties"] [data-slot="input-group"]:not(:focus-within):hover,
+[data-panel-id="properties"] input[data-slot="input"]:not(:focus):not(:disabled):hover,
+.posta-color-popup [data-slot="input-group"]:not(:focus-within):hover,
+.posta-glass-input:not(:focus-within):hover {
+  background-image: linear-gradient(var(--posta-row-hover), var(--posta-row-hover));
+  outline: 1px solid var(--posta-hairline);
+  outline-offset: -1px;
+}
+
+/* The hex sits bare in the color track: round its hover and focus lines. */
+[data-panel-id="properties"] [data-slot="button-group"]:has(> [aria-label^="Pick "]) > input {
+  border-radius: var(--posta-radius-inner);
+}
+
+[data-panel-id="properties"] [data-slot="input-group"],
+[data-panel-id="properties"] input[data-slot="input"],
+.posta-color-popup [data-slot="input-group"],
+.posta-glass-input {
+  transition: outline-color 120ms ease-out, background-color 120ms ease-out;
 }
 
 /* Input fields: no line at rest; a 1 px line only while typing. */
@@ -458,12 +500,12 @@
 }
 
 .posta-anchor-cell[aria-pressed="true"] {
-  background: rgb(112 176 250 / 0.12);
-  border-color: #04b0ff;
+  background: color-mix(in oklab, var(--posta-brand) 14%, transparent);
+  border-color: var(--posta-brand);
 }
 
 .posta-anchor-cell[aria-pressed="true"] > span {
-  background: #04b0ff;
+  background: var(--posta-brand);
 }
 
 .posta-anchor-cell:focus-visible {

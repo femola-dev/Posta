@@ -38,7 +38,8 @@ export { setControlSectionHelpIcon } from "./control-section-title";
 export const panelSectionSurfaceClassName = [
   "flex flex-col pt-2 pb-6 first:border-t-0 data-[toolcraft-section-actions]:first:border-t",
   "border-t border-[color:color-mix(in_oklab,var(--border)_8%,transparent)]",
-  "transition-colors duration-150 ease-out hover:bg-[color:color-mix(in_oklab,var(--foreground)_3%,transparent)]",
+  // Posta: no hover tint on whole sections. Only the controls inside react
+  // to the pointer; a section lighting up read as clickable when it isn't.
 ].join(" ");
 
 export function ControlSection({

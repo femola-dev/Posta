@@ -111,6 +111,25 @@ body {
   margin: 16px auto 0;
 }
 
+/* Let each theme's ink blend into its background for softer grey header text and icons. */
+.landing-crafted,
+.landing-social a,
+.landing-theme svg {
+  opacity: 0.65;
+}
+
+/* The same 65% grey for "Made with … from Canada", set on the text color
+   rather than opacity, so the heart and maple leaf keep their full color
+   (Chromium also fades color emoji by the text color's alpha, so they get
+   the solid ink back). */
+.landing-made {
+  color: color-mix(in srgb, var(--landing-ink) 65%, transparent);
+}
+
+.landing-made > span {
+  color: var(--landing-ink);
+}
+
 /* "Crafted by" and the social icons, 8 px apart. */
 .landing-topbar-start {
   display: flex;
@@ -141,7 +160,7 @@ body {
 }
 
 .landing-social a:hover {
-  opacity: 0.6;
+  opacity: 1;
 }
 
 .landing-social img {
@@ -164,9 +183,11 @@ body {
 .landing-theme {
   display: grid;
   place-items: center;
-  width: 32px;
-  height: 32px;
-  margin: -4px -6px -4px 0;
+  /* An 18 px icon in a 24 px click area; the -3 px margins keep the icon
+     level with the 18 px social icons and flush with the page edge. */
+  width: 24px;
+  height: 24px;
+  margin: -3px -3px -3px 0;
   padding: 0;
   border: 0;
   border-radius: 6px;
@@ -270,7 +291,9 @@ body {
   box-sizing: border-box;
   width: 151px;
   padding: 16px 12px;
-  border-radius: 100px;
+  /* 6 px corners with 60% smoothing, like the editor's buttons
+     (chrome-skin.css); browsers without corner-shape draw plain 6 px. */
+  border-radius: 6px;
   background: var(--landing-start-bg);
   color: var(--landing-start-ink);
   text-decoration: none;
@@ -383,5 +406,11 @@ body {
 @media (orientation: landscape) and (max-height: 500px) {
   .landing-ring-anchor {
     display: none;
+  }
+}
+
+@supports (corner-shape: superellipse(2)) {
+  .landing-start {
+    corner-shape: superellipse(1.5);
   }
 }

@@ -44,7 +44,7 @@ Every release was moved under one first number: the old whole number became the 
 
 ## v0.4.11.0 — draft, awaiting owner confirmation
 
-- **A Glimm entrance to the editor.** Get Started plays Glimm's own page transition: a bright cyan-blue band sweeps up the homepage and wipes it to the page's background, holds for the moment the editor takes to load (about 0.1 s on the live build), then sweeps up again and uncovers the editor. 0.9 s of sweep in all, easeOutQuart, in light and dark. Reduced motion skips it; browsers without WebGL get a plain fade and wipe.
+- **A Glimm entrance to the editor.** Get Started plays Glimm's own page transition: a bright cyan-blue band sweeps up the homepage and wipes it to the page's background, then sweeps up again and uncovers the editor, 0.9 s in all, easeOutQuart, in light and dark. In Chrome, Edge, Brave, Arc and Dia the editor is prerendered as the pointer reaches Get Started, so the second sweep follows the first within a frame; Safari and Firefox load it after the click, a brief plain hold on the live site. Reduced motion skips it; browsers without WebGL get a plain fade and wipe.
 - **Softer homepage header and icons.** Header labels, social icons and the theme icon use 65% opacity for grey tones in both themes; social links brighten on hover. Body copy uses solid black in light mode and solid near-white in dark mode.
 - **Homepage copy matches the design.** The centered desktop copy is 552 × 60 px in Standard Regular, 14 px type with 20 px line spacing and −0.5 px letter spacing. “Free, no account needed, and everything stays in your browser.” stays on its own single line, sized to fit narrow phones.
 

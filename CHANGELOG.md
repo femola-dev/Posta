@@ -1,10 +1,10 @@
 # Posta changelog
 
-Each version is listed in `src/posta/versions.ts` and frozen under `public/builds/v<N>/`. The top-left pill shows the running version; frozen builds remain in the repository.
+Each version is listed in `src/posta/versions.ts` and frozen under `public/builds/v<N>/`. Since 1.0.0.0 the app shows only the latest version, short, in the panel heading ("Posta v1.0"); the release history lives here and in the repository, not in the app.
 
 ## Versioning
 
-Posta hasn't launched, so every release is **version 0**, numbered **0.MAJOR.MINOR.FIX** (for example 0.4.3.0). The first number stays 0 until launch: the launch release is **1.0.0.0**, and only the owner moves it.
+Posta launched publicly with **1.0.0.0** on 2026-11-05. Releases before it were **version 0**, numbered **0.MAJOR.MINOR.FIX** (for example 0.4.3.0). The first number is the owner's to move; the rules below apply to the three after it the same way (1.1.0.0, 1.0.1.0, 1.0.0.1).
 
 - **Major — 0.5.0.0.** Work saved in the previous version no longer opens in full (content is lost or has to be redone), *or* the way you work changes across the app, so you would need to relearn it (for example the panel is rebuilt). The minor and fix numbers go back to 0.
 - **Minor — 0.4.4.0.** A feature added, reworked or removed, a section changed, polish. Saved work carries over and the app still works the way you know. The fix number goes back to 0.
@@ -42,8 +42,13 @@ Every release was moved under one first number: the old whole number became the 
 4. Run `npm run version:archive` to freeze the build.
 5. Commit and push to `main`. GitHub keeps every frozen copy; Cloudflare deploys only the latest app (`npm run build:deploy` + `npx wrangler deploy`, see "Deploying" in `AGENTS.md`).
 
-## v0.4.11.0 — draft, awaiting owner confirmation
+## v1.0.0.0 — 2026-11-05
 
+Posta's public release.
+
+- **Posta v1.0.** The panel heading reads "Posta v1.0", the one place the app names its version. Version numbers, the release list and the "frozen" badge are gone from the File menu; the history stays in this file and the repository.
+- **Storage in the File menu.** Storage takes the release list's place under Save and Open: the project against its 500 MB limit, the browser's space with this project, deleted files and Undo & caches, and Free up, Keep data and Uploaded media right beside them, all reachable with the arrow keys. Free up still asks first. "Storage almost full" on the save chip opens the menu there. The separate Storage panel and its back arrow are gone.
+- **The save chip is always there.** A brand-new project shows "File not saved | Press ⌘+S to save" beside the File menu chip from the first moment, instead of appearing only after the first edit.
 - **A Glimm entrance to the editor.** Get Started plays Glimm's own page transition: a bright cyan-blue band sweeps up the homepage and wipes it to the page's background, then sweeps up again and uncovers the editor, 0.9 s in all, easeOutQuart, in light and dark. In Chrome, Edge, Brave, Arc and Dia the editor is prerendered as the pointer reaches Get Started, so the second sweep follows the first within a frame; Safari and Firefox load it after the click, a brief plain hold on the live site. Reduced motion skips it; browsers without WebGL get a plain fade and wipe.
 - **Softer homepage header and icons.** Header labels, social icons and the theme icon use 65% opacity for grey tones in both themes; social links brighten on hover. Body copy uses solid black in light mode and solid near-white in dark mode.
 - **Homepage copy matches the design.** The centered desktop copy is 552 × 60 px in Standard Regular, 14 px type with 20 px line spacing and −0.5 px letter spacing. “Free, no account needed, and everything stays in your browser.” stays on its own single line, sized to fit narrow phones.

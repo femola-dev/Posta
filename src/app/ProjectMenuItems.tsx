@@ -2,7 +2,7 @@ import { useEffect } from "react";
 import { Button, Dialog, DialogContent, DialogTitle, DialogDescription } from "@/toolcraft/ui";
 import { projectFileAccept } from "../posta/project-file";
 import { chooseProject, openPendingProject, requestOpenProject, requestSave, updateProjectUI, useProjectUI } from "./project-ui";
-import { StoragePanel } from "./StoragePanel";
+import { FreeUpDialog } from "./Storage";
 import styles from "./ProjectSafety.module.css";
 
 /** Capture works in Safari even after a button click that doesn't focus it. */
@@ -66,6 +66,6 @@ export function ProjectHost() {
       </DialogContent>
     </Dialog>
     {!modal && (ui.reading || ui.message) && <p className={styles.toast} role="status" onClick={() => updateProjectUI({ message: null })}>{ui.reading ? "Checking project…" : ui.message}</p>}
-    <StoragePanel />
+    <FreeUpDialog />
   </>;
 }

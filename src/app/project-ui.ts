@@ -4,8 +4,8 @@ import type { PostaProject } from "../posta/project-file";
 import { projectSaveMessage, readProjectFile, readWorkspace, restoreProject, saveProject, workspaceIsDefault } from "./project-transfer";
 import { projectFileSaver } from "./project-save-target";
 
-type ProjectUI = { saving: boolean; reading: boolean; opening: boolean; pending: { name: string; project: PostaProject } | null; error: string | null; errorTitle: string; message: string | null; storageOpen: boolean; storageFromMenu: boolean };
-let state: ProjectUI = { saving: false, reading: false, opening: false, pending: null, error: null, errorTitle: "Can't open project", message: null, storageOpen: false, storageFromMenu: false };
+type ProjectUI = { saving: boolean; reading: boolean; opening: boolean; pending: { name: string; project: PostaProject } | null; error: string | null; errorTitle: string; message: string | null; fileMenuOpen: boolean; freeUpOpen: boolean };
+let state: ProjectUI = { saving: false, reading: false, opening: false, pending: null, error: null, errorTitle: "Can't open project", message: null, fileMenuOpen: false, freeUpOpen: false };
 const listeners = new Set<() => void>();
 projectFileSaver.subscribe(() => updateProjectUI({ saving: projectFileSaver.getState().saving }));
 export function updateProjectUI(patch: Partial<ProjectUI>): void {
@@ -17,8 +17,8 @@ export function useProjectUI(): ProjectUI {
 }
 export const projectShortcut = typeof navigator !== "undefined" && /Mac|iPhone|iPad/u.test(navigator.platform || navigator.userAgent) ? "⌘" : "Ctrl+";
 export function chooseProject(): void { document.querySelector<HTMLInputElement>("[data-posta-project-input]")?.click(); }
-/** Opens Storage; from the File menu, its back arrow returns to that menu. */
-export function showStorage({ fromMenu = false }: { fromMenu?: boolean } = {}): void { updateProjectUI({ storageFromMenu: fromMenu, storageOpen: true }); }
+/** Storage lives in the File menu (FileMenu.tsx): showing it opens the menu. */
+export function showStorage(): void { updateProjectUI({ fileMenuOpen: true }); }
 
 export async function requestSave(options: { saveAs?: boolean; downloadOnly?: boolean } = {}): Promise<void> {
   if (state.saving || state.opening || state.reading) return;

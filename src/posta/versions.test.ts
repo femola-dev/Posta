@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { archivedBuildHost, compareVersions, latestPostaVersion, postaVersions, readArchivedBuildRedirect, readRunningBuild, resolveBuildUrl, publicReleaseNotes } from "./versions";
+import { archivedBuildHost, compareVersions, latestPostaVersion, postaVersions, readArchivedBuildRedirect, readRunningBuild, resolveBuildUrl, displayVersion } from "./versions";
 
 const latestHost = { hostname: "localhost", port: "3002", protocol: "http:" };
 const archiveHost = { hostname: "v0-1-0-0.localhost", port: "3002", protocol: "http:" };
@@ -14,9 +14,12 @@ describe("posta versions", () => {
     expect(["0.3.10.0", "0.3.9.0", "0.3.10.1", "0.0.0.0"].sort(compareVersions)).toEqual(["0.0.0.0", "0.3.9.0", "0.3.10.0", "0.3.10.1"]);
   });
 
-  it("numbers every release 0.MAJOR.MINOR.FIX until launch", () => {
-    // Posta hasn't launched: everything is version 0, and launch is 1.0.0.0 (see "Versioning" in CHANGELOG.md).
-    for (const entry of postaVersions) expect(entry.version).toMatch(/^0\.\d+\.\d+\.\d+$/u);
+  it("numbers releases 0.MAJOR.MINOR.FIX before launch and launches at 1.0.0.0", () => {
+    // See "Versioning" in CHANGELOG.md: version 0 until the public release, which is 1.0.0.0.
+    const launch = postaVersions.findIndex((entry) => entry.version === "1.0.0.0");
+    expect(launch).toBeGreaterThan(0);
+    for (const entry of postaVersions.slice(0, launch)) expect(entry.version).toMatch(/^0\.\d+\.\d+\.\d+$/u);
+    for (const entry of postaVersions.slice(launch)) expect(entry.version).toMatch(/^[1-9]\d*\.\d+\.\d+\.\d+$/u);
   });
 
   it("reads the running build from the Vite base URL", () => {
@@ -58,11 +61,16 @@ describe("posta versions", () => {
   });
 });
 
-describe("public release notes", () => {
-  it("lists only the newest releases, newest first, without developer names", () => {
-    const notes = publicReleaseNotes();
-    expect(notes).toHaveLength(5);
-    expect(notes[0]!.version).toBe(latestPostaVersion);
-    for (const note of notes) expect(note.summary).not.toMatch(/Toolcraft|Iconify|Mediabunny|IndexedDB|Figma|Phosphor|\/app\//u);
+describe("the version the app shows", () => {
+  it("drops trailing zero parts but keeps major.minor", () => {
+    expect(displayVersion("1.0.0.0")).toBe("1.0");
+    expect(displayVersion("1.2.0.0")).toBe("1.2");
+    expect(displayVersion("1.2.1.0")).toBe("1.2.1");
+    expect(displayVersion("1.2.1.3")).toBe("1.2.1.3");
+  });
+
+  it("is v1.0 at the public release", () => {
+    expect(latestPostaVersion).toBe("1.0.0.0");
+    expect(displayVersion(latestPostaVersion)).toBe("1.0");
   });
 });

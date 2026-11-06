@@ -45,7 +45,9 @@ export function backupStatus({ fingerprint, firstWorkAt, hasUploads, isDefault, 
   fingerprint: string; firstWorkAt: string | null; hasUploads: boolean; isDefault: boolean; lastCopy: LastCopy | null; lastDownload?: LastDownload | null; now: Date; storageFull: boolean;
 }): BackupStatus | null {
   if (storageFull) return { text: "Storage almost full", warning: true, storage: true };
-  if (isDefault && !lastCopy && !lastDownload) return null;
+  // The chip is always there: a fresh, untouched project says so too, so Save
+  // is one click away from the first moment.
+  if (isDefault && !lastCopy && !lastDownload) return { text: "File not saved", warning: false };
   const stale = (at: string) => now.getTime() - Date.parse(at) >= threeDays;
   // The newer of a confirmed save and a download describes the work.
   const download = lastDownload && (!lastCopy || Date.parse(lastDownload.at) > Date.parse(lastCopy.at)) ? lastDownload : null;

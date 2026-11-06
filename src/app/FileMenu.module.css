@@ -1,0 +1,50 @@
+/* The File menu chip (Figma 113:8220): a 28 px chip, its 24 px key holding
+   the file name and a chevron (chrome-skin.css draws the chip and raises the
+   key on hover or while the menu is open). */
+.chip {
+  border: 0;
+  cursor: pointer;
+  display: flex;
+  height: 28px;
+}
+
+.chip:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+.chip:hover > .key,
+.chip[aria-expanded="true"] > .key,
+.chip[data-popup-open] > .key {
+  background: var(--posta-sheen), var(--posta-raised);
+  box-shadow: var(--posta-elevation), var(--posta-glow);
+}
+
+.key {
+  align-items: center;
+  display: inline-flex;
+  font-size: 13px;
+  gap: 6px;
+  height: 24px;
+  line-height: 18px;
+  padding: 0 7px;
+  white-space: nowrap;
+}
+
+/* A long file name ends in "…" rather than widening the chip past the save chip. */
+.name { color: var(--posta-text); display: inline-block; max-width: 220px; overflow: clip visible; text-overflow: ellipsis; vertical-align: bottom; white-space: nowrap; }
+
+/* 8 px after the name, as drawn; points down, and up while open. */
+.chevron {
+  margin-left: 2px;
+  transform: rotate(180deg);
+  transition: transform 120ms ease-out;
+}
+
+.chip[aria-expanded="true"] .chevron { transform: none; }
+
+/* As wide as the old Storage panel, so its bars keep their length. */
+.menu {
+  max-height: min(80vh, 640px);
+  width: 300px;
+}

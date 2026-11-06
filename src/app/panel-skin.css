@@ -38,7 +38,7 @@
   --posta-popover-shadow: 0 12px 32px rgb(0 0 0 / 0.28);
   --posta-row-hover: rgb(250 250 250 / 0.05);
   --posta-danger: #ef4343;
-  /* Storage charts (StoragePanel.tsx): categorical slots 1-3, stepped for
+  /* Storage charts (Storage.tsx): categorical slots 1-3, stepped for
      each theme's surface and checked for color-vision separation; the amber
      is the warning status color, used with its "Nearly full" label. */
   --posta-chart-1: #3987e5;

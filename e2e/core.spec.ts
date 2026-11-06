@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 
-import { latestPostaVersion } from "../src/posta/versions";
+import { displayVersion, latestPostaVersion } from "../src/posta/versions";
 
 import { expect, test, type Page } from "@playwright/test";
 
@@ -135,25 +135,32 @@ test("media goes on the selected slide and export saves the selected slide", asy
   await expect.poll(() => slideCenterColor(page, 3)).toEqual([0, 0, 0]);
 });
 
-test("top-left version chip opens project actions and the release menu", async ({ page }) => {
+test("the top-left chip opens the File menu with Storage; the version shows only in the panel heading", async ({ page }) => {
   await openPosta(page);
-  const pill = page.locator('[data-posta-version-pill]');
-  // The chip names the project file ("Untitled" until it's saved); the version is in the menu.
+  const pill = page.locator("[data-posta-file-pill]");
+  // The chip names the project file ("Untitled" until it's saved), never a version.
   await expect(pill).toHaveText("Untitled");
+  await expect(page.getByRole("button", { name: /^File menu/u })).toHaveAttribute("aria-label", "File menu: Untitled");
   const chip = (await page.getByRole("button", { name: /^File menu/u }).boundingBox())!;
   expect(Math.round(chip.x)).toBe(36);
   expect(Math.round(chip.y)).toBe(36);
   await pill.click();
-  const menu = page.getByRole('menu');
+  const menu = page.getByRole("menu");
   await expect(menu).toBeVisible();
-  // The running build is checked and can't be picked again.
-  await expect(menu.locator(`[data-posta-version="${latestPostaVersion}"]`)).toHaveAttribute('data-disabled', '');
-  await expect(menu.locator('[data-posta-running-version]')).toHaveText(`· Posta v${latestPostaVersion}`);
-  await expect(page.getByRole('menuitem', { name: /^(Save|Download a copy).*S$/u })).toBeVisible();
-  await expect(page.getByRole('menuitem', { name: /^Open project/u })).toBeVisible();
-  await expect(page.getByRole('menuitem', { name: 'Storage…', exact: true })).toBeVisible();
-  await page.keyboard.press('Escape');
+  await expect(page.getByRole("menuitem", { name: /^(Save|Download a copy).*S$/u })).toBeVisible();
+  await expect(page.getByRole("menuitem", { name: /^Open project/u })).toBeVisible();
+  // Storage takes the old release list's place, with its own actions.
+  const storage = menu.getByRole("group", { name: "Storage", exact: true });
+  await expect(storage.getByRole("meter", { name: /^Project size:/u })).toBeVisible();
+  await expect(storage.getByRole("menuitem", { name: "Free up deleted files", exact: true })).toBeVisible();
+  await expect(storage.getByRole("menuitem", { name: "Uploaded media…", exact: true })).toBeVisible();
+  await expect(menu).not.toContainText(/Versions|What's new|\bv\d+\.\d+/u);
+  await page.keyboard.press("Escape");
   await expect(menu).toHaveCount(0);
+  // "Posta v1.0" in the panel heading is the one place a version appears.
+  const version = `Posta v${displayVersion(latestPostaVersion)}`;
+  await expect(page.locator('[data-panel-id="properties"]').getByText(version, { exact: true })).toBeVisible();
+  expect(await page.evaluate(() => document.body.innerText.match(/\bv\d+\.\d+(\.\d+)*/gu) ?? [])).toEqual([`v${displayVersion(latestPostaVersion)}`]);
 });
 
 test("work saved before versions were recorded opens in its saved format; a never-edited one becomes a Reel", async ({ page }) => {

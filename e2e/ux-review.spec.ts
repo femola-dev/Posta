@@ -431,7 +431,7 @@ test("a click anywhere on the panel header collapses and expands the panel; a dr
   await openPosta(page);
   const header = page.locator('[data-slot="properties-panel-header"]');
   const content = page.locator('[data-slot="toolcraft-panel-content"]');
-  await header.getByText("Posta", { exact: true }).click();
+  await header.getByText(/^Posta v\d/u).click();
   await expect(content).toHaveCount(0);
   await header.click({ position: { x: 150, y: 18 } });
   await expect(content).toHaveCount(1);

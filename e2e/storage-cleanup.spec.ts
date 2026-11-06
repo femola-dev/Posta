@@ -31,10 +31,10 @@ async function deleteFile(page: Page, name: string) {
   await page.getByRole("button", { name: "Close media library" }).click();
   await expect.poll(async () => (await assets(page)).some((asset) => asset.fileName === name)).toBe(false);
 }
+/** Storage is the File menu's lower half. */
 async function storagePanel(page: Page) {
   await page.getByRole("button", { name: /^File menu/u }).click();
-  await page.getByRole("menuitem", { name: "Storage…", exact: true }).click();
-  return page.getByRole("dialog", { name: "Storage", exact: true });
+  return page.getByRole("menu").getByRole("group", { name: "Storage", exact: true });
 }
 
 test("cleanup keeps unplaced library media and confirms discarding deleted-file Undo", async ({ page }) => {
@@ -53,19 +53,18 @@ test("cleanup keeps unplaced library media and confirms discarding deleted-file 
   expect(await entryBytes(page, deleted.resourceRef)).toBeGreaterThan(0);
   const tray = await storagePanel(page);
   await expect(tray.getByRole("img", { name: /^Browser storage:/u })).toBeVisible();
-  const clean = tray.getByRole("button", { name: "Free up deleted files", exact: true });
+  const clean = tray.getByRole("menuitem", { name: "Free up deleted files", exact: true });
   await expect(clean).toBeEnabled(); await clean.click();
   const question = page.getByRole("dialog", { name: "Free up deleted files?", exact: true });
   await expect(question).toContainText("Undo and Redo history is cleared");
   await question.getByRole("button", { name: "Cancel", exact: true }).click();
   expect(await entryBytes(page, deleted.resourceRef)).toBeGreaterThan(0);
-  await clean.click(); await question.getByRole("button", { name: "Free up", exact: true }).click();
-  await expect(tray.getByRole("status")).toContainText("Freed");
+  // Free up closed the menu to ask; open it again for a second go.
+  await storagePanel(page); await clean.click(); await question.getByRole("button", { name: "Free up", exact: true }).click();
+  await expect(page.getByRole("status")).toContainText("Freed");
   expect(await entryBytes(page, deleted.resourceRef)).toBe(0);
   expect(await entryBytes(page, keep.resourceRef)).toBeGreaterThan(0);
   expect((await assets(page)).map((asset) => asset.fileName)).toEqual(["posta-photo.png"]);
-  await tray.getByRole("button", { name: "Back to File menu" }).click();
-  await page.keyboard.press("Escape");
   await page.keyboard.press("ControlOrMeta+z");
   expect((await assets(page)).map((asset) => asset.fileName)).toEqual(["posta-photo.png"]);
 });
@@ -96,7 +95,7 @@ test("failed browser persistence keeps the media needed by the last durable work
   await expect(page.locator('[data-toolcraft-persistence-notice="quota"]')).toBeVisible();
   const tray = await storagePanel(page);
   await expect(tray.getByRole("listitem").filter({ hasText: "Deleted files" })).toContainText("0 B");
-  await expect(tray.getByRole("button", { name: "Free up deleted files", exact: true })).toBeDisabled();
+  await expect(tray.getByRole("menuitem", { name: "Free up deleted files", exact: true })).toBeDisabled();
   expect(await entryBytes(page, ref)).toBeGreaterThan(0);
   await page.reload(); await page.locator("[data-posta-canvas]").waitFor();
   await expect(page.locator("[data-posta-media-frame]")).toHaveCount(1);
@@ -113,7 +112,7 @@ test("cleanup protects another tab's media until that tab closes", async ({ page
   // its own copy of the media, even after being paused by the external write.
   await deleteFile(other, "posta-photo.png");
   const tray = await storagePanel(other);
-  const clean = tray.getByRole("button", { name: "Free up deleted files", exact: true });
+  const clean = tray.getByRole("menuitem", { name: "Free up deleted files", exact: true });
   await expect(tray.getByRole("listitem").filter({ hasText: "Deleted files" })).toContainText("0 B");
   await expect(clean).toBeDisabled();
   expect(await entryBytes(other, ref)).toBeGreaterThan(0);
@@ -232,10 +231,10 @@ test("private-storage fallback chunks large files, exports one resource and free
   await page.getByRole("button", { name: "Close media library" }).click();
   await deleteFile(page, "chunked.mp4");
   const tray = await storagePanel(page);
-  const clean = tray.getByRole("button", { name: "Free up deleted files", exact: true });
+  const clean = tray.getByRole("menuitem", { name: "Free up deleted files", exact: true });
   await expect(clean).toBeEnabled(); await clean.click();
   await page.getByRole("dialog", { name: "Free up deleted files?", exact: true }).getByRole("button", { name: "Free up", exact: true }).click();
-  await expect(tray.getByRole("status")).toContainText("Freed");
+  await expect(page.getByRole("status")).toContainText("Freed");
   const remaining = await page.evaluate(async () => {
     const db = await new Promise<IDBDatabase>((resolve) => { const r = indexedDB.open("toolcraft-binary-assets"); r.onsuccess = () => resolve(r.result); });
     const count = await new Promise<number>((resolve) => { const r = db.transaction("entries").objectStore("entries").count(); r.onsuccess = () => resolve(r.result); });

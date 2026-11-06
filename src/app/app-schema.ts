@@ -7,6 +7,7 @@ import {
 } from "@/toolcraft/runtime";
 
 import appDefaults from "./app-defaults.json" with { type: "json" };
+import { displayVersion, latestPostaVersion } from "../posta/versions";
 import { appIdentity } from "./app-identity";
 import { gifActionSection, gifSettingsSection, insertSection, selectionSection, slidesSection } from "./posta-controls";
 
@@ -29,8 +30,8 @@ export const appSchema = defineToolcraft({
     panels: {
       controls: {
         sections: [slidesSection, insertSection, selectionSection, gifSettingsSection, gifActionSection],
-        // The version shows in the top-left pill (VersionMenu.tsx).
-        title: "Posta",
+        // The one place the app names its version: "Posta v1.0".
+        title: `Posta v${displayVersion(latestPostaVersion)}`,
       },
     },
     toolbar: {

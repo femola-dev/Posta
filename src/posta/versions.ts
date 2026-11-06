@@ -1,6 +1,7 @@
 // Posta's release history. The newest version is last. Each release also
 // archives a frozen copy of the app under public/builds/v<N>/ (see
-// tools/archive-build.mjs); the top-left pill shows the running one.
+// tools/archive-build.mjs). The app shows only the latest, in the panel
+// heading (displayVersion: "Posta v1.0").
 //
 // Releasing version N: append it here, add a CHANGELOG.md entry, then run
 // `npm run version:archive`.
@@ -10,21 +11,12 @@
 // See "Versioning" in CHANGELOG.md.
 export type PostaVersion = Readonly<{
   date: string;
-  // For the team: may name libraries and storage. The deployed site shows
-  // `notes` instead when a summary needs plain words.
+  // For the team: may name libraries and storage. `notes` is the same in
+  // plain words (the deployed site once listed them; the app no longer does).
   notes?: string;
   summary: string;
   version: string;
 }>;
-
-/** The deployed site lists only the newest releases, in plain words. */
-export const publicReleaseCount = 5;
-export function publicReleaseNotes(versions: readonly PostaVersion[] = postaVersions): { date: string; summary: string; version: string }[] {
-  return [...versions]
-    .sort((a, b) => compareVersions(b.version, a.version))
-    .slice(0, publicReleaseCount)
-    .map(({ date, notes, summary, version }) => ({ date, summary: notes ?? summary, version }));
-}
 
 export const postaVersions: readonly PostaVersion[] = [
   {
@@ -206,9 +198,22 @@ export const postaVersions: readonly PostaVersion[] = [
     summary: "Second tabs only pause saving when they change the work, a liquid wordmark with a Cleanness setting, a File menu and labelled exports, a phone gate with Share link, and fewer redraws and lighter saves.",
     version: "0.4.10.0",
   },
+  {
+    date: "2026-11-05",
+    notes: "Posta's public release: a Glimm entrance from the homepage, Storage in the File menu, brand cyan across the editor, and fields that show they're editable.",
+    summary: "Public release: version numbers leave the File menu for the panel heading (Posta v1.0), Storage moves into the File menu, a prerendered Glimm entrance from the homepage, brand cyan as the primary color, and input hover states.",
+    version: "1.0.0.0",
+  },
 ];
 
 export const latestPostaVersion = postaVersions[postaVersions.length - 1]!.version;
+
+/** The version as the app shows it: "1.0" for 1.0.0.0, "1.2.1" for 1.2.1.0. */
+export function displayVersion(version: string): string {
+  const parts = version.split(".");
+  while (parts.length > 2 && parts[parts.length - 1] === "0") parts.pop();
+  return parts.join(".");
+}
 
 export const archivedBuildBasePath = (version: string) => `/builds/v${version}/`;
 

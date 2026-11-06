@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 
 import { expect, test } from "@playwright/test";
 
-import { latestPostaVersion } from "../../src/posta/versions";
+import { displayVersion, latestPostaVersion } from "../../src/posta/versions";
 import {
   addText,
   downloadImage,
@@ -24,7 +24,8 @@ test("the live site serves the latest Posta and every export works", async ({ pa
   await openPosta(page);
   await setGuides(page, false);
 
-  await expect(page.locator('[data-posta-version-menu]')).toHaveAttribute('aria-label', new RegExp(`\\(Posta v${latestPostaVersion.replaceAll('.', '\\.')}\\)$`, 'u'));
+  // The panel heading names the version the site serves ("Posta v1.0").
+  await expect(page.locator('[data-panel-id="properties"]').getByText(`Posta v${displayVersion(latestPostaVersion)}`, { exact: true })).toBeVisible();
 
   // Text, then an image export.
   await addText(page);

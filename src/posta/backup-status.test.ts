@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import { backupStatus, readLastCopy, workFingerprint } from "./backup-status";
 const base = { fingerprint: "now", firstWorkAt: "2026-10-31T12:00:00Z", hasUploads: false, isDefault: false, lastCopy: null, now: new Date("2026-11-02T12:00:00Z"), storageFull: false };
 describe("copy status", () => {
-  it("hides untouched work and prioritizes low storage", () => {
-    expect(backupStatus({ ...base, isDefault: true })).toBeNull();
+  it("shows untouched work as not saved, never hidden, and prioritizes low storage", () => {
+    expect(backupStatus({ ...base, isDefault: true })).toEqual({ text: "File not saved", warning: false });
     expect(backupStatus({ ...base, isDefault: true, storageFull: true })).toMatchObject({ text: "Storage almost full", warning: true, storage: true });
   });
   it("warns about browser-only work after three days or the first upload", () => {

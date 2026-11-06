@@ -125,10 +125,10 @@ test("a crash shows reload and a confirmed reset instead of a blank page", async
   await openPosta(page);
   await chooseFormat(page, "Carousel");
   await expect.poll(() => readSavedWorkspace(page)).toContain('"format":"carousel"');
-  // Make the editor throw while rendering (the version pill is always shown).
-  await page.route(/\/src\/app\/VersionMenu\.tsx/u, async (route) => {
+  // Make the editor throw while rendering (the File menu chip is always shown).
+  await page.route(/\/src\/app\/FileMenu\.tsx/u, async (route) => {
     const response = await route.fetch();
-    const body = (await response.text()).replace(/function VersionMenu\(\) \{/u, 'function VersionMenu() {\n  throw new Error("Test crash");');
+    const body = (await response.text()).replace(/function FileMenu\(\) \{/u, 'function FileMenu() {\n  throw new Error("Test crash");');
     await route.fulfill({ body, response });
   });
   await page.reload();
@@ -231,7 +231,8 @@ test("a whole project survives clearing all browser storage and remains editable
 test("download fallback says Downloaded, never saved; menu and Storage are discoverable", async ({ page }) => {
   await openPosta(page);
   const status = page.locator("[data-posta-save-status]");
-  await expect(status).toHaveCount(0);
+  // The chip is there from the first moment, before any edit.
+  await expect(status).toContainText("File not saved");
   await chooseFormat(page, "Carousel");
   await expect(status).toContainText("File not saved");
   // The chip says what a click does, and the menu says it holds the file actions.
@@ -253,20 +254,13 @@ test("download fallback says Downloaded, never saved; menu and Storage are disco
   await setSlideCount(page, 2);
   await expect(status).toContainText("Unsaved changes");
   await shot(page, "download-still-browser-only");
+  // Storage is the File menu's lower half, under the file actions.
   await page.getByRole("button", { name: /^File menu/u }).click();
-  await expect(page.getByRole("menuitem", { name: "Storage…", exact: true })).toBeVisible();
-  await shot(page, "menu");
-  await page.getByRole("menuitem", { name: "Storage…", exact: true }).click();
-  const storage = page.getByRole("dialog", { name: "Storage", exact: true });
+  const storage = page.getByRole("menu").getByRole("group", { name: "Storage", exact: true });
   await expect(storage.getByRole("meter", { name: /^Project size:/u })).toBeVisible();
   await expect(storage.getByRole("listitem").filter({ hasText: "This project" })).toBeVisible();
-  await shot(page, "storage");
-  // Back returns to the File menu it came from.
-  await storage.getByRole("button", { name: "Back to File menu" }).click();
-  await expect(storage).toHaveCount(0);
-  await expect(page.getByRole("menuitem", { name: "Storage…", exact: true })).toBeVisible();
-  await page.getByRole("menuitem", { name: "Storage…", exact: true }).click();
-  await storage.getByRole("button", { name: "Uploaded media" }).click();
+  await shot(page, "menu");
+  await storage.getByRole("menuitem", { name: "Uploaded media…", exact: true }).click();
   await expect(page.getByRole("dialog", { name: "Uploaded media" })).toBeVisible();
 });
 
@@ -346,6 +340,10 @@ test("space is checked before a batch is stored and the status warns at eighty p
   await chooseFormat(page, "Carousel");
   await expect(page.locator("[data-posta-save-status]")).toContainText("Storage almost full");
   await shot(page, "storage-almost-full");
+  // The warning chip opens the File menu at Storage.
+  await page.locator("[data-posta-save-status]").click();
+  await expect(page.getByRole("menu").getByRole("group", { name: "Storage", exact: true })).toBeVisible();
+  await page.keyboard.press("Escape");
   const before = await readSavedWorkspace(page);
   await page.locator("input[data-posta-media-input]").setInputFiles(fixtures.clip);
   await expect(page.getByRole("dialog", { name: "Uploaded media" })).toContainText("doesn't fit");

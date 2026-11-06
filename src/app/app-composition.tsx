@@ -46,7 +46,7 @@ import {
 import { SlidesControl } from "./SlidesControl";
 import { TypographyControl } from "./TypographyControl";
 import { ColorControl } from "./ColorControl";
-import { VersionMenu } from "./VersionMenu";
+import { FileMenu } from "./FileMenu";
 import { SaveStatus } from "./SaveStatus";
 import { checkProjectImport } from "./project-transfer";
 import { installToolcraftImportCheck } from "@/toolcraft/runtime/source-assets/source-asset-admission";
@@ -161,7 +161,7 @@ export const appComposition = composeToolcraftApp(appSchema, {
   },
   // The version pill, plus the always-mounted media library and logo
   // placement (kept outside the canvas so its pointer handlers never see them).
-  chrome: { topLeft: <><div className={safetyStyles.bar}><VersionMenu /><SaveStatus /></div><EditorHosts /></> },
+  chrome: { topLeft: <><div className={safetyStyles.bar}><FileMenu /><SaveStatus /></div><EditorHosts /></> },
   controls: {
     renderers: {
       [colorControlType]: ColorControl,

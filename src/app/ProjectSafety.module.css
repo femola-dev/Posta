@@ -1,4 +1,4 @@
-/* Project safety uses the same chip, tray and dialog surfaces as the editor. */
+/* Project safety uses the same chip, menu and dialog surfaces as the editor. */
 .bar { align-items: center; display: flex; gap: 8px; }
 .status { border: 0; cursor: pointer; height: 28px; }
 .status > span { align-items: center; display: flex; font-size: 12px; height: 24px; padding: 0 8px; white-space: nowrap; }
@@ -10,10 +10,13 @@
 .dialog { background: var(--posta-surface); border: 0; border-radius: var(--posta-radius); box-shadow: var(--posta-popover-shadow), var(--posta-elevation), var(--posta-glow); color: var(--posta-text); gap: 16px; padding: 16px; width: 420px; }
 .dialog p { font-size: 12px; line-height: 18px; }
 .actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
-.tray { display: flex; flex-direction: column; font-size: 12px; gap: 12px; left: 36px; line-height: 18px; max-height: calc(100vh - 100px); overflow-y: auto; padding: 14px; position: fixed; top: 74px; width: 320px; z-index: 55; }
-/* The back arrow sits before the title, pulled into the tray's padding. */
-.tray header { align-items: center; display: flex; gap: 4px; margin-left: -6px; text-transform: uppercase; }
-.tray p { margin: 0; }
+/* Storage, in the File menu (Storage.tsx): figures inset like the menu's
+   items, in the menu's 12 px type. */
+.storageBody { display: flex; flex-direction: column; font-size: 12px; gap: 12px; line-height: 18px; padding: 4px 8px 8px; }
+.storageBody p { margin: 0; }
+/* Free up and Keep data: menu items (arrow keys reach them) drawn as small
+   outline buttons beside what they act on. */
+.inlineAction.inlineAction { border: 1px solid var(--posta-hairline); border-radius: var(--posta-radius-inner); flex: none; font-size: 12px; min-height: 22px; padding: 0 8px; }
 .note { color: var(--posta-text-muted); }
 
 /* Storage figures: a label and amount over a thin bar. */
@@ -37,6 +40,7 @@
 .swatch { border-radius: 2px; flex: none; height: 8px; width: 8px; }
 .amount { color: var(--posta-text-muted); font-variant-numeric: tabular-nums; margin-left: auto; }
 .keepRow { align-items: center; display: flex; gap: 8px; justify-content: space-between; }
-.trayActions { display: grid; gap: 8px; grid-template-columns: 1fr 1fr; }
+/* The sentence wraps so Keep data stays inside the menu. */
+.keepRow p { flex: 1; min-width: 0; white-space: normal; }
 .toast { background: var(--posta-surface); border-radius: var(--posta-radius); bottom: 76px; box-shadow: var(--posta-elevation); color: var(--posta-text); font-size: 12px; left: 36px; line-height: 18px; max-width: 360px; padding: 12px; position: fixed; z-index: 60; }
 .shortcut { color: var(--posta-text-muted); margin-left: auto; }
